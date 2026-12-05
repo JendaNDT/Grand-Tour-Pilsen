@@ -65,7 +65,10 @@ Prošla zkouška zastavení a rozjezdu v 15% svahu i náraz do stěny ve 250 km/
   WebGPU. Scénář stále ověřuje nástup, více než 20 m jízdy a výstup. V kroku 6 se zapíše
   stav po dokončení celé etapy.
 
+## Přeskočeno · 3. Sjednocení 60Hz kroku a interpolace pro 120/144 Hz
+
+Podle rozhodnutí autora z 5. 12. 2026 se tento krok v etapě E128 vynechává.
+
 ## Zbývá
 
-Kroky 3–6 podle [zadání E128](E128.md). Následuje sladění pevného kroku fyziky a plynulé
-vykreslování pohybu na rychlejších obrazovkách.
+Kroky 4–6 podle [zadání E128](E128.md). Následuje elektrokolo a neasistovaný vrtulník.
