@@ -73,9 +73,11 @@ test('nastavení leteckých snímků funguje a uloží se i se starším postupe
   const checkbox = page.getByRole('checkbox', { name: 'Letecké snímky krajiny' });
   await settings.click();
   await expect(checkbox).toBeChecked();
+  const countApplied = () =>
+    page.evaluate(() => [...window.__game.chunks.chunks.values()].filter((ch) => ch.orthoBitmap).length);
   await expect.poll(async () => (await bakePilot(page)).applied, { timeout: 30_000 }).toBeGreaterThan(0);
   await checkbox.uncheck();
-  await expect.poll(async () => (await bakePilot(page)).applied, { timeout: 30_000 }).toBe(0);
+  await expect.poll(countApplied, { timeout: 30_000 }).toBe(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('plzen-naplno-v1')))).toMatchObject({
     money: 1234,
     orthophotoEnabled: false,
@@ -85,9 +87,16 @@ test('nastavení leteckých snímků funguje a uloží se i se starším postupe
   await page.waitForFunction(() => window.__ready);
   await settings.click();
   await expect(checkbox).not.toBeChecked();
-  expect((await bakePilot(page)).applied).toBe(0);
+  expect(await countApplied()).toBe(0);
   await checkbox.check();
-  await expect.poll(async () => (await bakePilot(page)).applied, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(countApplied, { timeout: 30_000 }).toBeGreaterThan(0);
+
+  // Změna v době přípravy grafiky překreslí terén, jakmile se vykreslování opět uvolní.
+  await page.evaluate(() => (window.__game.graphicsBusy = true));
+  await checkbox.uncheck();
+  expect(await countApplied()).toBeGreaterThan(0);
+  await page.evaluate(() => (window.__game.graphicsBusy = false));
+  await expect.poll(countApplied, { timeout: 30_000 }).toBe(0);
 });
 
 /**

@@ -18,6 +18,10 @@ test('od úvodní nabídky lze směrovým křížem otevřít nastavení, mapu a
   await tapPad(page, PAD.south);
   await expect(page.locator('#panel-settings')).toBeVisible();
   await expect(page.locator('#menu-back')).toBeFocused();
+  await page.locator('#sun-flare').focus();
+  await expect(page.locator('#motion-blur')).toBeDisabled();
+  await tapPad(page, PAD.down);
+  await expect(page.locator('#foliage-fx')).toBeFocused();
   await tapPad(page, PAD.east);
   await expect(page.locator('#panel-settings')).toBeHidden();
   await tapPad(page, PAD.up);

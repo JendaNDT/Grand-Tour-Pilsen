@@ -294,6 +294,8 @@ body.touch #perf-toggle {
   background: #1b242c;
   color: var(--paper);
   font: inherit;
+  min-width: 0;
+  max-width: 100%;
   min-height: 36px;
   padding: 3px 8px;
   border: 1px solid #69747f;
@@ -318,6 +320,60 @@ body.touch #perf-toggle {
 }
 #graphics-status:empty {
   display: none;
+}
+#panel-settings .settings-group {
+  min-inline-size: 0;
+  margin: 12px 0 0;
+  padding: 2px 12px 8px;
+  border: 1px solid #485b64;
+  border-radius: 8px;
+  background: #1a2832;
+}
+#panel-settings .settings-group legend {
+  padding: 0 6px;
+  font-size: 0.96rem;
+  font-weight: 750;
+  color: var(--amber);
+}
+#panel-settings .setting {
+  margin: 0;
+  border-bottom: 1px solid #ffffff12;
+}
+#panel-settings .setting:last-child {
+  border-bottom: 0;
+}
+#panel-settings .setting:has(select) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#panel-settings .setting:is(.volume, .camera-sensitivity):not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  padding-block: 6px;
+}
+#panel-settings .setting:is(.volume, .camera-sensitivity) input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  touch-action: pan-y;
+}
+#panel-settings .setting:has(:disabled) {
+  color: #b7c3c9;
+  cursor: default;
+}
+#panel-settings .setting:has(:disabled) output {
+  color: inherit;
+}
+#panel-settings :is(.setting-note, #clock-status, #graphics-status) {
+  padding-block: 3px 6px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #b7c3c9;
+}
+#panel-settings .setting-note {
+  margin: 0 0 4px;
 }
 
 #place {

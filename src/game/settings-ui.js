@@ -1,4 +1,4 @@
-import { PARAMS, QUALITY } from '../config.js';
+import { IS_TOUCH, PARAMS, QUALITY } from '../config.js';
 import { adaptiveResolutionEnabled } from './graphics-quality.js';
 import { formatTime, HOUR_SECONDS } from './clock.js';
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen.js';
@@ -39,18 +39,13 @@ const checkboxes = [
     },
   },
   {
-    id: 'orthophoto-enabled',
-    read: (game) => Boolean(game.chunks.orthophoto) && game.orthophotoEnabled,
-    change: (game, value) => game.setOrthophotoEnabled(value),
-  },
-  {
     id: 'particles-enabled',
     read: (game) => game.particles.enabled,
     change(game, value) {
-      game.particles.enabled = value;
-      game.particles.mesh.visible = false;
+      game.particles.setEnabled(value);
       game.save();
     },
+    render: true,
   },
   {
     id: 'falls-enabled',
@@ -63,20 +58,63 @@ const checkboxes = [
   },
 ];
 
+function renderPaused(game, isRunning) {
+  if (!isRunning() && !game.graphicsBusy) game.render();
+}
+
+function showNote(note, text) {
+  note.textContent = text;
+  note.hidden = !text;
+}
+
+function bindOrthophoto($, game, isRunning) {
+  const control = $('orthophoto-enabled');
+  const { chunks } = game;
+  const orthophoto = chunks.orthophoto;
+  control.checked = Boolean(orthophoto && game.orthophotoEnabled);
+  control.disabled = !orthophoto;
+  showNote($('orthophoto-enabled-note'), orthophoto ? '' : 'Snímky v tomto spuštění hry nejsou dostupné.');
+  let version = 0;
+  control.addEventListener('change', async () => {
+    if (control.disabled) return;
+    const request = ++version;
+    game.setOrthophotoEnabled(control.checked);
+    if (isRunning()) return;
+    const disabling = !control.checked;
+    if (!disabling) {
+      renderPaused(game, isRunning);
+      await orthophoto.load();
+      if (!orthophoto.blocks) return;
+    }
+    const refresh = (first) => {
+      if (request !== version || isRunning()) return;
+      if (game.graphicsBusy) {
+        requestAnimationFrame(() => refresh(first));
+        return;
+      }
+      if (chunks.updateOrthophoto() || first) game.render();
+      if (chunks.orthophotoPending) requestAnimationFrame(() => refresh(false));
+    };
+    refresh(disabling);
+  });
+}
+
 export function bindCheckboxes($, game, isRunning) {
   for (const { id, property, read, change, after, render } of checkboxes) {
     const control = $(id);
     control.checked = read ? read(game) : game[property];
     control.addEventListener('change', () => {
+      if (control.disabled) return;
       if (change) change(game, control.checked);
       else {
         game[property] = control.checked;
         after?.(game);
         game.save();
       }
-      if (render && !isRunning() && !game.graphicsBusy) game.render();
+      if (render) renderPaused(game, isRunning);
     });
   }
+  bindOrthophoto($, game, isRunning);
 }
 
 export function initClockSettings($, game, refresh) {
@@ -107,6 +145,7 @@ function bindGraphics($, game, canvas, perf) {
   const qualitySelect = $('graphics-quality');
   const qualityStatus = $('graphics-status');
   const adaptive = $('adaptive-resolution');
+  const adaptiveNote = $('adaptive-resolution-note');
   const resolution = $('render-resolution');
   const allowAdaptation = PARAMS.get('adapt') !== '0';
   const showResolution = () => {
@@ -119,6 +158,31 @@ function bindGraphics($, game, canvas, perf) {
     adaptive.disabled =
       !allowAdaptation || qualitySelect.disabled || qualitySelect.value === 'auto' || game.graphicsBusy;
     adaptive.checked = allowAdaptation && adaptiveResolutionEnabled(game.graphics, game.graphicsOverride);
+    showNote(
+      adaptiveNote,
+      !allowAdaptation
+        ? 'Dynamické rozlišení je pro toto spuštění vypnuté.'
+        : qualitySelect.value === 'auto'
+          ? 'Při automatické předvolbě hra upravuje rozlišení sama.'
+          : '',
+    );
+    const effects = [
+      [
+        'motion-blur',
+        game.postfx?.temporal,
+        'Rozmazání je dostupné při vysoké nebo Ultra kvalitě s podporou časového vyhlazování.',
+      ],
+      ['sun-beams', game.postfx?.sunBeams, 'Paprsky v tomto nastavení grafiky nejsou dostupné.'],
+      [
+        'atmosphere-fx',
+        game.postfx?.contactShadows || game.nightLights?.cones || (QUALITY.shadowCascades > 0 && game.skidMarks),
+        'Kontaktní stíny, kužely a stopy kol v tomto nastavení grafiky nejsou dostupné.',
+      ],
+    ];
+    for (const [id, available, explanation] of effects) {
+      $(id).disabled = !available || game.graphicsBusy;
+      showNote($(`${id}-note`), available ? '' : explanation);
+    }
     qualityStatus.textContent =
       qualitySelect.value === 'auto'
         ? `Automatická předvolba · ${qualitySelect.querySelector(`option[value="${QUALITY.name}"]`).textContent}`
@@ -163,8 +227,9 @@ function bindFullscreen($) {
 
 // Posuvníky hlasitosti skupin (E100): mění se hned při tažení, ukládá se po puštění.
 function bindVolumes($, game) {
-  for (const group of GROUPS) {
-    const slider = $(`volume-${group}`),
+  const sliders = GROUPS.map((group) => $(`volume-${group}`));
+  for (const [index, group] of GROUPS.entries()) {
+    const slider = sliders[index],
       value = $(`volume-${group}-value`);
     const show = () => (value.textContent = `${slider.value} %`);
     slider.value = Math.round(game.audio.volumes[group] * 100);
@@ -175,9 +240,29 @@ function bindVolumes($, game) {
     });
     slider.addEventListener('change', () => game.save());
   }
+  const soundOptions = [$('spatial-sound'), ...sliders];
+  const updateAvailability = () => {
+    const muted = game.audio.muted;
+    for (const control of soundOptions) control.disabled = muted;
+    showNote($('sound-options-note'), muted ? 'Pro úpravu hlasitosti a ozvěny zapni zvuk hry.' : '');
+  };
+  $('sound-enabled').addEventListener('change', updateAvailability);
+  updateAvailability();
 }
 
 function bindCameraLook($, game) {
+  const mouse = $('camera-mouse').closest('label');
+  const touch = $('camera-touch').closest('label');
+  const fine = matchMedia('(any-pointer: fine)');
+  const coarse = matchMedia('(any-pointer: coarse)');
+  const showDevices = () => {
+    const hasTouch = coarse.matches || IS_TOUCH || navigator.maxTouchPoints > 0;
+    mouse.hidden = hasTouch && !fine.matches;
+    touch.hidden = !hasTouch;
+  };
+  fine.addEventListener('change', showDevices);
+  coarse.addEventListener('change', showDevices);
+  showDevices();
   for (const device of ['mouse', 'touch']) {
     const slider = $(`camera-${device}`);
     const value = $(`camera-${device}-value`);
@@ -207,11 +292,13 @@ export function initSettings($, game, canvas, perf, isRunning) {
   bindVolumes($, game);
   bindCameraLook($, game);
   $('free-look').disabled = !canvas.requestPointerLock;
-  $('orthophoto-enabled').disabled = !game.chunks.orthophoto;
   bindGraphics($, game, canvas, perf);
   bindFullscreen($);
   $('weather-mode').value = game.weather.mode;
-  $('weather-mode').addEventListener('change', (event) => game.setWeatherMode(event.target.value));
+  $('weather-mode').addEventListener('change', (event) => {
+    game.setWeatherMode(event.target.value);
+    renderPaused(game, isRunning);
+  });
   const steering = $('steering');
   steering.value = game.steering;
   steering.addEventListener('change', () => {

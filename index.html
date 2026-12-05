@@ -350,55 +350,73 @@
         </section>
         <div id="panel-settings" class="panel hidden">
           <h3>Nastavení</h3>
-          <label class="setting"><input id="free-look" type="checkbox" /> Volné rozhlížení myší při chůzi (klikni do hry, Esc uvolní kurzor)</label>
-          <label class="setting camera-sensitivity" for="camera-mouse">Citlivost myši <output id="camera-mouse-value" for="camera-mouse">100 %</output><input id="camera-mouse" type="range" value="100" /></label>
-          <label class="setting camera-sensitivity" for="camera-touch">Citlivost dotyku <output id="camera-touch-value" for="camera-touch">100 %</output><input id="camera-touch" type="range" value="100" /></label>
-          <label class="setting"><input id="camera-invert-y" type="checkbox" /> Obrátit svislou osu kamery</label>
-          <label class="setting"><input id="camera-occlusion" type="checkbox" checked /> Zprůhlednit překážky v pohledu shora</label>
-          <label class="setting">Řízení
-            <select id="steering">
-              <option value="arcade">Arkádové</option>
-              <option value="realistic">Realistické</option>
-            </select>
-          </label>
-          <label class="setting"><input id="heli-assist" type="checkbox" checked /> Vyrovnání vrtulníku a držení výšky</label>
-          <label class="setting">Kvalita grafiky
-            <select id="graphics-quality">
-              <option value="auto">Automaticky</option>
-              <option value="ultra">Ultra</option>
-              <option value="high">Vysoká</option>
-              <option value="medium">Střední</option>
-              <option value="low">Nízká</option>
-            </select>
-          </label>
-          <p id="graphics-status" role="status"></p>
-          <label class="setting"><input id="adaptive-resolution" type="checkbox" disabled> Dynamické rozlišení</label>
-          <p class="setting">Rozlišení obrazu <output id="render-resolution" aria-label="Rozlišení obrazu"></output></p>
-          <label class="setting" id="fullscreen-setting"><input id="fullscreen-play" type="checkbox" checked /> Hrát přes celou obrazovku</label>
-          <label class="setting"><input id="sun-flare" type="checkbox"> Odlesk slunce v objektivu</label>
-          <label class="setting"><input id="motion-blur" type="checkbox"> Pohybové rozmazání (s časovým vyhlazováním)</label>
-          <label class="setting"><input id="foliage-fx" type="checkbox" checked /> Prosvítání a pohyb listoví</label>
-          <label class="setting"><input id="sun-beams" type="checkbox" checked /> Sluneční paprsky</label>
-          <label class="setting"><input id="atmosphere-fx" type="checkbox" checked /> Kontaktní stíny, noční kužely a stopy kol</label>
-          <label class="setting">Počasí <select id="weather-mode"><option value="variable">Proměnlivé</option><option value="clear">Vždy jasno</option></select></label>
-          <label class="setting"><input id="show-clock" type="checkbox" checked /> Zobrazovat herní hodiny</label>
-          <form id="clock-settings">
-            <label for="game-time">Herní čas</label>
-            <input id="game-time" type="time" required />
-            <button type="submit">Nastavit čas</button>
-            <button id="use-prague-time" type="button">Použít aktuální čas v Plzni</button>
-            <p id="clock-status" role="status"></p>
-          </form>
-          <label class="setting"><input id="particles-enabled" type="checkbox" checked /> Jiskry, střepy, prach a kouř</label>
-          <label class="setting"><input id="falls-enabled" type="checkbox" checked /> Fyzikální pády postav</label>
-          <label class="setting"><input id="sound-enabled" type="checkbox" checked /> Zvuk hry</label>
-          <label class="setting"><input id="spatial-sound" type="checkbox" checked /> Ozvěna v tunelu a změna tónu při míjení</label>
-          <label class="setting volume">Vozidla <output id="volume-vozidla-value">100 %</output><input id="volume-vozidla" type="range" min="0" max="100" step="5" value="100" /></label>
-          <label class="setting volume">Nárazy, klakson a dveře <output id="volume-efekty-value">100 %</output><input id="volume-efekty" type="range" min="0" max="100" step="5" value="100" /></label>
-          <label class="setting volume">Město, déšť a voda <output id="volume-prostredi-value">100 %</output><input id="volume-prostredi" type="range" min="0" max="100" step="5" value="100" /></label>
-          <label class="setting volume">Hlášení zastávek <output id="volume-hlaseni-value">100 %</output><input id="volume-hlaseni" type="range" min="0" max="100" step="5" value="100" /></label>
-          <label class="setting volume">Odměny a nabídky <output id="volume-rozhrani-value">100 %</output><input id="volume-rozhrani" type="range" min="0" max="100" step="5" value="100" /></label>
-          <label class="setting"><input id="orthophoto-enabled" type="checkbox" checked /> Letecké snímky krajiny</label>
+          <fieldset class="settings-group">
+            <legend>Ovládání a kamera</legend>
+            <label class="setting"><input id="free-look" type="checkbox" /> Volné rozhlížení myší při chůzi (klikni do hry, Esc uvolní kurzor)</label>
+            <label class="setting camera-sensitivity" for="camera-mouse">Citlivost myši <output id="camera-mouse-value" for="camera-mouse">100 %</output><input id="camera-mouse" type="range" value="100" /></label>
+            <label class="setting camera-sensitivity" for="camera-touch">Citlivost dotyku <output id="camera-touch-value" for="camera-touch">100 %</output><input id="camera-touch" type="range" value="100" /></label>
+            <label class="setting"><input id="camera-invert-y" type="checkbox" /> Obrátit svislou osu kamery</label>
+            <label class="setting"><input id="camera-occlusion" type="checkbox" checked /> Zprůhlednit překážky v pohledu shora</label>
+            <label class="setting">Řízení
+              <select id="steering">
+                <option value="arcade">Arkádové</option>
+                <option value="realistic">Realistické</option>
+              </select>
+            </label>
+            <label class="setting"><input id="heli-assist" type="checkbox" checked /> Vyrovnání vrtulníku a držení výšky</label>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Grafika a obraz</legend>
+            <label class="setting">Kvalita grafiky
+              <select id="graphics-quality">
+                <option value="auto">Automaticky</option>
+                <option value="ultra">Ultra</option>
+                <option value="high">Vysoká</option>
+                <option value="medium">Střední</option>
+                <option value="low">Nízká</option>
+              </select>
+            </label>
+            <p id="graphics-status" role="status"></p>
+            <label class="setting"><input id="adaptive-resolution" aria-describedby="adaptive-resolution-note" type="checkbox" disabled> Dynamické rozlišení</label>
+            <p class="setting-note" id="adaptive-resolution-note" hidden></p>
+            <p class="setting">Rozlišení obrazu <output id="render-resolution" aria-label="Rozlišení obrazu"></output></p>
+            <label class="setting" id="fullscreen-setting"><input id="fullscreen-play" type="checkbox" checked /> Hrát přes celou obrazovku</label>
+            <label class="setting"><input id="orthophoto-enabled" aria-describedby="orthophoto-enabled-note" type="checkbox" checked /> Letecké snímky krajiny</label>
+            <p class="setting-note" id="orthophoto-enabled-note" hidden></p>
+            <label class="setting"><input id="sun-flare" type="checkbox"> Odlesk slunce v objektivu</label>
+            <label class="setting"><input id="motion-blur" aria-describedby="motion-blur-note" type="checkbox"> Pohybové rozmazání (s časovým vyhlazováním)</label>
+            <p class="setting-note" id="motion-blur-note" hidden></p>
+            <label class="setting"><input id="foliage-fx" type="checkbox" checked /> Prosvítání a pohyb listoví</label>
+            <label class="setting"><input id="sun-beams" aria-describedby="sun-beams-note" type="checkbox" checked /> Sluneční paprsky</label>
+            <p class="setting-note" id="sun-beams-note" hidden></p>
+            <label class="setting"><input id="atmosphere-fx" aria-describedby="atmosphere-fx-note" type="checkbox" checked /> Kontaktní stíny, noční kužely a stopy kol</label>
+            <p class="setting-note" id="atmosphere-fx-note" hidden></p>
+            <label class="setting"><input id="particles-enabled" type="checkbox" checked /> Jiskry, střepy, prach a kouř</label>
+            <label class="setting"><input id="falls-enabled" type="checkbox" checked /> Fyzikální pády postav</label>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Svět a čas</legend>
+            <label class="setting">Počasí <select id="weather-mode"><option value="variable">Proměnlivé</option><option value="clear">Vždy jasno</option></select></label>
+            <label class="setting"><input id="show-clock" type="checkbox" checked /> Zobrazovat herní hodiny</label>
+            <form id="clock-settings">
+              <label for="game-time">Herní čas</label>
+              <input id="game-time" type="time" required />
+              <button type="submit">Nastavit čas</button>
+              <button id="use-prague-time" type="button">Použít aktuální čas v Plzni</button>
+              <p id="clock-status" role="status"></p>
+            </form>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Zvuk</legend>
+            <label class="setting"><input id="sound-enabled" type="checkbox" checked /> Zvuk hry</label>
+            <p class="setting-note" id="sound-options-note" hidden></p>
+            <label class="setting"><input aria-describedby="sound-options-note" id="spatial-sound" type="checkbox" checked /> Ozvěna v tunelu a změna tónu při míjení</label>
+            <label class="setting volume">Vozidla <output id="volume-vozidla-value">100 %</output><input aria-describedby="sound-options-note" id="volume-vozidla" type="range" min="0" max="100" step="5" value="100" /></label>
+            <label class="setting volume">Nárazy, klakson a dveře <output id="volume-efekty-value">100 %</output><input aria-describedby="sound-options-note" id="volume-efekty" type="range" min="0" max="100" step="5" value="100" /></label>
+            <label class="setting volume">Město, déšť a voda <output id="volume-prostredi-value">100 %</output><input aria-describedby="sound-options-note" id="volume-prostredi" type="range" min="0" max="100" step="5" value="100" /></label>
+            <label class="setting volume">Hlášení zastávek <output id="volume-hlaseni-value">100 %</output><input aria-describedby="sound-options-note" id="volume-hlaseni" type="range" min="0" max="100" step="5" value="100" /></label>
+            <label class="setting volume">Odměny a nabídky <output id="volume-rozhrani-value">100 %</output><input aria-describedby="sound-options-note" id="volume-rozhrani" type="range" min="0" max="100" step="5" value="100" /></label>
+          </fieldset>
         </div>
       </div>
     </div>

@@ -192,7 +192,45 @@ export class ChunkManager {
 
   get orthophotoPending() {
     const orthophoto = this.orthophoto;
-    return Boolean(orthophoto && (orthophoto.requests || orthophoto.revision !== this.orthophotoDrawnRevision));
+    return Boolean(
+      orthophoto &&
+      ((this.orthophotoEnabled && orthophoto.working) || orthophoto.revision !== this.orthophotoDrawnRevision),
+    );
+  }
+
+  updateOrthophoto(redraw = true, newCenter = false) {
+    const orthophoto = this.orthophoto;
+    if (!orthophoto) return false;
+    if (this.orthophotoEnabled) {
+      if (orthophoto.blocks === undefined) void orthophoto.load();
+      else if (orthophoto.blocks && (newCenter || !this.orthophotoPrepared)) {
+        const priorities = new Map();
+        for (const ch of this.chunks.values()) {
+          if (!ch.orthoTile) continue;
+          const { key } = ch.orthoTile;
+          if (ch.dist < (priorities.get(key) ?? Infinity)) priorities.set(key, ch.dist);
+        }
+        orthophoto.prefetch([...priorities].sort((a, b) => a[1] - b[1]).map(([key]) => key));
+        this.orthophotoPrepared = true;
+      } else orthophoto.pump();
+    }
+    if (!redraw || orthophoto.revision === this.orthophotoDrawnRevision) return false;
+    let tile;
+    for (const ch of this.chunks.values()) {
+      if (!ch.tex || !ch.orthoTile || (tile && ch.dist >= tile.dist)) continue;
+      const bitmap = orthophoto.cache.get(ch.orthoTile.key) ?? null;
+      if (bitmap !== ch.orthoBitmap) tile = ch;
+    }
+    if (!tile) {
+      this.orthophotoDrawnRevision = orthophoto.revision;
+      return false;
+    }
+    tile.orthoBitmap = orthophoto.get(tile.orthoTile.key);
+    drawGround(this, tile.ci, tile.texSize, tile.orthoTile, tile.orthoBitmap);
+    tile.tex.needsUpdate = true;
+    this.renderer.initTexture(tile.tex);
+    if (this.greenery) this._refreshGreenMask(tile);
+    return true;
   }
 
   _texture(ci, ch, S) {
@@ -644,8 +682,6 @@ export class ChunkManager {
     const todo = [],
       cityRequests = [];
     const orthophoto = this.orthophoto;
-    const orthoRequests =
-      this.orthophotoEnabled && orthophoto?.blocks && (newCenter || !this.orthophotoPrepared) ? new Map() : null;
     for (const [ci, ch] of this.chunks) {
       const d = Math.hypot(ch.cx - x, ch.cz - z);
       ch.dist = d;
@@ -656,10 +692,6 @@ export class ChunkManager {
           d < 420,
           detailRequestLimit() - this.heritage.fetching - (orthophoto?.requests ?? 0),
         );
-      if (orthoRequests && ch.orthoTile) {
-        const key = ch.orthoTile.key;
-        if (d < (orthoRequests.get(key) ?? Infinity)) orthoRequests.set(key, d);
-      }
       if (!ch.cityRequest && d < 1080 && this.heritage.cells.has(ci)) cityRequests.push(ch);
       if (ch.regularBuildings) {
         this.cameraFades.setBaseMaterial(ch.regularBuildings, d < 420 ? this.paintedBuildings : this.buildingMat);
@@ -701,31 +733,7 @@ export class ChunkManager {
       }
     }
     this.heritage.prefetch(cityRequests, (orthophoto?.requests ?? 0) + (w.structures?.loading ?? 0));
-    let orthoRebake;
-    if (orthoRequests) {
-      orthophoto.prefetch([...orthoRequests].sort((a, b) => a[1] - b[1]).map(([key]) => key));
-      this.orthophotoPrepared = true;
-    } else if (this.orthophotoEnabled && orthophoto) {
-      if (orthophoto.blocks === undefined) void orthophoto.load();
-      else orthophoto.pump();
-    }
-    if (orthophoto && orthophoto.revision !== this.orthophotoDrawnRevision && budget > 0) {
-      for (const ch of this.chunks.values()) {
-        if (!ch.tex || !ch.orthoTile || (orthoRebake && ch.dist >= orthoRebake.dist)) continue;
-        const bitmap = orthophoto.cache.get(ch.orthoTile.key) ?? null;
-        if (bitmap !== ch.orthoBitmap) orthoRebake = ch;
-      }
-      if (orthoRebake) {
-        const ch = orthoRebake;
-        ch.orthoBitmap = orthophoto.get(ch.orthoTile.key);
-        drawGround(this, ch.ci, ch.texSize, ch.orthoTile, ch.orthoBitmap);
-        ch.tex.needsUpdate = true;
-        this.renderer.initTexture(ch.tex);
-        if (this.greenery) this._refreshGreenMask(ch);
-      } else {
-        this.orthophotoDrawnRevision = orthophoto.revision;
-      }
-    }
+    const orthoRebake = this.updateOrthophoto(budget > 0, newCenter);
     let done = 0;
     if (todo.length) {
       todo.sort((a, b) => a[0] - b[0]);
