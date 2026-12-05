@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import { QUALITY } from '../config.js';
 
 export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
-  loadText.textContent = 'Připravuji okolí do 1 km…';
-  await game.chunks.prepareStart(game.focus, QUALITY.view, (fraction) => {
+  const view = QUALITY.view;
+  loadText.textContent = `Připravuji okolí do ${view.toLocaleString('cs-CZ')} m…`;
+  await game.chunks.prepareStart(game.focus, view, (fraction) => {
     bar.style.width = `${80 + Math.round(fraction * 15)}%`;
   });
   if (hasFailed()) return;

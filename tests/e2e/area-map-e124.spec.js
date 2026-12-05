@@ -44,6 +44,11 @@ test(
     await expect(page.locator('#map-travel')).toBeHidden();
     await expect(page.locator('#map-travel-note')).toHaveText('Během policejního pátrání se nelze rychle přesunout.');
 
+    await page.locator('#bigmap-canvas').focus();
+    await page.keyboard.press('t');
+    await expect(page.locator('#bigmap')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Rychlý přesun' })).toBeHidden();
+
     // Po skončení pátrání se tlačítko odemkne; při aktivní zakázce si vyžádá potvrzení.
     await page.evaluate(() => {
       __game.wanted = 0;
@@ -52,6 +57,11 @@ test(
       __game.areaMap.render();
     });
     await expect(page.locator('#map-travel')).toBeVisible();
+    await search.focus();
+    await page.keyboard.press('t');
+    await expect(search).toHaveValue('t');
+    await expect(page.getByRole('dialog', { name: 'Rychlý přesun' })).toBeHidden();
+    await search.fill('');
     await page.locator('#map-travel').click();
     const dialog = page.getByRole('dialog', { name: 'Rychlý přesun' });
     await expect(dialog).toContainText('ukončí');
@@ -64,10 +74,12 @@ test(
     await page.evaluate(() => {
       __game.jobs.job = null;
     });
-    await search.fill('Dobriv');
-    await page.locator('#bigmap-results button', { hasText: setup.dobrivName }).click();
+    await search.fill(setup.dobrivName);
+    await expect(page.locator('#bigmap-results button').first()).toContainText(setup.dobrivName);
+    await search.press('Enter');
+    await expect(page.locator('#bigmap-canvas')).toBeFocused();
     await expect(page.locator('#map-travel')).toBeVisible();
-    await page.locator('#map-travel').click();
+    await page.keyboard.press('t');
     await expect(page.locator('#bigmap')).toBeHidden({ timeout: 30_000 });
 
     const landed = await page.evaluate(

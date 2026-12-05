@@ -50,7 +50,7 @@ E126. Zadání a pořadí prací jsou v [E129.md](E129.md).
   Funguje i aktivace kliknutím nebo klávesnicí. Popis tlačítka F nyní nastavuje HUD podle
   aktuální akce.
 
-## Poslední ověření
+## Ověření třetího kroku
 
 - MacBook: všech 734 testů JavaScriptu, lint, formát a produkční sestavení.
 - Chromium s WebGPU: 19 cílených scénářů pro rozložení HUDu, návrat na vozovku, dotyková
@@ -60,7 +60,31 @@ E126. Zadání a pořadí prací jsou v [E129.md](E129.md).
   Srovnávací JPEG snímky při 390 × 780 jsou v pracovní složce E129 (`hud-telefon-pred.jpg`
   a `hud-telefon-po.jpg`).
 
+## Krok 4 · Zatýkání, nápověda pro ovladač a přesun na mapě
+
+- U hledanosti se při zásahu hlídky objeví „Policie tě zatýká“. Ukazatel čte čas ze stejného
+  pravidla, které rozhoduje o zatčení. Při vzdálení od hlídky ubývá a po úniku či zatčení zmizí.
+- Po použití ovladače ukáže nápověda **A / ✕** pro akci. Při řízení MHD označí také plyn
+  (**RT / R2**) a brzdu (**LT / L2**). Při návratu ke klávesnici, dotyku či odpojení ovladače
+  se obnoví odpovídající popisky.
+- Vybrané místo na mapě má zkratku **T** nebo **stisk pravé páčky (R3)**. Obě použijí stejná
+  pravidla i potvrzení jako tlačítko **Přenést se sem**. Do hledání lze dál psát písmeno T
+  a po výběru výsledku Enterem lze zkratku použít rovnou.
+- Načítací obrazovka ukazuje stejný dosah v metrech, s jakým hra připravuje okolí. Nízká
+  kvalita připravuje 620 m, střední 1 100 m a vysoká i ultra 1 600 m.
+
+## Poslední ověření
+
+- Na MacBooku prošlo všech 737 testů JavaScriptu, lint, kontrola formátu i produkční sestavení.
+- Na konečném sestavení prošlo v Chromiu s WebGPU všech 32 vybraných scénářů. Pokryly zásah
+  hlídky i únik, popisky na ovladači, přesun a jeho zamítnutí, celou obrazovku a dotykový HUD
+  na šířkách 360, 390 a 430 px. Všechny čtyři grafické předvolby dodržely rozpočet vykreslování
+  a minutový otisk simulace souhlasil se vzorem.
+- Při ověření střídání vstupů čeká zkouška po otevření dialogu klávesnicí na první načtení
+  neutrálního ovladače. Pak zkouší pohyb, potvrzení i důsledky přesunu.
+- Vizuálně zkontrolován ukazatel na emulovaném telefonu 390 × 780, snímek je v pracovní složce E129
+  (`zatykani-telefon.jpg`).
+
 ## Zbývá
 
-1. Průběh zatýkání, nápověda pro ovladač, zkratka rychlého přesunu a skutečná vzdálenost při načítání.
-2. Závěrečné ověření, srovnávací snímky, README a protokol `docs/E129.md`.
+Závěrečné ověření celé E129, srovnávací snímky, README a protokol `docs/E129.md`.

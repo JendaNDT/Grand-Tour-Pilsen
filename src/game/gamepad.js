@@ -101,7 +101,8 @@ export class GamepadReader {
       if (this.rearm || changed) record.block = raw.buttons | raw.motion;
       else record.block &= raw.buttons | raw.motion;
       const pressed = raw.buttons & ~record.buttons & ~record.block;
-      if (!candidate && raw.intent & ~record.intent & ~record.block) candidate = record;
+      record.newIntent = raw.intent & ~record.intent & ~record.block;
+      if (!candidate && record.newIntent) candidate = record;
       record.intent = raw.intent;
       record.buttons = raw.buttons;
       record.raw = raw;
@@ -148,11 +149,14 @@ export class GamepadReader {
   }
 }
 
-export function browserGamepad() {
+export function browserGamepad(setPadActive) {
   const reader = new GamepadReader();
   let focused = true;
   let supported = typeof navigator.getGamepads === 'function';
-  const reset = () => reader.clear();
+  const reset = () => {
+    reader.clear();
+    setPadActive(false);
+  };
   window.addEventListener('blur', () => {
     focused = false;
     reset();
@@ -167,7 +171,11 @@ export function browserGamepad() {
   return (now, context) => {
     if (!supported || !focused || document.hidden) return noInput;
     try {
-      return reader.poll(navigator.getGamepads(), now, context);
+      const previous = reader.active;
+      const frame = reader.poll(navigator.getGamepads(), now, context);
+      if (reader.active?.newIntent) setPadActive(true);
+      else if (previous && !reader.active) setPadActive(false);
+      return frame;
     } catch (error) {
       if (error.name !== 'SecurityError') throw error;
       supported = false;

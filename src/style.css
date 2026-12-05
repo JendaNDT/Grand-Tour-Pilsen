@@ -83,6 +83,27 @@ button {
   color: var(--amber);
   font-variant-numeric: tabular-nums;
 }
+#police-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+}
+#arrest {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 700;
+}
+#arrest-progress {
+  display: block;
+  width: 100%;
+  max-width: 96px;
+  height: 7px;
+  accent-color: var(--amber);
+}
 #wanted {
   display: flex;
   gap: 4px;
@@ -1086,6 +1107,12 @@ body.touch #prompt {
   color: #dffef4;
   font-weight: bold !important;
   white-space: nowrap;
+}
+body:not(.touch) #map-travel:enabled::after {
+  content: ' · T' / '';
+}
+body.using-gamepad #map-travel:enabled::after {
+  content: ' · R3' / '';
 }
 #map-travel:hover {
   background: #266053;

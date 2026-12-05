@@ -1,7 +1,7 @@
 import { escapeHtml } from '../util/html.js';
 
-export function promptFor({ mode, footAction, swimming, bike, shift, cabin, ride, heli, touch }) {
-  const key = 'F';
+export function promptFor({ mode, footAction, swimming, bike, shift, cabin, ride, heli, touch, gamepad }) {
+  const key = gamepad ? 'A / ✕' : 'F';
   let html = '',
     actionLabel;
   if (mode === 'foot') {
@@ -13,7 +13,8 @@ export function promptFor({ mode, footAction, swimming, bike, shift, cabin, ride
     html = `<kbd>${key}</kbd>${escapeHtml(actionLabel)}`;
   } else if (shift) {
     actionLabel = 'Obsloužit dveře';
-    html = touch ? '▲ Plyn · ▼ Brzda · F Dveře' : 'W Plyn · S Brzda · F Dveře';
+    const pedals = gamepad ? 'RT / R2 Plyn · LT / L2 Brzda' : touch ? '▲ Plyn · ▼ Brzda' : 'W Plyn · S Brzda';
+    html = `${pedals} · ${key} Dveře`;
   } else if (cabin) {
     actionLabel = cabin.action;
     const closed = actionLabel === 'Vystoupit' && (!ride.canAlight || ride.doorFraction < 0.85);

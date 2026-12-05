@@ -274,7 +274,7 @@ export class AreaMap {
 
   async _fastTravelSelected() {
     const btn = el('map-travel');
-    if (!this.selected || !btn || btn.disabled) return;
+    if (!this.selected || !btn || !visibleControl(btn)) return;
     btn.disabled = true;
     const original = btn.textContent;
     try {
@@ -567,6 +567,9 @@ export class AreaMap {
     el('map-go').hidden = !allowed || atGarage;
     el('btn-garage').hidden = !atGarage;
     this._syncFastTravel(place, allowed);
+    if (document.activeElement === document.body || document.activeElement === el('bigmap-query')) {
+      this.canvas.focus({ preventScroll: true });
+    }
     this.redraw();
   }
 
@@ -602,6 +605,10 @@ export class AreaMap {
       const button = ['map-go', 'btn-garage'].map(el).find(visibleControl);
       button?.click();
     };
+    if (pad.pressed & PAD.rightStick) {
+      this._fastTravelSelected();
+      return;
+    }
     if (pad.pressed & PAD.west) {
       go();
       return;
@@ -630,6 +637,24 @@ export class AreaMap {
       const [a, b] = points.values();
       return { u: (a[0] + b[0]) / 2, v: (a[1] + b[1]) / 2, span: Math.hypot(a[0] - b[0], a[1] - b[1]) };
     };
+    el('bigmap').addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          event.key.toLowerCase() !== 't' ||
+          event.repeat ||
+          event.isComposing ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey
+        )
+          return;
+        if (event.target.closest('input, textarea, select, [contenteditable]')) return;
+        event.preventDefault();
+        this._fastTravelSelected();
+      },
+      true,
+    );
     canvas.addEventListener('keydown', (event) => {
       const arrows = { ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] };
       if (arrows[event.key]) this.view.move(...arrows[event.key]);

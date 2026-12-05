@@ -5,6 +5,18 @@ import { promptFor } from '../src/game/hud-prompt.js';
 const ride = { stops: [[0, 'A & B']], stopIndex: 0, event: { trip: { exit: true } }, doorFraction: 1, canAlight: true };
 for (const [name, state, html, actionLabel] of [
   ['chůze', { mode: 'foot', footAction: 'Vzít <kolo>' }, '<kbd>F</kbd>Vzít &lt;kolo&gt;', 'Vzít <kolo>'],
+  [
+    'akce na ovladači',
+    { mode: 'foot', footAction: 'Nastoupit', gamepad: true },
+    '<kbd>A / ✕</kbd>Nastoupit',
+    'Nastoupit',
+  ],
+  [
+    'směna na telefonu s ovladačem',
+    { mode: 'transit', shift: true, touch: true, gamepad: true },
+    'RT / R2 Plyn · LT / L2 Brzda · A / ✕ Dveře',
+    'Obsloužit dveře',
+  ],
   ['plavání', { mode: 'foot', swimming: true }, 'Plaveš…'],
   ['chůze bez akce', { mode: 'foot' }, ''],
   [

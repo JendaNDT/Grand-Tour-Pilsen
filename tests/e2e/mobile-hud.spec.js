@@ -56,8 +56,10 @@ for (const [width, height] of [
         g.hud.place('náměstí Generála Píky a přilehlá Košutecká ulice', 'Plzeň – Jižní Předměstí · 325 m n. m.');
         g.hud.money(1_234_567);
         g.hud.wanted(5);
+        g.hud.arrest(1);
         g.hud.mission('Dojdi na zastávku <b>Hlavní nádraží</b> a nastup do tramvaje.');
       });
+      await expect(page.getByRole('progressbar', { name: 'Policie tě zatýká' })).toBeVisible();
       await checkLayout(page, [...top, '#stop-board', '#mission', ...driving.slice(0, 5)]);
       await page.evaluate(() => {
         const g = __game;

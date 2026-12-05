@@ -111,9 +111,9 @@ export function initInput(
     input.lookDX = input.lookDY = 0;
     if (locked()) document.exitPointerLock();
   };
-  addEventListener('pointerdown', clearPadFocus);
+  addEventListener('pointerdown', clearPadFocus, true);
+  addEventListener('keydown', clearPadFocus, true);
   addEventListener('keydown', (e) => {
-    clearPadFocus();
     if (e.code === 'Escape' && locked()) {
       e.preventDefault();
       release();

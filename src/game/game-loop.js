@@ -8,7 +8,7 @@ export function createGameLoop(
   { game, guard, openMenu, openPhoto, padMenu, resize, syncMouseLock, showCrash, confirmation },
 ) {
   const { photo, perf } = state;
-  const readGamepad = browserGamepad();
+  const readGamepad = browserGamepad((active) => document.body.classList.toggle('using-gamepad', active));
   let testCrash = DEBUG ? PARAMS.get('chyba') : null;
   let displayScale = devicePixelRatio;
   const frame = (now) => {

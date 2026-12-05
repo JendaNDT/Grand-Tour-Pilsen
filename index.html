@@ -58,7 +58,10 @@
       <div id="hud-info">
         <div id="topleft">
           <div id="money">0 Kč</div>
-          <div id="wanted" title="Hledanost"></div>
+          <div id="police-status">
+            <div id="wanted" title="Hledanost"></div>
+            <label id="arrest" hidden>Policie tě zatýká<progress id="arrest-progress" max="100" value="0"></progress></label>
+          </div>
           <div id="health"><i></i></div>
         </div>
         <div id="place"><b id="street"></b><span id="district"></span></div>
@@ -220,7 +223,7 @@
         </div>
         <div class="map-card-actions">
           <button id="map-go">Navigovat sem</button>
-          <button id="map-travel" type="button" hidden>Přenést se sem</button>
+          <button id="map-travel" type="button" aria-keyshortcuts="T" title="Klávesa T nebo stisk pravé páčky (R3)" hidden>Přenést se sem</button>
           <button id="btn-garage" hidden aria-controls="panel-garage" aria-expanded="false">Otevřít garáž</button>
         </div>
       </div>

@@ -145,7 +145,8 @@ test('potvrzení rychlého přesunu převezme ovladač a zachová celou obrazovk
   expect(await page.evaluate(() => Boolean(__game.bikes.rental))).toBe(true);
   expect(await fullscreen()).toBe(true);
 
-  await tapPad(page, PAD.south);
+  await page.locator('#bigmap-canvas').focus();
+  await tapPad(page, PAD.rightStick);
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -153,8 +154,10 @@ test('potvrzení rychlého přesunu převezme ovladač a zachová celou obrazovk
   expect(await fullscreen()).toBe(true);
 
   await samplePad(page);
-  await tapPad(page, PAD.south);
+  await page.locator('#bigmap-canvas').focus();
+  await page.keyboard.press('t');
   await expect(dialog).toBeVisible();
+  await samplePad(page);
   await tapPad(page, PAD.right);
   await expect(dialog.getByRole('button', { name: 'Přenést se', exact: true })).toBeFocused();
   await tapPad(page, PAD.south);
