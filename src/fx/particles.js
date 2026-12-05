@@ -76,6 +76,11 @@ export class Particles {
     scene.add(this.mesh);
   }
 
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    this.mesh.visible = enabled && this.time < this.last;
+  }
+
   emit(kind, x, y, z, count) {
     if (!this.enabled) return;
     const limit = Math.min(this.capacity, this.limit()),

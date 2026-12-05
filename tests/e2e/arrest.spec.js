@@ -100,3 +100,40 @@ test('po úniku nebo ošetření začíná nové pátrání bez předchozí srá
   });
   expect(result).toEqual([true, true, true, false]);
 });
+
+test('ukazatel zatýkání roste u hlídky, při vzdálení klesá a po zatčení zmizí', async ({ page }) => {
+  await page.goto(gameUrl('/?debug&quality=low&view=300'));
+  await waitForGame(page);
+  await page.click('#btn-play');
+  await page.evaluate(() => {
+    __freeze(true);
+    const g = __game;
+    g.player.place(-42, 52);
+    g.addWanted(1, 'Zkušební pátrání');
+    let patrol;
+    for (let i = 0; i < 60 && !patrol; i++) patrol = g.vehicles.spawnPolice(g.player, null);
+    patrol.place(g.player.x + 5, g.player.z, 0);
+    g.hud.update(g, 0);
+  });
+  const bar = page.getByRole('progressbar', { name: 'Policie tě zatýká' });
+  await expect(bar).toBeHidden();
+  const advance = (seconds) =>
+    page.evaluate((dt) => {
+      __game._updateWanted(dt);
+      __game.hud.update(__game, 0);
+    }, seconds);
+  await advance(1.1);
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate((el) => el.value)).toBe(50);
+  await page.evaluate(() => __game.player.place(-142, 52));
+  await advance(0.275);
+  expect(await bar.evaluate((el) => el.value)).toBe(25);
+  await advance(0.3);
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => __game.player.place(-42, 52));
+  await advance(2);
+  await expect(bar).toBeVisible();
+  await advance(0.25);
+  await expect(bar).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Zatčen!');
+});

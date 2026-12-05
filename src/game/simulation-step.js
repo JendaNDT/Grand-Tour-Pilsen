@@ -131,7 +131,7 @@ export function updateFrame(game, dt, elapsed) {
     if (!allowed(game, 'updateCity')) return;
     if (input.pressed.has('job')) game.jobs.toggle();
     if (input.pressed.has('camera')) toggleCameraView(game);
-    if (input.pressed.has('reset')) game.unstuck();
+    if (input.pressed.has('reset') || (game.mode === 'car' && input.pressed.has('recoverCar'))) game.unstuck();
     if (input.pressed.has('beams') && game.mode === 'car') game.car.highBeam = !game.car.highBeam;
     if (input.pressed.has('horn') && game.mode === 'car') game.audio.horn(game.car);
     if (input.pressed.has('horn') && game.shifts.active) {

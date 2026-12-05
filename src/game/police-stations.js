@@ -1,3 +1,5 @@
+export const ARREST_SECONDS = 2.2;
+
 // Venkovní herní místa návratu. Podklady a kontrola poloh jsou v docs/E46.md.
 export const POLICE_STATIONS = [
   { name: 'Policie ČR – Plzeň-střed', x: 287, z: 184, yaw: -0.91 },

@@ -28,7 +28,7 @@ import { cabinCamera, updateCamera } from './camera-rig.js';
 import { onCrash, queuePedHit, applyPedHit, onPedHit } from './contact-events.js';
 import { simulationRandom } from './random.js';
 import { CABIN_SERVICES, PILOT_TRIP, TramCabin } from './tram-cabin.js';
-import { arrestDestination } from './police-stations.js';
+import { ARREST_SECONDS, arrestDestination } from './police-stations.js';
 import { RC, IS_TOUCH, DEBUG, PARAMS } from '../config.js';
 import { env } from '../world/materials.js';
 import { waterLevelAt } from '../world/water-profile.js';
@@ -821,7 +821,7 @@ export class Game {
       const speed = this.mode === 'transit' ? Math.abs(this.ride?.v || 0) : Math.hypot(f.vx || 0, f.vz || 0);
       if (near < 9 && speed < 2.2 && this.mode !== 'heli') this.bust += dt;
       else this.bust = Math.max(0, this.bust - dt * 2);
-      if (this.bust > 2.2) this._busted();
+      if (this.bust > ARREST_SECONDS) this._busted();
     } else this.bust = 0;
   }
 

@@ -193,6 +193,11 @@ test.describe('dotyková kamera', () => {
   });
 
   test('nastavená citlivost myši a prstu i obrácená osa platí po novém spuštění', async ({ page }) => {
+    await page.addInitScript(() => {
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = (query) =>
+        query === '(any-pointer: fine)' ? Object.assign(new EventTarget(), { matches: true }) : match(query);
+    });
     await page.goto(gameUrl('/?debug&quality=low&adapt=0'));
     await page.waitForFunction(() => window.__ready);
     await page.locator('#btn-settings').click();

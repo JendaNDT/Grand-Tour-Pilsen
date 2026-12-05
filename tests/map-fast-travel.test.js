@@ -218,6 +218,7 @@ test('performFastTravel připraví okolí při vzdáleném cíli, respektuje zam
   assert.equal(cancelled, false);
   assert.equal(withJob.player.x, 0);
   assert.equal(calls.length, 0);
+  assert.equal(await performFastTravel(withJob, { name: 'Dobřív', x: 2000, z: 0, landmark: true }), false);
 
   // Zamítnutí potvrzení při vypůjčeném elektrokole nesmí hráče přesunout.
   const withBike = makeGame({ bikes: { rental: { stand: { id: 'a' } } } });
@@ -235,6 +236,21 @@ test('performFastTravel připraví okolí při vzdáleném cíli, respektuje zam
   );
   assert.equal(bikeCancelled, false);
   assert.match(bikePrompt, /elektrokole/);
+  assert.equal(calls.length, 0);
+
+  // Během čekání se přesun nesmí spustit podruhé ani projít nově vzniklým pátráním.
+  const nextPlace = { name: 'Dobřív', x: 2000, z: 0, landmark: true };
+  let answer;
+  const pending = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const waiting = performFastTravel(withBike, nextPlace, { confirmFn: () => pending });
+  assert.equal(withBike.fastTravelBusy, true);
+  assert.equal(await performFastTravel(withBike, nextPlace, { confirmFn: () => assert.fail('druhý dotaz') }), false);
+  withBike.wanted = 1;
+  answer(true);
+  assert.equal(await waiting, false);
+  assert.equal(withBike.fastTravelBusy, false);
   assert.equal(calls.length, 0);
 
   // Nenalezený schůdný bod zobrazí hlášku nad 2D mapou.

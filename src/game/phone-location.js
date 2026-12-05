@@ -36,14 +36,17 @@ export function phoneFootSpot(game, point, bounds) {
   return findSafeFootSpot(game.world, point, bounds, (pt, radius) => game._platformClear(pt, radius));
 }
 
-export function initPhoneLocation(game, { button, status, active, canUse = () => true, play, openMap, showClock }) {
+export function initPhoneLocation(
+  game,
+  { button, status, active, canUse = () => true, play, openMap, showClock, ask },
+) {
   let request = 0;
   function cancel() {
     request++;
     button.disabled = !canUse();
     status.textContent = '';
   }
-  function apply(coords) {
+  async function apply(coords, current) {
     const { latitude, longitude } = coords;
     if (
       !Number.isFinite(latitude) ||
@@ -69,9 +72,14 @@ export function initPhoneLocation(game, { button, status, active, canUse = () =>
       (inside && (game.activities.active || game.jobs.job || game.bikes?.rental))
     ) {
       const message = inside
-        ? 'Přesun ukončí současnou jízdu nebo aktivitu. Pokračovat?'
-        : 'Změna času ukončí jízdu MHD. Zůstaneš na stejném místě. Pokračovat?';
-      if (!confirm(message)) {
+        ? 'Přesun ukončí současnou jízdu nebo aktivitu.'
+        : 'Změna času ukončí jízdu MHD. Zůstaneš na stejném místě.';
+      const accepted = await ask(inside ? 'Přesunout se k telefonu?' : 'Použít aktuální čas v Plzni?', message, {
+        acceptLabel: inside ? 'Přesunout se' : 'Změnit čas',
+        trigger: button,
+      });
+      if (!current()) return;
+      if (!accepted) {
         status.textContent = '';
         return;
       }
@@ -126,7 +134,7 @@ export function initPhoneLocation(game, { button, status, active, canUse = () =>
         ({ coords }) => {
           if (!current()) return;
           button.disabled = !canUse();
-          apply(coords);
+          void apply(coords, current);
         },
         fail,
         { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 },

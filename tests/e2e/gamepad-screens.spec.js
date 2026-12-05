@@ -18,6 +18,10 @@ test('od úvodní nabídky lze směrovým křížem otevřít nastavení, mapu a
   await tapPad(page, PAD.south);
   await expect(page.locator('#panel-settings')).toBeVisible();
   await expect(page.locator('#menu-back')).toBeFocused();
+  await page.locator('#sun-flare').focus();
+  await expect(page.locator('#motion-blur')).toBeDisabled();
+  await tapPad(page, PAD.down);
+  await expect(page.locator('#foliage-fx')).toBeFocused();
   await tapPad(page, PAD.east);
   await expect(page.locator('#panel-settings')).toBeHidden();
   await tapPad(page, PAD.up);
@@ -102,4 +106,63 @@ test('z mapy v pauze a její podnabídky jde zpět, držený plyn se po pauze zn
   await samplePad(page);
   await samplePad(page, { rt: 0.9 });
   await expect.poll(gas).toBeGreaterThan(0.8);
+});
+
+test('potvrzení rychlého přesunu převezme ovladač a zachová celou obrazovku', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.confirm = window.alert = () => {
+      throw new Error('Zkouška očekává potvrzení uvnitř hry.');
+    };
+  });
+  await boot(page);
+  await page.locator('#btn-play').click();
+  const fullscreen = () => page.evaluate(() => document.fullscreenElement === document.documentElement);
+  await expect.poll(fullscreen).toBe(true);
+  await page.evaluate(() => __game.bikes.borrow(__game.bikes.stations[0]));
+  await tapPad(page, PAD.view);
+  const map = page.locator('#bigmap');
+  await expect(map).toBeVisible();
+  await page.locator('#bigmap-categories button[data-category="activities"]').click();
+  await page.locator('#bigmap-results button', { hasText: 'Bowling U Papírny' }).click();
+  const travel = page.locator('#map-travel');
+  await travel.focus();
+  // Stejný držený stisk nesmí zároveň otevřít a zavřít dialog.
+  await samplePad(page, { mask: PAD.south });
+  const dialog = page.getByRole('dialog', { name: 'Rychlý přesun' });
+  await expect(dialog).toContainText('elektrokole');
+  await expect(dialog.getByRole('button', { name: 'Zrušit' })).toBeFocused();
+  const time = () => page.evaluate(() => __game.time);
+  const before = await time();
+  await samplePad(page, { mask: PAD.south });
+  await expect(dialog).toBeVisible();
+  expect(await time()).toBe(before);
+  expect(await fullscreen()).toBe(true);
+  await samplePad(page);
+  await tapPad(page, PAD.east);
+  await expect(dialog).toBeHidden();
+  await expect(map).toBeVisible();
+  await expect(travel).toBeFocused();
+  expect(await page.evaluate(() => Boolean(__game.bikes.rental))).toBe(true);
+  expect(await fullscreen()).toBe(true);
+
+  await page.locator('#bigmap-canvas').focus();
+  await tapPad(page, PAD.rightStick);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(travel).toBeFocused();
+  expect(await fullscreen()).toBe(true);
+
+  await samplePad(page);
+  await page.locator('#bigmap-canvas').focus();
+  await page.keyboard.press('t');
+  await expect(dialog).toBeVisible();
+  await samplePad(page);
+  await tapPad(page, PAD.right);
+  await expect(dialog.getByRole('button', { name: 'Přenést se', exact: true })).toBeFocused();
+  await tapPad(page, PAD.south);
+  await expect(dialog).toBeHidden();
+  await expect(map).toBeHidden();
+  expect(await page.evaluate(() => __game.bikes.rental)).toBeNull();
+  expect(await fullscreen()).toBe(true);
 });

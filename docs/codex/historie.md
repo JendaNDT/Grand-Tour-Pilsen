@@ -1,3 +1,14 @@
+# E129 · Nastavení, potvrzování a ovládání
+
+Nastavení má čtyři sekce a změny počasí, částic i leteckého podkladu se v pauze projeví ve scéně.
+Přesuny, změnu času a smazání uložené hry potvrzuje herní dialog ovladatelný také dotykem
+a ovladačem. Telefon má při řízení tlačítko R pro návrat auta na silnici. Hráč vidí průběh
+zatýkání a nápovědu podle použitého ovládání. Na vybrané místo v mapě vedou zkratky T a R3.
+
+Prošlo 737 testů JavaScriptu, lint, formát, sestavení a 64 vybraných místních scénářů v Chromiu
+s WebGPU. Ověřeno na počítači, telefonu na výšku i na šířku a se simulovaným ovladačem.
+[Protokol s měřením a srovnávacími snímky](../E129.md)
+
 # E127 · Provoz, mimoúrovňová křížení a zkoušky
 
 V ranní špičce se nejdelší stání na mostě Milénia zkrátilo ze 430 na 58,5 s a u Smetanových
