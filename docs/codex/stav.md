@@ -89,7 +89,12 @@ Podle rozhodnutí autora z 5. 12. 2026 se tento krok v etapě E128 vynechává.
   Prošlo také všech 15 základních scénářů `@zaklad`. Minutový záznam chůze a jízdy odpovídá
   referenci z kroku 2.
 
-## Zbývá
+## Odloženo · 5. Chůze, plavání, pády a provoz
 
-Kroky 5 a 6 podle [zadání E128](E128.md). Následuje chůze, plavání, pády, reakce chodců
-v provozu a vyprošťování zaseknutých vozidel.
+Autor chce tyto úpravy doladit později a plánuje předělat model herní postavy. Při návratu ke
+kroku 5 zohlednit nový model u chůze, plavání a pádů. Součástí odloženého kroku zůstávají
+reakce chodců v provozu a vyprošťování zaseknutých vozidel.
+
+## Zbývá k uzavření
+
+Závěrečné ověření a protokol podle kroku 6 v [zadání E128](E128.md).
