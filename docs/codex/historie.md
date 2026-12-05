@@ -1,3 +1,11 @@
+# E128 · Fyzika aut, elektrokola a vrtulníku
+
+Fabia na suchu zastaví ze 100 km/h na 43,49 m a po zlomení herní lampy pokračuje v jízdě.
+Auta po zastavení v kopci drží na místě. Elektrokolo s jezdcem kopíruje sklon vozovky
+a vrtulník při vypnuté asistenci po uvolnění řízení vyrovnává boční náklon.
+Autor přeskočil krok 3 pro displeje 120/144 Hz a odložil krok 5 do přepracování postavy.
+[Protokol s výsledky, měřením a srovnávacími snímky](../E128.md)
+
 # E129 · Nastavení, potvrzování a ovládání
 
 Nastavení má čtyři sekce a změny počasí, částic i leteckého podkladu se v pauze projeví ve scéně.

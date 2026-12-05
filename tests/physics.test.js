@@ -43,3 +43,50 @@ test('těleso padá, narazí do podložky a zůstane na ní stát', async () => 
     world.dispose();
   }
 });
+
+test('do odhadu nárazu se promítne otáčení karoserie na místě', async () => {
+  const Jolt = await loadJolt();
+  const world = new PhysicsWorld(Jolt);
+  const create = (dynamic) => {
+    const half = dynamic ? new Jolt.Vec3(0.25, 0.25, 1.3) : new Jolt.Vec3(3, 2, 0.1);
+    const pos = new Jolt.RVec3(0, 2, dynamic ? -1.24 : 0.1);
+    const rotation = new Jolt.Quat(0, dynamic ? Math.sin(Math.PI / 8) : 0, 0, dynamic ? Math.cos(Math.PI / 8) : 1);
+    const settings = new Jolt.BodyCreationSettings(
+      new Jolt.BoxShape(half),
+      pos,
+      rotation,
+      dynamic ? Jolt.EMotionType_Dynamic : Jolt.EMotionType_Static,
+      dynamic ? layers.VEHICLE : layers.STATIC,
+    );
+    if (dynamic) {
+      settings.mOverrideMassProperties = Jolt.EOverrideMassProperties_CalculateInertia;
+      settings.mMassPropertiesOverride.mMass = 1000;
+    }
+    const body = world.bodies.CreateBody(settings);
+    world.bodies.AddBody(body.GetID(), dynamic ? Jolt.EActivation_Activate : Jolt.EActivation_DontActivate);
+    for (const value of [settings, rotation, pos, half]) Jolt.destroy(value);
+    return body;
+  };
+  const wall = create(false);
+  const car = create(true);
+  const angular = new Jolt.Vec3(0, -7, 0);
+  try {
+    car.SetAngularVelocity(angular);
+    let collision;
+    world.onImpact = (_first, _second, impulse) => {
+      collision ??= { forward: car.GetLinearVelocity().GetZ(), impulse };
+    };
+    for (let i = 0; i < 15 && !collision; i++) world.step(1 / 60);
+    assert.ok(collision);
+    assert.equal(collision.forward, 0);
+    assert.ok(collision.impulse > 1000, JSON.stringify(collision));
+  } finally {
+    for (const body of [car, wall]) {
+      const id = body.GetID();
+      world.bodies.RemoveBody(id);
+      world.bodies.DestroyBody(id);
+    }
+    Jolt.destroy(angular);
+    world.dispose();
+  }
+});

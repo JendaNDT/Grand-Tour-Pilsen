@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Object3D } from 'three/webgpu';
+import { TransitBodies } from '../src/physics/transit-bodies.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { layers, PhysicsWorld } from '../src/physics/world.js';
 import { TrafficBodies } from '../src/physics/traffic-bodies.js';
@@ -46,6 +48,58 @@ test('kapsle do 80 m zaznamená průjezd auta, v jiném patře střet nenastane'
   } finally {
     physics.Jolt.destroy(traffic.pos);
     physics.Jolt.destroy(traffic.rotation);
+    physics.dispose();
+  }
+});
+
+test('stojící auta, chodci a MHD vynechají pohyb kolizního tělesa a po dojezdu zastaví', async () => {
+  const physics = new PhysicsWorld(await loadJolt());
+  const traffic = new TrafficBodies(physics);
+  const transit = new TransitBodies(physics);
+  const ped = { x: 2, y: 0, z: 0, state: 'walk' };
+  const car = { isCar: true, x: 4, y: 0, z: 0, yaw: 0, pitch: 0.2, roll: 0.1, type: { wid: 2, h: 1.5, len: 4 } };
+  const mesh = new Object3D();
+  mesh.position.x = 8;
+  const bus = { visible: true, meshes: [mesh], sections: [{ length: 10 }] };
+  const game = { focus: { x: 0, z: 0 }, peds: { peds: [ped] }, vehicles: { cars: [car] } };
+  const move = physics.bodies.MoveKinematic.bind(physics.bodies);
+  let moves = 0;
+  physics.bodies.MoveKinematic = (...args) => {
+    moves++;
+    move(...args);
+  };
+  const dt = 1 / 60;
+  const frame = () => {
+    traffic.update(game, dt);
+    transit.update([bus], game.focus, dt);
+    physics.update(dt);
+  };
+  try {
+    frame();
+    frame();
+    assert.equal(moves, 0);
+    const body = traffic.active.get(car).body;
+    assert.ok(Math.abs(body.GetRotation().GetX()) > 0.08 && Math.abs(body.GetRotation().GetZ()) > 0.04);
+    ped.x += 0.1;
+    car.pitch += 0.1;
+    mesh.position.x += 0.1;
+    frame();
+    assert.equal(moves, 3);
+    frame();
+    frame();
+    assert.equal(moves, 3);
+    for (const entry of [...traffic.active.values(), ...transit.sections.values()]) {
+      assert.equal(entry.body.GetLinearVelocity().LengthSq(), 0);
+      assert.equal(entry.body.GetAngularVelocity().LengthSq(), 0);
+    }
+    assert.ok(Math.abs(traffic.active.get(ped).body.GetPosition().GetX() - ped.x) < 1e-6);
+    assert.ok(Math.abs(transit.sections.get(mesh).body.GetPosition().GetX() - mesh.position.x) < 1e-6);
+  } finally {
+    traffic.removeProxy(car);
+    traffic.removeProxy(ped);
+    const entry = transit.sections.get(mesh);
+    if (entry) transit.remove(mesh, entry);
+    for (const value of [traffic.pos, traffic.rotation, transit.pos, transit.rotation]) physics.Jolt.destroy(value);
     physics.dispose();
   }
 });

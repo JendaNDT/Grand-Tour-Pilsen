@@ -3,7 +3,7 @@ import { clamp, clamp01 } from '../util/math.js';
 export const AI_STOP_DECELERATION = 3;
 
 // Vzorek trasy leží před středem auta. Úhel kol počítáme od zadní nápravy.
-export function driveRoute(car, pointAt, speedLimit, stopGap, previous, dt) {
+export function driveRoute(car, pointAt, speedLimit, stopGap, previous, dt, cornerGrip = 1) {
   const speed = Math.max(0, car.speed);
   const look = 2.5 + Math.min(7, speed * 0.45);
   const point = pointAt(look);
@@ -31,7 +31,7 @@ export function driveRoute(car, pointAt, speedLimit, stopGap, previous, dt) {
         0,
         Math.min(
           speedLimit,
-          Math.sqrt(3.4 / Math.max(0.001, Math.abs(curvature))),
+          Math.sqrt((3.4 * Math.min(1, cornerGrip)) / Math.max(0.001, Math.abs(curvature))),
           Math.sqrt(2 * AI_STOP_DECELERATION * room),
           1.8 * room,
         ),
@@ -42,10 +42,11 @@ export function driveRoute(car, pointAt, speedLimit, stopGap, previous, dt) {
   const stopping = Number.isFinite(room) && targetSpeed < speedLimit;
   const deceleration = stopping ? Math.min(AI_STOP_DECELERATION, 1.8 * speed) : 0;
   // V brzdné dráze přidáme sílu potřebnou k udržení auta na sjezdu.
-  const downhill =
-    room <= (speed * speed) / (2 * AI_STOP_DECELERATION) + car.type.len
-      ? 9.81 * Math.max(0, Math.sin(car.pitch ?? 0))
-      : 0;
+  const slope = Math.max(0, Math.sin(car.pitch ?? 0));
+  const brakingForLine = room <= (speed * speed) / (2 * AI_STOP_DECELERATION) + car.type.len;
+  // Při jízdě ustálenou rychlostí po prudkém svahu působí gravitace i daleko od stopčáry.
+  const approachingLimit = slope >= 0.1 ? clamp01((speed - targetSpeed + 0.35) / 0.7) : 0;
+  const downhill = 9.81 * slope * (brakingForLine ? 1 : approachingLimit);
   const effort = -deceleration - downhill + 1.6 * error + 0.45 * integral + 0.12 * clamp(derivative, -10, 10);
   const hold = atLine || (targetSpeed < 0.12 && speed < 0.18);
   return {

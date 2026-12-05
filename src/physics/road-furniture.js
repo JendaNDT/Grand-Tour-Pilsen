@@ -240,10 +240,11 @@ export class RoadFurnitureBodies {
     for (const [fixture, hit] of this.hits) {
       // Obě sítě jedné dlaždice mohou potřebovat zrušit i znovu vytvořit.
       const tilesToRebuild = this.dirty.size + Number(!this.dirty.has(fixture.tile));
-      if (budget < 1 + tilesToRebuild * 4 || this.physics.debris?.room(1) === false) break;
+      if (budget < 1 + tilesToRebuild * 4) break;
       this.hits.delete(fixture);
       if (!this.tiles.has(fixture.tile) || !this.registry.damage(fixture.id, 'broken', now)) continue;
-      if (fixture.piece !== 'sklo') this.createLoose(fixture, hit);
+      // Rozpočet trosek rozhoduje o volném dílu. Mezera po průrazu vznikne vždy.
+      if (fixture.piece !== 'sklo' && this.physics.debris?.hasRoom(1) !== false) this.createLoose(fixture, hit);
       this.physics.onFurnitureDamage?.(
         fixture,
         hit,

@@ -13,10 +13,10 @@ export function attachContactEvents(game, physics) {
       carID === game.driver?.body.GetID().GetIndexAndSequenceNumber() ? game.car : game.trafficBodies.carForBody(carID);
     if (ped && car) game.queuePedHit(ped, car, vehicle.GetLinearVelocity());
   };
+  physics.onBreakableHit = (fixture, vehicle, impulse) =>
+    game.lampBodies.contact(fixture, vehicle, impulse) ?? game.trafficFurniture.contact(fixture, vehicle, impulse);
   physics.onImpact = (first, second, impulse, manifold) => {
     game.colliders.roadFurniture.bump(first, second, impulse);
-    game.lampBodies.contact(first, second, impulse);
-    game.trafficFurniture.contact(first, second, impulse);
     game.driver?.recordImpact(first, second, impulse, manifold);
     game.trafficBodies.recordImpact(first, second, impulse, manifold);
     const flight = game.heli?.physical;
@@ -111,7 +111,10 @@ export function queuePedHit(game, ped, car, velocity) {
 export function applyPedHit(game, ped, { car, vx, vz, speed }) {
   if (ped === game.player) {
     if ((game.mode !== 'foot' && game.mode !== 'bike') || speed <= 4) return;
-    if (game.mode === 'bike') game.bikes.leave(game.bikes.leavePoint() ?? game.bikes.lastDry);
+    if (game.mode === 'bike') {
+      const safePoint = game.falls.enabled ? null : (game.bikes.leavePoint() ?? game.bikes.lastDry);
+      game.bikes.leave(safePoint);
+    }
     ped.stun = 2;
     ped.vx = vx * 0.5;
     ped.vz = vz * 0.5;

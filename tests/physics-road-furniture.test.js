@@ -3,22 +3,24 @@ import test from 'node:test';
 import { streetFixtures } from '../src/world/street-furniture.js';
 import { WalkingCharacter } from '../src/physics/character.js';
 import { Breakables } from '../src/physics/breakables.js';
+import { DebrisBudget } from '../src/physics/debris.js';
 import { PhysicsWorld, layers } from '../src/physics/world.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { RoadFurnitureBodies } from '../src/physics/road-furniture.js';
 import { staticMeshBody } from '../src/physics/colliders.js';
 const Jolt = await loadJolt();
 
-for (const [style, speed, broken] of [
+for (const [style, speed, broken, fullBudget] of [
   ['stone', 50, false],
   ['open', 60, true],
+  ['open', 60, true, true],
   ['solid', 10, false],
   ['closure', 20, true],
   ['bench', 18, true],
   ['bin', 14, true],
   ['shelter', 18, true],
 ]) {
-  test(`překážka ${style} při herním nárazu ${speed} km/h`, () => {
+  test(`překážka ${style} při herním nárazu ${speed} km/h${fullBudget ? ' při plném rozpočtu trosek' : ''}`, () => {
     const physics = new PhysicsWorld(Jolt),
       registry = new Breakables();
     const rail = (x, id) => ({
@@ -72,6 +74,13 @@ for (const [style, speed, broken] of [
       physics,
       Float32Array.from([-20, 0, -20, -20, 0, 20, 20, 0, -20, 20, 0, -20, -20, 0, 20, 20, 0, 20]),
     );
+    if (fullBudget) {
+      physics.debris = new DebrisBudget(
+        () => 1,
+        () => false,
+      );
+      physics.debris.add(floor, () => assert.fail('Stávající těleso má zůstat v rozpočtu.'));
+    }
     const half = new Jolt.Vec3(0.7, 0.38, 1.35),
       pos = new Jolt.RVec3(0, 0.55, -2),
       rot = new Jolt.Quat(0, 0, 0, 1);
@@ -98,6 +107,11 @@ for (const [style, speed, broken] of [
       for (const frame of street.filter((f) => !Number.isFinite(f.impulse)))
         assert.equal(registry.state(frame.id), 'intact');
       if (broken) assert.ok(car.GetPosition().GetZ() > 0);
+      if (fullBudget) {
+        assert.equal(manager.loose.has(target.id), false);
+        assert.equal(physics.debris.items.size, 1);
+        assert.ok(manager.footRails.has(0));
+      }
       if (isClosure) assert.ok(!obstacles.has(closure.obstacles));
       manager.unload(0);
       manager.step(2);

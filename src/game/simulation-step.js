@@ -49,7 +49,7 @@ export function stepSimulation(game, dt) {
   if (game.mode === 'bike') game.bikes.step(dt, input);
   if (game.driver) game.stepWater(game.driver, dt);
   for (const vehicle of game.trafficBodies.dynamic.values()) game.stepWater(vehicle, dt);
-  physics.engine.Step(dt, 1);
+  physics.stepEngine(dt);
   game.activities.golf.ball?.step(dt);
   const budget = physics.debris.step(20);
   const roadBudget = game.colliders.roadFurniture.step(game.clock.now, budget);

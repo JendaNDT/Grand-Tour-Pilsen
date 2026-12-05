@@ -35,8 +35,6 @@ export class TransitBodies {
           .set(0, height / 2 + 0.15, 0)
           .applyQuaternion(q)
           .add(p);
-        this.pos.Set(this.center.x, this.center.y, this.center.z);
-        this.rotation.Set(q.x, q.y, q.z, q.w);
         let entry = this.sections.get(mesh);
         // Při přeskočení herních hodin nevznikne náraz přes celý projetý úsek.
         if (entry && Math.hypot(p.x - entry.x, p.z - entry.z) > 2 + dt * 25) {
@@ -44,6 +42,8 @@ export class TransitBodies {
           entry = null;
         }
         if (!entry) {
+          this.pos.Set(this.center.x, this.center.y, this.center.z);
+          this.rotation.Set(q.x, q.y, q.z, q.w);
           const half = new Jolt.Vec3(1.25, height / 2, length / 2);
           const settings = new Jolt.BodyCreationSettings(
             new Jolt.BoxShape(half),
@@ -56,9 +56,9 @@ export class TransitBodies {
           bodies.AddBody(body.GetID(), Jolt.EActivation_DontActivate);
           Jolt.destroy(settings);
           Jolt.destroy(half);
-          entry = { body };
+          entry = { body, position: this.center.clone(), rotation: q.clone(), moving: false };
           this.sections.set(mesh, entry);
-        } else bodies.MoveKinematic(entry.body.GetID(), this.pos, this.rotation, dt);
+        } else this.physics.moveKinematicTarget(entry, this.center, q, dt);
         entry.x = p.x;
         entry.z = p.z;
         entry.tick = this.tick;

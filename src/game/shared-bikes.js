@@ -1,7 +1,14 @@
-import { Group } from 'three/webgpu';
+import { Group, Vector3 } from 'three/webgpu';
 import { canJoin } from '../world/walking-map.js';
 import { BIKE_STATIONS, BIKE_STATION_ALIASES, loadBikeStock } from './bike-stations.js';
-import { BIKE_RADIUS, bikeTurn, pedalSpeed } from '../physics/bike-motion.js';
+import {
+  BIKE_RADIUS,
+  BikeWheelProbe,
+  FRONT_WHEEL_PROBE_RADIUS,
+  bikeTurn,
+  pedalSpeed,
+  slideBikeVelocity,
+} from '../physics/bike-motion.js';
 import { makeBikeMesh, makeBikeStationPost, poseBikeRider } from '../entities/bike-model.js';
 import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater } from '../world/water-profile.js';
@@ -9,6 +16,7 @@ import { wrapAngle } from '../entities/vehicles.js';
 
 const STOP_SPEED = 0.8;
 const STATION_RADIUS = 3.7;
+const FRONT_AXLE = 0.56;
 
 export class SharedBikes {
   constructor(game) {
@@ -23,7 +31,9 @@ export class SharedBikes {
     });
     this.load(null);
     this.rental = null;
-    this.speed = this.lean = this.wheel = this.crank = 0;
+    this.speed = this.lean = this.pitch = this.wheel = this.crank = 0;
+    this.velocity = { x: 0, z: 0 };
+    this.riderOffset = new Vector3();
     this.rider = new Map(game.player.mesh.skeleton.bones.map((bone) => [bone.name, bone]));
   }
 
@@ -116,7 +126,8 @@ export class SharedBikes {
     game.camYaw = player.yaw;
     game.lookIdle = 0;
     game.mode = 'bike';
-    this.speed = this.lean = 0;
+    this.speed = this.lean = this.pitch = this.steer = 0;
+    this.wheelProbe ??= new BikeWheelProbe(game.physics);
     this.lastDry = { x: player.x, y: player.y, z: player.z };
     this.visual ??= makeBikeMesh();
     if (!this.visual.parent) game.scene.add(this.visual);
@@ -155,11 +166,14 @@ export class SharedBikes {
       { player } = game;
     if (rental) Object.assign(rental, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
     game.mode = 'foot';
-    this.speed = this.lean = 0;
+    this.speed = this.lean = this.pitch = 0;
+    this.wheelProbe?.dispose();
+    this.wheelProbe = null;
     for (const bone of this.rider.values()) bone.rotation.set(0, 0, 0);
-    player.mesh.rotation.z = 0;
-    player.leaveVehicle(point.x, point.z, point.y);
-    game.jobs.onBikeDismount(point);
+    player.mesh.rotation.set(0, player.yaw, 0, 'YXZ');
+    // Při sražení si postavu přímo převezme pád v místě nárazu.
+    if (point) player.leaveVehicle(point.x, point.z, point.y);
+    game.jobs.onBikeDismount(point ?? player);
     game.promptTimer = 0;
     if (!rental) this.visual.visible = false;
   }
@@ -211,8 +225,11 @@ export class SharedBikes {
       this.rental = null;
       this.visual.visible = false;
       for (const bone of this.rider.values()) bone.rotation.set(0, 0, 0);
-      this.game.player.mesh.rotation.z = 0;
+      const { player } = this.game;
+      player.mesh.rotation.set(0, player.yaw, 0, 'YXZ');
     }
+    this.wheelProbe?.dispose();
+    this.wheelProbe = null;
   }
 
   recover() {
@@ -261,8 +278,23 @@ export class SharedBikes {
     p.yaw = wrapAngle(p.yaw - bikeTurn(this.speed, steer) * dt);
     const fx = Math.sin(p.yaw),
       fz = Math.cos(p.yaw);
-    const frontX = p.x + fx * (0.62 + this.speed * dt),
-      frontZ = p.z + fz * (0.62 + this.speed * dt);
+    const axleX = p.x + fx * FRONT_AXLE;
+    const axleZ = p.z + fz * FRONT_AXLE;
+    const gradeAhead = grounded && normal.GetY() > 0.7 ? -(normal.GetX() * fx + normal.GetZ() * fz) / normal.GetY() : 0;
+    const axleY = p.y + FRONT_AXLE * gradeAhead;
+    const { velocity } = this;
+    velocity.x = fx * this.speed;
+    velocity.z = fz * this.speed;
+    if (this.speed > 0.1) {
+      const x = axleX + velocity.x * dt;
+      const z = axleZ + velocity.z * dt;
+      if (w.collideCircle(x, z, FRONT_WHEEL_PROBE_RADIUS, axleY + 0.2, axleY + 1.35)) {
+        slideBikeVelocity(velocity, w.hit.nx, w.hit.nz);
+      }
+      this.wheelProbe.slide(axleX + velocity.x * dt, axleY + BIKE_RADIUS, axleZ + velocity.z * dt, velocity);
+    }
+    const frontX = axleX + velocity.x * dt;
+    const frontZ = axleZ + velocity.z * dt;
     const border = EDGE_MARGIN.bike;
     const atEdge =
       frontX < w.playMinX + border ||
@@ -270,11 +302,14 @@ export class SharedBikes {
       frontZ < w.playMinZ + border ||
       frontZ > w.playMaxZ - border;
     const flood = w.isWater(frontX, frontZ) && p.y < sampleWater(w, frontX, frontZ, p.water).level + 0.3;
-    if (atEdge || flood || (this.speed > 0.1 && w.collideCircle(frontX, frontZ, 0.26, p.y + 0.2, p.y + 1.35))) {
-      this.speed = 0;
+    if (atEdge || flood) velocity.x = velocity.z = 0;
+    this.speed = Math.hypot(velocity.x, velocity.z);
+    if (this.speed > 0.1) {
+      const motionYaw = Math.atan2(velocity.x, velocity.z);
+      p.yaw = wrapAngle(p.yaw + wrapAngle(motionYaw - p.yaw) * Math.min(1, dt * 10));
     }
-    p.vx = fx * this.speed;
-    p.vz = fz * this.speed;
+    p.vx = velocity.x;
+    p.vz = velocity.z;
     const fall = p.character.move(dt, p, false, 0.16);
     const travelled = Math.hypot(p.x - startX, p.z - startZ);
     const job = game.jobs.job;
@@ -287,6 +322,7 @@ export class SharedBikes {
     }
     this.wheel -= travelled / BIKE_RADIUS;
     if (pedal > 0 && this.speed > 0.08) this.crank -= travelled * 2.4;
+    this.pitch += (-Math.atan(gradeAhead) - this.pitch) * Math.min(1, dt * 8);
     this.lean += (steer * Math.min(0.29, this.speed * 0.064) - this.lean) * Math.min(1, dt * 9);
     this.steer = -steer * Math.min(0.5, 0.85 / (this.speed + 0.9));
     if (fall > 0 || (flood && p.y < sampleWater(w, p.x, p.z, p.water).level - 0.1)) this.recover();
@@ -298,14 +334,14 @@ export class SharedBikes {
       model = this.visual;
     model.visible = true;
     model.position.set(p.x, p.y, p.z);
-    model.rotation.set(0, p.yaw, this.lean, 'YXZ');
+    model.rotation.set(this.pitch, p.yaw, this.lean, 'YXZ');
     const { rear, front, crank, steering } = model.userData;
     rear.rotation.x = front.rotation.x = this.wheel;
     crank.rotation.x = this.crank;
     steering.rotation.y = this.steer || 0;
-    const back = 0.29;
-    p.mesh.position.set(p.x - Math.sin(p.yaw) * back, p.y + 0.105, p.z - Math.cos(p.yaw) * back);
-    p.mesh.rotation.set(0, p.yaw, this.lean, 'YXZ');
+    this.riderOffset.set(0, 0.105, -0.29).applyQuaternion(model.quaternion);
+    p.mesh.position.copy(model.position).add(this.riderOffset);
+    p.mesh.quaternion.copy(model.quaternion);
     poseBikeRider(this.rider, this.crank);
   }
 

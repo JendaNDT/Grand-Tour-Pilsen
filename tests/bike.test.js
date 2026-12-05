@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIKE_STATIONS, loadBikeStock } from '../src/game/bike-stations.js';
-import { bikeTurn, pedalSpeed } from '../src/physics/bike-motion.js';
+import { BikeWheelProbe, bikeTurn, pedalSpeed, slideBikeVelocity } from '../src/physics/bike-motion.js';
+import { loadJolt } from '../src/physics/jolt.js';
+import { layers, PhysicsWorld } from '../src/physics/world.js';
 
 test('seznam Pilsen Bike má jedinečná stanoviště s ověřeným místem uvnitř původní zóny', () => {
   assert.equal(BIKE_STATIONS.length, 152);
@@ -40,4 +42,71 @@ test('elektrokolo se rozjede v kopci, vypne přípomoc při 25 km/h a při brzd�
   assert.ok(braking < 3);
   assert.ok(bikeTurn(braking, 0.8) > 0);
   assert.equal(pedalSpeed(0.01, 0, 1, -0.1, step), 0);
+});
+
+test('ve stoupání elektrokolo zabrzdí dřív a v klesání dojede dál', (t) => {
+  const distance = (grade) => {
+    const dt = 1 / 60;
+    let speed = 6;
+    let travelled = 0;
+    for (let i = 0; speed > 0 && i < 180; i++) {
+      speed = pedalSpeed(speed, 0, 1, grade, dt);
+      travelled += speed * dt;
+    }
+    assert.equal(speed, 0);
+    return travelled;
+  };
+  const uphill = distance(0.18),
+    flat = distance(0),
+    downhill = distance(-0.18);
+  t.diagnostic(
+    `Brzdná dráha při 21,6 km/h: do kopce ${uphill.toFixed(2)} m, na rovině ${flat.toFixed(2)} m, z kopce ${downhill.toFixed(2)} m.`,
+  );
+  assert.ok(uphill < flat * 0.9 && downhill > flat * 1.15);
+  assert.equal(pedalSpeed(0, 0, 1, -0.18, 1 / 60), 0);
+});
+
+test('dotyk zdi zruší jen rychlost do stěny a dovolí od ní odjet', () => {
+  const velocity = { x: 2, z: 3 };
+  assert.equal(slideBikeVelocity(velocity, -1, 0), true);
+  assert.deepEqual(velocity, { x: 0, z: 3 });
+  velocity.x = -1;
+  assert.equal(slideBikeVelocity(velocity, -1, 0), false);
+  assert.deepEqual(velocity, { x: -1, z: 3 });
+});
+
+test('přední kolo sklouzne podél auta a zábradlí a přejede nízký obrubník', async () => {
+  const Jolt = await loadJolt();
+  const physics = new PhysicsWorld(Jolt);
+  const probe = new BikeWheelProbe(physics);
+  function box(x, y, z, width, height, length, layer, motion = Jolt.EMotionType_Static) {
+    const half = new Jolt.Vec3(width, height, length);
+    const position = new Jolt.RVec3(x, y, z);
+    const rotation = new Jolt.Quat(0, 0, 0, 1);
+    const settings = new Jolt.BodyCreationSettings(new Jolt.BoxShape(half), position, rotation, motion, layer);
+    physics.bodies.CreateAndAddBody(settings, Jolt.EActivation_DontActivate);
+    for (const resource of [settings, rotation, position, half]) Jolt.destroy(resource);
+  }
+  try {
+    box(1.25, 0.75, 0, 0.25, 0.75, 1.5, layers.VEHICLE, Jolt.EMotionType_Kinematic);
+    box(-1.1, 0.5, 0, 0.1, 0.5, 4, layers.RAILING);
+    box(0, 0.075, 4.5, 1, 0.075, 0.5, layers.STATIC);
+    for (const side of [-1, 1]) {
+      const velocity = { x: side * 2, z: 3 };
+      assert.equal(probe.slide(side * 0.85, 0.33, 0, velocity), true);
+      assert.ok(Math.abs(velocity.x) < 1e-5);
+      assert.ok(Math.abs(velocity.z - 3) < 1e-5);
+    }
+    const straight = { x: 3, z: 0 };
+    assert.equal(probe.slide(0.85, 0.33, 0, straight), true);
+    assert.ok(Math.hypot(straight.x, straight.z) < 1e-5);
+    const outside = { x: 3, z: 0 };
+    assert.equal(probe.slide(0.85, 3, 0, outside), false);
+    const curb = { x: 0, z: 3 };
+    assert.equal(probe.slide(0, 0.33, 3.9, curb), false);
+    assert.deepEqual(curb, { x: 0, z: 3 });
+  } finally {
+    probe.dispose();
+    physics.dispose();
+  }
 });
