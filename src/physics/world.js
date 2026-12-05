@@ -24,11 +24,39 @@ const partners = [
   [GOLF_LANE, GOLF_BALL],
 ];
 
+function contactSpeed(body, points, base, normal) {
+  const speed = body.GetLinearVelocity().Dot(normal);
+  if (body.IsStatic() || points.empty()) return speed;
+  const spin = body.GetAngularVelocity();
+  const wx = spin.GetX(),
+    wy = spin.GetY(),
+    wz = spin.GetZ();
+  if (wx === 0 && wy === 0 && wz === 0) return speed;
+
+  // Průměr kontaktních bodů mírní rozdíl mezi zásahem levým a pravým rohem.
+  const center = body.GetCenterOfMassPosition();
+  const count = points.size();
+  let x = 0,
+    y = 0,
+    z = 0;
+  for (let i = 0; i < count; i++) {
+    const point = points.at(i);
+    x += point.GetX();
+    y += point.GetY();
+    z += point.GetZ();
+  }
+  x = x / count + (base.GetX() - center.GetX());
+  y = y / count + (base.GetY() - center.GetY());
+  z = z / count + (base.GetZ() - center.GetZ());
+  return (
+    speed + (wy * z - wz * y) * normal.GetX() + (wz * x - wx * z) * normal.GetY() + (wx * y - wy * x) * normal.GetZ()
+  );
+}
+
 export class PhysicsWorld {
   constructor(Jolt, maxBodies) {
     this.Jolt = Jolt;
     this.clock = new FixedStep();
-    this.step = (dt) => this.engine.Step(dt, 1);
     const count = Object.keys(layers).length;
     const pairs = new Jolt.ObjectLayerPairFilterTable(count);
     for (const [layer, ...others] of partners) {
@@ -63,6 +91,31 @@ export class PhysicsWorld {
     this.system.SetGravity(gravity);
     Jolt.destroy(gravity);
 
+    const resistance = [];
+    const slowed = new WeakSet();
+    let stepping = false;
+    this.furnitureImpulse = new Jolt.Vec3(0, 0, 0);
+    this.stepEngine = (dt) => {
+      stepping = true;
+      try {
+        this.engine.Step(dt, 1);
+        // Jolt během kontaktu zamyká tělesa. Odpor po proražení přičteme až po skončení kroku.
+        for (const { vehicle, x, y, z, impulse } of resistance) {
+          const v = vehicle.GetLinearVelocity();
+          const forward = v.GetX() * x + v.GetY() * y + v.GetZ() * z;
+          const applied = Math.min(impulse, Math.max(0, forward) / vehicle.GetMotionProperties().GetInverseMass());
+          if (applied > 0) {
+            this.furnitureImpulse.Set(-x * applied, -y * applied, -z * applied);
+            vehicle.AddImpulse(this.furnitureImpulse);
+          }
+        }
+      } finally {
+        stepping = false;
+        resistance.length = 0;
+      }
+    };
+    this.step = this.stepEngine;
+
     this.listener = new Jolt.ContactListenerJS();
     this.listener.OnContactValidate = () => Jolt.ValidateResult_AcceptAllContactsForThisBodyPair;
 
@@ -95,31 +148,55 @@ export class PhysicsWorld {
           this.onMetalScrape(base.GetX() + point.GetX(), base.GetY() + point.GetY(), base.GetZ() + point.GetZ());
         }
       }
-      if (!added || !this.onImpact) return;
+      const vehicle = la === VEHICLE ? first : lb === VEHICLE ? second : null;
+      const fixture = vehicle === first ? second : first;
+      const fixtureLayer = vehicle === first ? lb : la;
+      const rail = vehicle && fixtureLayer === RAILING && this.onRailingHit;
+      const breakable =
+        vehicle?.IsDynamic() &&
+        (fixtureLayer === BREAKABLE || (added && fixtureLayer === DEBRIS)) &&
+        this.onBreakableHit;
+      if (!(added && this.onImpact) && !rail && !breakable) return;
       const inverseMass =
         (first.IsDynamic() ? first.GetMotionProperties().GetInverseMass() : 0) +
         (second.IsDynamic() ? second.GetMotionProperties().GetInverseMass() : 0);
       if (!inverseMass) return;
       const manifold = Jolt.wrapPointer(contact, Jolt.ContactManifold);
       const normal = manifold.mWorldSpaceNormal;
-      const approach = first.GetLinearVelocity().Dot(normal) - second.GetLinearVelocity().Dot(normal);
-      if (approach <= 0) return;
-      const impulse = approach / inverseMass;
-      if ((la === RAILING && lb === VEHICLE) || (lb === RAILING && la === VEHICLE)) {
-        const railFirst = la === RAILING;
-        const broken = this.onRailingHit?.(
-          railFirst ? first : second,
-          railFirst ? second : first,
-          railFirst ? manifold.mSubShapeID1 : manifold.mSubShapeID2,
-          impulse,
-        );
-        if (broken) Jolt.wrapPointer(settings, Jolt.ContactSettings).mIsSensor = true;
+      const base = manifold.mBaseOffset;
+      const approach =
+        contactSpeed(first, manifold.mRelativeContactPointsOn1, base, normal) -
+        contactSpeed(second, manifold.mRelativeContactPointsOn2, base, normal);
+      let impulse = Math.max(0, approach) / inverseMass;
+      if (
+        rail &&
+        this.onRailingHit(fixture, vehicle, fixture === first ? manifold.mSubShapeID1 : manifold.mSubShapeID2, impulse)
+      )
+        Jolt.wrapPointer(settings, Jolt.ContactSettings).mIsSensor = true;
+      const hit = breakable ? this.onBreakableHit(fixture, vehicle, impulse) : null;
+      if (hit) {
+        Jolt.wrapPointer(settings, Jolt.ContactSettings).mIsSensor = true;
+        impulse = 0;
+        if (!slowed.has(hit)) {
+          slowed.add(hit);
+          // Zlomení odebere jen malou část odhadovaného impulsu. Zbytek kontaktu řeší volné úlomky.
+          impulse = hit.impulse * 0.08;
+          const sign = vehicle === first ? 1 : -1;
+          if (stepping)
+            resistance.push({
+              vehicle,
+              x: normal.GetX() * sign,
+              y: normal.GetY() * sign,
+              z: normal.GetZ() * sign,
+              impulse,
+            });
+        }
       }
-      this.onImpact(first, second, impulse, manifold);
+      if (added && impulse > 0) this.onImpact?.(first, second, impulse, manifold);
     };
     this.listener.OnContactAdded = (a, b, contact, settings) => contactEvent(a, b, contact, settings, true);
     this.listener.OnContactPersisted = (a, b, contact, settings) => {
-      if (this.onPedContact || this.onVehicleContact || this.onMetalScrape)
+      if (this.onPedContact || this.onVehicleContact || this.onMetalScrape || this.onRailingHit || this.onBreakableHit)
         contactEvent(a, b, contact, settings, false);
     };
     this.system.SetContactListener(this.listener);
@@ -130,6 +207,7 @@ export class PhysicsWorld {
   }
 
   dispose() {
+    this.Jolt.destroy(this.furnitureImpulse);
     this.Jolt.destroy(this.engine);
     this.Jolt.destroy(this.listener);
   }

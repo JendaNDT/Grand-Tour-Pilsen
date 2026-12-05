@@ -13,10 +13,10 @@ export function attachContactEvents(game, physics) {
       carID === game.driver?.body.GetID().GetIndexAndSequenceNumber() ? game.car : game.trafficBodies.carForBody(carID);
     if (ped && car) game.queuePedHit(ped, car, vehicle.GetLinearVelocity());
   };
+  physics.onBreakableHit = (fixture, vehicle, impulse) =>
+    game.lampBodies.contact(fixture, vehicle, impulse) ?? game.trafficFurniture.contact(fixture, vehicle, impulse);
   physics.onImpact = (first, second, impulse, manifold) => {
     game.colliders.roadFurniture.bump(first, second, impulse);
-    game.lampBodies.contact(first, second, impulse);
-    game.trafficFurniture.contact(first, second, impulse);
     game.driver?.recordImpact(first, second, impulse, manifold);
     game.trafficBodies.recordImpact(first, second, impulse, manifold);
     const flight = game.heli?.physical;

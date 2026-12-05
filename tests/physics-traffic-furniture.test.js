@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Breakables } from '../src/physics/breakables.js';
+import { DebrisBudget } from '../src/physics/debris.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { TrafficFurnitureBodies } from '../src/physics/traffic-furniture.js';
 import { PhysicsWorld, layers } from '../src/physics/world.js';
@@ -29,7 +30,7 @@ function testFurniture(type, run) {
     },
   };
   const furniture = new TrafficFurnitureBodies(physics, world);
-  physics.onImpact = (a, b, impulse) => furniture.contact(a, b, impulse);
+  physics.onBreakableHit = (...args) => furniture.contact(...args);
   furniture.load(0);
   assert.equal(furniture.step(0, 0), 0);
   assert.equal(furniture.records.has(id), false);
@@ -65,6 +66,10 @@ function testFurniture(type, run) {
         if (expected !== 'intact' && registry.state(id) === expected) break;
       }
       assert.equal(registry.state(id), expected);
+      if (expected === 'broken') {
+        const after = car.GetLinearVelocity().GetZ();
+        assert.ok(after > (kmh / 3.6) * 0.85 && after < kmh / 3.6, `Rychlost po kontaktu ${after}`);
+      }
     } finally {
       physics.bodies.RemoveBody(carID);
       physics.bodies.DestroyBody(carID);
@@ -72,7 +77,7 @@ function testFurniture(type, run) {
     }
   };
   try {
-    run({ furniture, id, registry, advance, hit });
+    run({ physics, furniture, id, registry, advance, hit });
   } finally {
     furniture.dispose();
     physics.dispose();
@@ -112,6 +117,19 @@ test('semafor odolá 45 km/h a při nárazu 65 km/h z něj spadnou dva samostatn
     hit(45, 'intact');
     hit(65, 'broken');
     assert.equal(furniture.records.get(id).pieces.length, 2);
+  });
+});
+
+test('proražená značka uvolní cestu i bez místa na její úlomky', () => {
+  testFurniture('sign', ({ physics, furniture, id, hit }) => {
+    physics.debris = new DebrisBudget(
+      () => 1,
+      () => false,
+    );
+    physics.debris.add({}, () => assert.fail('Stávající úlomek má zůstat v rozpočtu.'));
+    hit(60, 'broken');
+    assert.equal(furniture.records.get(id).body, undefined);
+    assert.equal(physics.debris.items.size, 1);
   });
 });
 

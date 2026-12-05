@@ -7,8 +7,12 @@ export class DebrisBudget {
     this.needed = 0;
   }
 
+  hasRoom(count) {
+    return this.items.size + count <= this.limit();
+  }
+
   room(count) {
-    if (this.items.size + count <= this.limit()) return true;
+    if (this.hasRoom(count)) return true;
     this.needed = Math.max(this.needed, count);
     return false;
   }

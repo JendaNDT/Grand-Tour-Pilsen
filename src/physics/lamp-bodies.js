@@ -38,15 +38,20 @@ export class LampBodies {
     }
   }
 
-  contact(first, second, impulse) {
-    if (impulse < 6000) return;
-    const pole = first.GetObjectLayer() === layers.BREAKABLE ? first : second;
-    const vehicle = pole === first ? second : first;
-    if (vehicle.GetObjectLayer() !== layers.VEHICLE) return;
+  contact(pole, vehicle, impulse) {
     const lamp = this.byBody.get(pole.GetID().GetIndexAndSequenceNumber());
-    if (!lamp || (this.hits.get(lamp.id)?.impulse ?? 0) >= impulse) return;
+    if (!lamp) return;
+    const pending = this.hits.get(lamp.id);
+    if (impulse < 6000 || (pending && pending.impulse >= impulse)) return pending;
     const v = vehicle.GetLinearVelocity();
-    this.hits.set(lamp.id, { impulse, car: vehicle.GetID().GetIndexAndSequenceNumber(), vx: v.GetX(), vz: v.GetZ() });
+    const hit = Object.assign(pending ?? {}, {
+      impulse,
+      car: vehicle.GetID().GetIndexAndSequenceNumber(),
+      vx: v.GetX(),
+      vz: v.GetZ(),
+    });
+    this.hits.set(lamp.id, hit);
+    return hit;
   }
 
   create(lamp, head, loose) {
@@ -124,7 +129,7 @@ export class LampBodies {
 
   step(now, budget = 20) {
     for (const [id, hit] of this.hits) {
-      if (budget < 3 || this.physics.debris?.room(2) === false) break;
+      if (budget < 1) break;
       this.hits.delete(id);
       const lamp = this.nearby.get(id),
         body = this.bodies.get(id);
@@ -132,9 +137,12 @@ export class LampBodies {
       this.byBody.delete(body.GetID().GetIndexAndSequenceNumber());
       this.remove(body);
       this.bodies.delete(id);
-      this.scatter(lamp, hit);
+      if (budget >= 3 && this.physics.debris?.hasRoom(2) !== false) {
+        this.scatter(lamp, hit);
+        budget -= 2;
+      }
       this.physics.onFurnitureDamage?.(lamp, hit, 'metal');
-      budget -= 3;
+      budget--;
     }
     for (const id of this.pending) {
       if (budget < 3) break;

@@ -2,17 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Scene } from 'three/webgpu';
 import { Breakables } from '../src/physics/breakables.js';
+import { DebrisBudget } from '../src/physics/debris.js';
 import { LampBodies } from '../src/physics/lamp-bodies.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { PhysicsWorld, layers } from '../src/physics/world.js';
 
 const Jolt = await loadJolt();
 
-for (const [kmh, expected] of [
+for (const [kmh, expected, fullBudget] of [
   [10, 'intact'],
   [30, 'broken'],
+  [60, 'broken'],
+  [60, 'broken', true],
 ]) {
-  test(`malé auto při ${kmh} km/h narazí do skutečného tělesa pouliční lampy`, () => {
+  test(`malé auto při ${kmh} km/h narazí do pouliční lampy${fullBudget ? ' při plném rozpočtu trosek' : ''}`, () => {
     const physics = new PhysicsWorld(Jolt),
       registry = new Breakables();
     const lamps = new LampBodies(physics, registry, new Scene());
@@ -35,19 +38,27 @@ for (const [kmh, expected] of [
     physics.bodies.AddBody(car.GetID(), Jolt.EActivation_Activate);
     const v = new Jolt.Vec3(0, 0, kmh / 3.6);
     physics.bodies.SetLinearVelocity(car.GetID(), v);
-    let contacts = 0;
-    physics.onImpact = (a, b, impulse) => {
-      contacts++;
-      lamps.contact(a, b, impulse);
-    };
-    for (let i = 0; i < 45; i++) {
-      physics.engine.Step(1 / 60, 1);
-      lamps.step(i / 60);
+    if (fullBudget) {
+      physics.debris = new DebrisBudget(
+        () => 1,
+        () => false,
+      );
+      physics.debris.add(car, () => assert.fail('Stávající těleso má zůstat v rozpočtu.'));
     }
-    assert.ok(contacts > 0);
+    physics.onBreakableHit = (...args) => lamps.contact(...args);
+    let breakSpeed;
+    for (let i = 0; i < 45; i++) {
+      physics.step(1 / 60);
+      lamps.step(i / 60, fullBudget && i < 10 ? 0 : 20);
+      if (registry.state(lamp.id) === 'broken') breakSpeed ??= car.GetLinearVelocity().GetZ();
+    }
     assert.equal(registry.state(lamp.id), expected);
     assert.equal(lamps.bodies.has(lamp.id), expected === 'intact');
-    assert.equal(lamps.debris.get(lamp.id)?.length ?? 0, expected === 'intact' ? 0 : 2);
+    assert.equal(lamps.debris.get(lamp.id)?.length ?? 0, expected === 'intact' || fullBudget ? 0 : 2);
+    if (expected === 'broken') {
+      assert.ok(breakSpeed > (kmh / 3.6) * 0.85 && breakSpeed < kmh / 3.6, `Rychlost po kontaktu ${breakSpeed}`);
+      assert.ok(car.GetPosition().GetZ() > 2);
+    } else assert.ok(car.GetPosition().GetZ() < -1);
     lamps.unload([lamp]);
     lamps.step(1);
     for (const object of [settings, half, pos, rotation, v]) Jolt.destroy(object);

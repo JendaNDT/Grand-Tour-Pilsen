@@ -61,10 +61,8 @@ export class TrafficFurnitureBodies {
     for (const id of ids) if (this.nearby.has(id) || this.records.has(id)) this.pending.add(id);
   }
 
-  contact(first, second, impulse) {
-    const vehicle = first.GetObjectLayer() === layers.VEHICLE ? first : second;
-    if (vehicle.GetObjectLayer() !== layers.VEHICLE || !vehicle.IsDynamic()) return;
-    const record = this.byBody.get(bodyKey(vehicle === first ? second : first));
+  contact(body, vehicle, impulse) {
+    const record = this.byBody.get(bodyKey(body));
     if (!record) return;
     const { fixture, hinge } = record;
     if (hinge) {
@@ -73,10 +71,14 @@ export class TrafficFurnitureBodies {
         1 + record.body.GetMotionProperties().GetInverseMass() / vehicle.GetMotionProperties().GetInverseMass();
     }
     const breaks = impulse >= { bollard: 8000, sign: 9000, signal: 15000 }[fixture.type];
-    if (!breaks && (fixture.type !== 'sign' || impulse < 2500 || record.state !== 'intact')) return;
-    if ((this.hits.get(fixture.id)?.impulse ?? 0) >= impulse) return;
-    const v = vehicle.GetLinearVelocity();
-    this.hits.set(fixture.id, { impulse, breaks, car: bodyKey(vehicle), vx: v.GetX(), vz: v.GetZ() });
+    let hit = this.hits.get(fixture.id);
+    const bends = fixture.type === 'sign' && impulse >= 2500 && record.state === 'intact';
+    if ((breaks || bends) && (hit?.impulse ?? 0) < impulse) {
+      const v = vehicle.GetLinearVelocity();
+      hit = Object.assign(hit ?? {}, { impulse, breaks, car: bodyKey(vehicle), vx: v.GetX(), vz: v.GetZ() });
+      this.hits.set(fixture.id, hit);
+    }
+    if (hit?.breaks) return hit;
   }
 
   body(fixture, parts, dynamic, pose = null) {
@@ -237,8 +239,7 @@ export class TrafficFurnitureBodies {
         this.hits.delete(id);
         continue;
       }
-      const parts = hit.breaks && record.fixture.panel ? 2 : 1;
-      if (budget < 1 + parts || (hit.breaks && this.physics.debris?.room(parts) === false)) break;
+      if (budget < (hit.breaks ? 1 : 2)) break;
       this.hits.delete(id);
       const state = hit.breaks ? 'broken' : 'bent';
       if (record.state !== this.registry.state(id) || !this.registry.damage(id, state, now)) continue;
@@ -246,8 +247,11 @@ export class TrafficFurnitureBodies {
       const pose = record.state === 'bent' ? readPose(record.body) : null;
       budget -= this.removeRecord(record);
       if (hit.breaks) {
-        this.scatter(record.fixture, hit, pose);
-        budget -= parts;
+        const parts = record.fixture.panel ? 2 : 1;
+        if (budget >= parts && this.physics.debris?.hasRoom(parts) !== false) {
+          this.scatter(record.fixture, hit, pose);
+          budget -= parts;
+        } else this.addRecord({ fixture: record.fixture, state });
       } else {
         this.bend(record.fixture, hit);
         budget--;
