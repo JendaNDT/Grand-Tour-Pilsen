@@ -1,3 +1,17 @@
+# E127 · Provoz, mimoúrovňová křížení a zkoušky
+
+V ranní špičce se nejdelší stání na mostě Milénia zkrátilo ze 430 na 58,5 s a u Smetanových
+sadů ze 130,5 na 118,5 s. Převrácené vozy používají odklízení vraků. Přednost zohledňuje
+skutečnou dráhu vozidel, výšku chodců, přilnavost na žlutou a pořadí příjezdu ke stejné
+křižovatce. Pojistka zastaví hru po třech chybných snímcích za sebou. Dvě stanoviště elektrokol
+mají volnější výjezd a po zavření terčů se klávesový vstup vrací do hry. Zkoušky ověřily výškově
+oddělené vozovky, povrchy, otisky dlaždic, zvuk, ovládání a rozpočty vykreslování.
+
+Prošlo všech 732 testů JavaScriptu a produkční sestavení. Z úplného běhu na MacBooku prošlo
+440 z 445 scénářů a pět zbývajících v samostatném ověření oprav. Čtyři pozdější selhání
+v linuxové sadě se po úpravách ověřila cíleně na MacBooku se softwarovým WebGPU. Závěrečný
+úplný běh na Linuxu autor vynechal. [Protokol s výsledky, snímky a měřením](../E127.md)
+
 # E126 · Opravy přechodů, stavů, ovládání a akutních regresí
 
 Po auditu ze 4. 12. 2026 byly odstraněny akutní funkční chyby a regrese napříč hrou. V `sidewalk-sides.js`
