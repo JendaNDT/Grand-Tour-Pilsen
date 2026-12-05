@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BoxGeometry, Group, Matrix4, MeshBasicMaterial } from 'three/webgpu';
+import { carChassis } from '../src/entities/car-body.js';
+import { makeCarWheels } from '../src/entities/car-wheels.js';
+import { driveRoute } from '../src/game/ai-driver.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { PhysicsWorld, layers } from '../src/physics/world.js';
-import { PlayerVehicle, vehicleSpec } from '../src/physics/vehicle.js';
+import { PlayerVehicle, SUSPENSION, vehicleSpec } from '../src/physics/vehicle.js';
 import { CAR_TYPES } from '../src/entities/models.js';
 import { VehicleManager } from '../src/entities/vehicles.js';
 import { TrafficBodies } from '../src/physics/traffic-bodies.js';
@@ -62,6 +66,7 @@ function track(type, angle = 0, surface = asphalt) {
 test('poháněné nápravy a rychlost na omezovači odpovídají typu auta', () => {
   for (const type of Object.values(CAR_TYPES)) {
     const s = vehicleSpec(type);
+    assert.ok(vehicleSpec(type, { tires: true }).grip > s.grip);
     const speed = (s.rpm * Math.PI * s.radius) / (30 * s.finalRatio * s.gears.at(-1));
     assert.ok(Math.abs(speed - type.maxSpeed) < 0.01);
     const expected = ['pickup', 'police', 'suv'].includes(type.id)
@@ -92,6 +97,33 @@ for (const [type, from, to, minDistance, maxDistance] of [
       const distance = car.z - start;
       assert.ok(car.speed <= 0);
       assert.ok(distance >= minDistance && distance <= maxDistance, 'Brzdná dráha ' + distance + ' m');
+    } finally {
+      close();
+    }
+  });
+}
+
+for (const [type, from, to] of [
+  ['hatch', 11, 14],
+  ['sedan', 0, 30],
+  ['sport', 4, 6],
+  ['van', 0, 30],
+]) {
+  test(type + ' v realistickém režimu zabrzdí ze 100 km/h na 36 až 45 metrech', (t) => {
+    const { car, tick, close } = track(type);
+    try {
+      let steps = 0;
+      while (car.speed * 3.6 < 100 && steps < 1800) {
+        tick(1, 0, false, false);
+        steps++;
+      }
+      assert.ok(car.speed * 3.6 >= 100 && steps / 60 >= from && steps / 60 <= to, 'Zrychlení za ' + steps / 60 + ' s');
+      const start = car.z;
+      for (let i = 0; i < 600 && car.speed > 0; i++) tick(-1, 0, false, false);
+      const metres = car.z - start;
+      t.diagnostic(`${(steps / 60).toFixed(2)} s na 100 km/h, ${metres.toFixed(2)} m brzdění.`);
+      assert.ok(car.speed <= 0);
+      assert.ok(metres >= 36 && metres <= 45, 'Brzdná dráha ' + metres + ' m');
     } finally {
       close();
     }
@@ -180,6 +212,119 @@ test('ruční brzda udrží vůz na patnáctiprocentním svahu', () => {
   }
 });
 
+test('v kopci zabrzdí i bez ruční brzdy a po přidání plynu se rozjede', () => {
+  for (const arcade of [false, true])
+    for (const grade of [-0.15, 0.15]) {
+      const { car, tick, close } = track('hatch', Math.atan(grade));
+      try {
+        const start = car.z;
+        for (let i = 0; i < 480; i++) tick(0, 0, false, arcade);
+        assert.ok(Math.abs(car.z - start) < 0.1, 'Popojetí ve svahu ' + (car.z - start) + ' m');
+        assert.equal(car.brakeLights, true);
+        for (let i = 0; i < 160; i++) tick(-Math.sign(grade), 0, false, arcade);
+        assert.ok(car.speed * -Math.sign(grade) > 1, 'Rychlost při rozjezdu ' + car.speed);
+        assert.equal(car.brakeLights, false);
+      } finally {
+        close();
+      }
+    }
+});
+
+test('arkádová pomoc ustupuje postupně při stáčení volantu proti smyku', () => {
+  const { car, vehicle, close } = track('hatch');
+  try {
+    const rotation = (steer) => {
+      car.speed = 15;
+      vehicle.velocity.Set(0, 0.8, 0);
+      vehicle.body.SetAngularVelocity(vehicle.velocity);
+      vehicle.drive(1 / 60, 0, steer, false, true, asphalt);
+      return vehicle.body.GetAngularVelocity().GetY();
+    };
+    const straight = rotation(0);
+    const partial = rotation(0.35);
+    const full = rotation(1);
+    assert.ok(straight < partial && partial < full);
+    assert.ok(Math.abs(full - 0.8) < 1e-6);
+  } finally {
+    close();
+  }
+});
+
+test('při převzetí auta kola i převodovka navážou na jeho rychlost a karoserie na svůj sklon', () => {
+  const { car, vehicle, close } = track('sedan');
+  try {
+    car.mesh = { userData: { wheels: { userData: { roll: 1.7 } } } };
+    for (const [mode, speed] of [
+      ['ai', 18],
+      ['parked', 0],
+      ['loose', -4],
+    ]) {
+      const pitch = -0.15;
+      Object.assign(car, {
+        mode,
+        pitch: -0.12,
+        gPitch: -0.03,
+        roll: 0.08,
+        gRoll: 0.06,
+        yaw: 0.3,
+        vx: speed * Math.cos(pitch) * Math.sin(0.3),
+        vy: -speed * Math.sin(pitch),
+        vz: speed * Math.cos(pitch) * Math.cos(0.3),
+        speed,
+        x: 2,
+        y: 1.6,
+        z: 5,
+      });
+      vehicle.teleport();
+      vehicle.read();
+      assert.ok(Math.abs(car.speed - speed) < 1e-5);
+      assert.ok(Math.abs(car.pitch - pitch) < 1e-6 && Math.abs(car.roll - 0.14) < 1e-6);
+      assert.ok(Math.hypot(car.x - 2, car.y - 1.6, car.z - 5) < 1e-6);
+      for (const wheel of vehicle.wheels) {
+        assert.ok(Math.abs(wheel.GetAngularVelocity() * vehicle.spec.radius - speed) < 1e-6);
+        assert.ok(Math.abs(wheel.GetRotationAngle() - 1.7) < 1e-6);
+      }
+      if (speed !== 0) {
+        assert.equal(Math.sign(car.gear), Math.sign(speed));
+        assert.ok(car.rpm >= 1000 && car.rpm <= vehicle.spec.rpm);
+      }
+    }
+  } finally {
+    close();
+  }
+});
+
+test('při propružení se vykreslené kolo posune mezi dvěma skutečnými polohami', () => {
+  const { car, vehicle, tick, addBox, close } = track('hatch');
+  try {
+    car.mesh = new Group();
+    const wheels = makeCarWheels(new BoxGeometry(), new MeshBasicMaterial(), carChassis(car.type), true);
+    car.mesh.userData.wheels = wheels;
+    const wheelMatrix = new Matrix4();
+    const height = () => {
+      wheels.getMatrixAt(0, wheelMatrix);
+      return wheelMatrix.elements[13];
+    };
+    vehicle.render(1);
+    const start = height();
+    addBox(vehicle.spec.track / 2, -0.14, vehicle.spec.wheelbase / 2, [0.4, 0.25, 0.65]);
+    tick(0, 0, true);
+    vehicle.render(0);
+    assert.ok(Math.abs(height() - start) < 1e-6);
+    vehicle.render(0.5);
+    const midway = height();
+    vehicle.render(1);
+    const end = height();
+    assert.ok(end > start + 0.05, 'Kolo se zvedlo o ' + (end - start) + ' m.');
+    assert.ok(Math.abs(midway - (start + end) / 2) < 1e-6);
+    assert.ok(
+      Math.abs(end - (wheels.userData.wheelR + SUSPENSION.rest - vehicle.wheels[0].GetSuspensionLength())) < 1e-6,
+    );
+  } finally {
+    close();
+  }
+});
+
 test('při 250 km/h zůstane vůz na nájezdové straně stěny tlusté 20 cm', () => {
   const { car, vehicle, tick, addBox, close } = track('sport');
   try {
@@ -215,26 +360,24 @@ test('fyzický náraz poškodí karoserii, lehký dotyk stěny ji nepoškodí', 
   }
 });
 
-test('malé auto drží na suchém padesátimetrovém kruhu boční zrychlení 0,85 až 0,95 g', () => {
-  const { car, vehicle, tick, close } = track('hatch');
+function driveCircle(type, targetSpeed) {
+  const { car, vehicle, tick, close } = track(type);
   try {
-    const radius = 50,
-      targetSpeed = 21;
+    const radius = 50;
     car.vz = car.speed = targetSpeed;
     vehicle.teleport();
-    let total = 0,
-      samples = 0,
-      largestError = 0;
+    let total = 0;
+    let samples = 0;
+    let largestError = 0;
+    const clampInput = (value) => Math.max(-1, Math.min(1, value));
     for (let i = 0; i < 24 * 60; i++) {
       const angle = Math.atan2(car.z, radius - car.x) + 8 / radius;
-      const dx = radius * (1 - Math.cos(angle)) - car.x,
-        dz = radius * Math.sin(angle) - car.z;
+      const dx = radius * (1 - Math.cos(angle)) - car.x;
+      const dz = radius * Math.sin(angle) - car.z;
       const direction = Math.atan2(dx, dz) - car.yaw;
       const wheelAngle = Math.atan2(2 * vehicle.spec.wheelbase * Math.sin(direction), Math.hypot(dx, dz));
       const steeringLimit = Math.min(1, 0.13 + 32 / (32 + car.speed ** 2));
-      const vx = car.vx,
-        vz = car.vz;
-      const clampInput = (value) => Math.max(-1, Math.min(1, value));
+      const { vx, vz } = car;
       tick(clampInput((targetSpeed - car.speed) * 0.8), clampInput(-wheelAngle / (0.62 * steeringLimit)), false, false);
       if (i < 12 * 60) continue;
       const distance = Math.hypot(car.x - radius, car.z);
@@ -242,14 +385,48 @@ test('malé auto drží na suchém padesátimetrovém kruhu boční zrychlení 0
       total += (((vx - car.vx) * (car.x - radius) + (vz - car.vz) * car.z) * 60) / (distance * 9.81);
       samples++;
     }
-    assert.ok(largestError < 0.5, 'Odchylka od kružnice ' + largestError + ' m');
-    assert.ok(total / samples >= 0.85 && total / samples <= 0.95, 'Boční zrychlení ' + total / samples + ' g');
+    return { largestError, lateralG: total / samples };
   } finally {
     close();
   }
+}
+
+for (const type of ['hatch', 'sedan', 'sport', 'van']) {
+  test(type + ' drží na suchém padesátimetrovém kruhu boční zrychlení 0,85 až 0,95 g', (t) => {
+    const { largestError, lateralG } = driveCircle(type, 21);
+    t.diagnostic('Boční zrychlení ' + lateralG.toFixed(3) + ' g.');
+    assert.ok(largestError < 0.5, 'Odchylka od kružnice ' + largestError + ' m');
+    assert.ok(lateralG >= 0.85 && lateralG <= 0.95, 'Boční zrychlení ' + lateralG + ' g');
+  });
+}
+
+test('sporťák udrží stopu v rychlé zatáčce, v níž dodávka už klouže ven', (t) => {
+  const sport = driveCircle('sport', 24.3);
+  const van = driveCircle('van', 24.3);
+  t.diagnostic(`Odchylka od kružnice ${sport.largestError.toFixed(2)} m a ${van.largestError.toFixed(2)} m.`);
+  assert.ok(sport.largestError < 0.5);
+  assert.ok(van.largestError > 2);
 });
 
-import { driveRoute } from '../src/game/ai-driver.js';
+test('řidič dodávky s menší přilnavostí zvolí nižší rychlost v ostré zatáčce', () => {
+  const car = { type: CAR_TYPES.van, yaw: 0, speed: 10, x: 0, z: 0 };
+  const turn = (z) => ({ x: z * 0.7, z });
+  const drive = (grip) => driveRoute(car, turn, 16, Infinity, null, 1 / 60, grip);
+  assert.ok(drive(vehicleSpec(car.type).grip).targetSpeed < drive(1).targetSpeed);
+  assert.equal(drive(vehicleSpec(CAR_TYPES.sport).grip).targetSpeed, drive(1).targetSpeed);
+});
+
+test('řidič přibrzdí na prudkém klesání i bez blízké stopčáry', () => {
+  const car = { type: CAR_TYPES.pickup, yaw: 0, speed: 8, x: 0, z: 0, pitch: 0 };
+  const point = (z) => ({ x: 0, z, tx: 0, tz: 1 });
+  const drive = () => driveRoute(car, point, 8, Infinity, null, 1 / 60);
+  assert.equal(drive().brake, 0);
+  car.pitch = Math.atan(0.18);
+  assert.ok(drive().brake > 0.1);
+  car.speed = 6;
+  assert.equal(drive().brake, 0);
+  assert.ok(drive().throttle > 0);
+});
 
 test('dodávka na fiktivní rampě zastaví před čárou a po uvolnění pokračuje', async () => {
   const { staticMeshBody } = await import('../src/physics/colliders.js');
@@ -390,6 +567,57 @@ test('okruh provozu drží rozpočet, rychlost a pořadí i mezi oběma hranicem
   } finally {
     for (const car of cars) traffic.removeCar(car);
     applyQualityProfile('high');
+    physics.dispose();
+  }
+});
+
+test('zaparkované auto na příčném svahu zachová výšku a sklon při přechodu přes 150 a 220 metrů', () => {
+  const physics = new PhysicsWorld(Jolt);
+  const traffic = new TrafficBodies(physics);
+  const car = {
+    type: CAR_TYPES.hatch,
+    mode: 'parked',
+    physicsTeleport: true,
+    speed: 0,
+    yaw: 0,
+    x: 0,
+    y: 1,
+    z: 0,
+    pitch: 0,
+    roll: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+  };
+  const game = {
+    focus: { x: 149, z: 0 },
+    vehicles: { cars: [car] },
+    colliders: { tiles: new Set([0]) },
+    world: { chunkIndex: () => 0, groundY: (x, z) => 2 + x * 0.12 + z * 0.15 },
+  };
+  try {
+    traffic.selectCars(game);
+    const first = car.physical;
+    assert.ok(first);
+    assert.equal(first.body.IsActive(), false);
+    for (const [x, physical] of [
+      [220, true],
+      [221, false],
+      [151, false],
+      [149, true],
+    ]) {
+      game.focus.x = x;
+      traffic.selectCars(game);
+      assert.equal(!!car.physical, physical);
+      car.physical?.read();
+      assert.ok(Math.hypot(car.x, car.y - 2, car.z) < 1e-6);
+      assert.ok(Math.abs((car.pitch || car.gPitch) + Math.atan(0.15)) < 1e-6);
+      assert.ok(Math.abs((car.roll || car.gRoll) - Math.atan(0.12)) < 1e-6);
+    }
+  } finally {
+    traffic.removeCar(car);
+    Jolt.destroy(traffic.pos);
+    Jolt.destroy(traffic.rotation);
     physics.dispose();
   }
 });

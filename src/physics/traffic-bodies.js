@@ -1,3 +1,4 @@
+import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { PlayerVehicle, SUSPENSION } from './vehicle.js';
 import { layers } from './world.js';
 
@@ -6,12 +7,14 @@ const parkingBrake = Object.freeze({ throttle: 0, steer: 0, brake: 1 });
 // Před přidáním fyzikálního těla srovnáme kola s povrchem téže silnice.
 // Na příčném svahu může být profil vozovky nad terénem, na němž jel vzdálený model.
 function alignTrafficCar(world, car, nearest) {
-  if (car.mode !== 'ai' || car.air || !world.roadGrade) return;
-  const road = world.eRoad[car.edge];
-  if (!(world.roadGrade.start[road] >= 0)) return;
-  const halfWidth = world.r.w[road] / 2;
+  const parked = car.mode === 'parked' && !car.crashed;
+  const road = car.mode === 'ai' ? world.eRoad?.[car.edge] : undefined;
+  const graded = world.roadGrade?.start[road] >= 0;
+  if (car.air || (!graded && !parked) || !world.groundY) return;
+  const halfWidth = graded ? world.r.w[road] / 2 : 0;
   const support = (x, z) => {
     const ground = world.groundY(x, z, car.y);
+    if (!graded) return ground;
     const hit = world.nearestRoad(x, z, halfWidth, undefined, 0, nearest, car.y, true);
     if (!hit || hit.road !== road) return ground;
     return Math.max(ground, world.roadSurfaceY(road, hit.seg, hit.t, x, z));
@@ -24,15 +27,15 @@ function alignTrafficCar(world, car, nearest) {
     right = support(car.x - fz * hw, car.z + fx * hw);
   const front = support(car.x + fx * hl, car.z + fz * hl),
     back = support(car.x - fx * hl, car.z - fz * hl);
-  const side = Math.sin(car.gRoll) * hw,
-    length = Math.sin(car.gPitch) * hl;
+  const side = Math.sin((car.gRoll || 0) + (car.roll || 0)) * hw,
+    length = Math.sin((car.gPitch || 0) + (car.pitch || 0)) * hl;
   const compression = Math.max(
     left - car.y - side,
     right - car.y + side,
     front - car.y + length,
     back - car.y - length,
   );
-  if (compression <= SUSPENSION.rest - SUSPENSION.min) return;
+  if (!(parked && car.physicsTeleport) && compression <= SUSPENSION.rest - SUSPENSION.min) return;
   car.gPitch = Math.atan2(back - front, 2 * hl);
   car.gRoll = Math.atan2(left - right, 2 * hw);
   car.y = support(car.x, car.z);
@@ -54,6 +57,9 @@ export class TrafficBodies {
     const { Jolt } = physics;
     this.pos = new Jolt.RVec3(0, 0, 0);
     this.rotation = new Jolt.Quat(0, 0, 0, 1);
+    this.center = new Vector3();
+    this.orientation = new Quaternion();
+    this.euler = new Euler(0, 0, 0, 'YXZ');
     this.frame = 0;
     this.nearestRoad = {};
   }
@@ -235,12 +241,17 @@ export class TrafficBodies {
   move(focus, key, x, y, z, yaw, width, height, length, dt, layer) {
     if ((x - focus.x) ** 2 + (z - focus.z) ** 2 > 150 ** 2) return;
     const { Jolt, bodies } = this.physics;
-    this.pos.Set(x, y + height / 2, z);
-    this.rotation.Set(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2));
+    const isPed = layer === layers.CHARACTER;
+    const pitch = isPed ? 0 : (key.gPitch || 0) + (key.pitch || 0);
+    const roll = isPed ? 0 : (key.gRoll || 0) + (key.roll || 0);
+    const q = this.orientation.setFromEuler(this.euler.set(pitch, yaw, roll, 'YXZ'));
+    const center = this.center.set(0, height / 2, 0).applyQuaternion(q);
+    center.set(center.x + x, center.y + y, center.z + z);
     let entry = this.active.get(key);
     if (!entry) {
+      this.pos.Set(center.x, center.y, center.z);
+      this.rotation.Set(q.x, q.y, q.z, q.w);
       const half = new Jolt.Vec3(width / 2, height / 2, length / 2);
-      const isPed = layer === layers.CHARACTER;
       const shape = isPed ? new Jolt.CapsuleShape((height - width) / 2, width / 2) : new Jolt.BoxShape(half);
       const settings = new Jolt.BodyCreationSettings(shape, this.pos, this.rotation, Jolt.EMotionType_Kinematic, layer);
       settings.mIsSensor = isPed;
@@ -250,11 +261,9 @@ export class TrafficBodies {
       bodies.AddBody(body.GetID(), Jolt.EActivation_DontActivate);
       Jolt.destroy(settings);
       Jolt.destroy(half);
-      entry = { body };
+      entry = { body, position: center.clone(), rotation: q.clone(), moving: false };
       this.active.set(key, entry);
-    } else {
-      bodies.MoveKinematic(entry.body.GetID(), this.pos, this.rotation, Math.max(1 / 60, dt));
-    }
+    } else this.physics.moveKinematicTarget(entry, center, q, Math.max(1 / 60, dt));
     entry.frame = this.frame;
   }
 }

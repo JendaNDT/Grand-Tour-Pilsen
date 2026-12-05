@@ -95,6 +95,8 @@ export class PhysicsWorld {
     const slowed = new WeakSet();
     let stepping = false;
     this.furnitureImpulse = new Jolt.Vec3(0, 0, 0);
+    this.kinematicPosition = new Jolt.RVec3(0, 0, 0);
+    this.kinematicRotation = new Jolt.Quat(0, 0, 0, 1);
     this.stepEngine = (dt) => {
       stepping = true;
       try {
@@ -206,8 +208,32 @@ export class PhysicsWorld {
     this.clock.advance(elapsed, this.step);
   }
 
+  moveKinematicTarget(entry, position, rotation, dt) {
+    const still = entry.position.equals(position) && entry.rotation.equals(rotation);
+    if (still && !entry.moving) return;
+    entry.position.copy(position);
+    entry.rotation.copy(rotation);
+    this.kinematicPosition.Set(position.x, position.y, position.z);
+    this.kinematicRotation.Set(rotation.x, rotation.y, rotation.z, rotation.w);
+    const id = entry.body.GetID();
+    if (still) {
+      // Po dojezdu zafixujeme poslední polohu. Kinematické těleso by se jinak dál pohybovalo poslední rychlostí.
+      this.bodies.SetPositionAndRotation(
+        id,
+        this.kinematicPosition,
+        this.kinematicRotation,
+        this.Jolt.EActivation_DontActivate,
+      );
+      entry.body.ResetMotion();
+    } else {
+      this.bodies.MoveKinematic(id, this.kinematicPosition, this.kinematicRotation, dt);
+    }
+    entry.moving = !still;
+  }
+
   dispose() {
-    this.Jolt.destroy(this.furnitureImpulse);
+    for (const value of [this.furnitureImpulse, this.kinematicPosition, this.kinematicRotation])
+      this.Jolt.destroy(value);
     this.Jolt.destroy(this.engine);
     this.Jolt.destroy(this.listener);
   }

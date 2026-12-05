@@ -27,7 +27,45 @@ Výchozí revize `6edec08` obsahuje uzavřenou E127. Prošly běžné kontroly
 - Prošlo všech 15 základních prohlížečových scénářů `@zaklad` včetně porovnání minutového
   záznamu, uložení hry a rozpočtu vykreslování na nízkou kvalitu.
 
+## Hotovo · 2. Jízdní model, pérování a přechod do fyziky
+
+- Kola se zvedají a klesají podle skutečného zdvihu pérování. Sporťák má spodní hranu kolizní
+  karoserie o 6 cm výš, aby méně zadrhával o obrubník. Arkádová stabilizace se se stáčením
+  volantu plynule ubírá. Při zastavení ve svahu se automaticky přibrzdí a po přidání plynu brzda povolí.
+- Při přechodu aut do fyziky ve 150 m a zpět za 220 m zůstává sklon karoserie. Kola i motor
+  navazují na rychlost vozu. Výška zaparkovaných vozů se při převzetí kontroluje u náprav.
+  Pomocná kolizní tělesa aut sledují i náklon. U stojících aut, chodců a vozů MHD se stejná
+  poloha do fyziky neposílá opakovaně.
+- Rozdíly v přilnavosti se promítají i do rychlosti, kterou hra volí pro okolní auta před
+  ostrou zatáčkou. Na prudkém klesání okolní vozy přibrzdí i mimo stopčáru.
+
+### Měření na suchu v realistickém režimu
+
+| Auto | Zrychlení 0–100 km/h | Brzdná dráha ze 100 km/h | Boční zrychlení na 50m oblouku |
+| --- | ---: | ---: | ---: |
+| Fabia | 11,33 s | 43,49 m | 0,875 g |
+| Sedan | 9,38 s | 43,40 m | 0,881 g |
+| Sporťák | 5,38 s | 36,30 m | 0,891 g |
+| Dodávka | 20,00 s | 42,47 m | 0,876 g |
+
+Fabia ve výchozí revizi brzdila 48,36 m. Při rychlejší zkoušce na stejném oblouku
+s cílem 87,5 km/h se sporťák od stopy odchýlil nejvýš o 0,14 m a dodávka o 3,65 m.
+Prošla zkouška zastavení a rozjezdu v 15% svahu i náraz do stěny ve 250 km/h.
+
+### Místní ověření · 5. 12. 2026
+
+- Prošlo 753 testů v Node, kontrola kódu a formátu i produkční sestavení.
+- Prošlo 43 cílených prohlížečových scénářů a všech 15 základních scénářů `@zaklad`.
+- Prošly tři scénáře sledování ranní dopravy. Nejdelší čekání bylo 70 s na Klatovské a
+  60,5 s u hlavního nádraží. V obou místech zůstala auta v jízdních pruzích a nejvýš 40
+  vozů mělo současně plnou fyziku.
+- Minutový záznam je aktualizovaný po doložené změně jízdního modelu. Počáteční snímek
+  zůstal shodný. První rozdíl v okolním provozu je ve vzorku v 5 s a první rozdíl v poloze
+  hráčova auta ve vzorku v 15 s. Všech 13 vzorků se shodlo při hardwarovém i softwarovém
+  WebGPU. Scénář stále ověřuje nástup, více než 20 m jízdy a výstup. V kroku 6 se zapíše
+  stav po dokončení celé etapy.
+
 ## Zbývá
 
-Kroky 2–6 podle [zadání E128](E128.md). Následuje jízdní model aut, pérování kol a plynulý přechod
-okolních vozů do fyziky.
+Kroky 3–6 podle [zadání E128](E128.md). Následuje sladění pevného kroku fyziky a plynulé
+vykreslování pohybu na rychlejších obrazovkách.

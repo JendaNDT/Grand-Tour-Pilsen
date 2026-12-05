@@ -199,17 +199,18 @@ export class VehicleManager {
       lz = -fx;
     const yL = w.groundY(car.x + lx * hwid, car.z + lz * hwid, hint),
       yR = w.groundY(car.x - lx * hwid, car.z - lz * hwid, hint);
+    // Svislá rychlost odpovídá sklonu povrchu při přechodu do fyziky.
+    const slopeV = ((car.vx * fx + car.vz * fz) * (yf - yr)) / (2 * hl);
     let impact = 0;
     if (!dynamic) {
       car.y = g;
       car.air = false;
+      car.vy = slopeV;
       car.gPitch = Math.atan2(yr - yf, 2 * hl);
       car.gRoll = Math.atan2(yL - yR, 2 * hwid);
       car.pitch = car.roll = 0;
       return 0;
     }
-    // svislá rychlost, jakou auto stoupá nebo klesá, když kopíruje povrch
-    const slopeV = ((car.vx * fx + car.vz * fz) * (yf - yr)) / (2 * hl);
     // setrvačnost: kam by auto doletělo volným pádem; když je to nad povrchem, je ve vzduchu
     const vyb = car.vy - 21 * dt,
       yb = car.y + vyb * dt;
@@ -1106,7 +1107,7 @@ export class VehicleManager {
         surfaceGrip,
       );
       car.blocked = car.speed < 0.3 ? car.blocked + dt : 0;
-      physical.input = driveRoute(car, pointAt, limit, gap, physical.input, dt);
+      physical.input = driveRoute(car, pointAt, limit, gap, physical.input, dt, physical.spec?.grip);
       physical.driveAI(physical.input, dt, this.game.tireSurface);
       return;
     }
@@ -1315,7 +1316,7 @@ export class VehicleManager {
         return { x: car.x + Math.sin(heading) * range, z: car.z + Math.cos(heading) * range };
       };
       const gap = direct && !target.isCar ? dist - 6.5 : Infinity;
-      physical.input = driveRoute(car, pointAt, limit, gap, physical.input, dt);
+      physical.input = driveRoute(car, pointAt, limit, gap, physical.input, dt, physical.spec?.grip);
       physical.driveAI(physical.input, dt, this.game.tireSurface);
       car.blocked = car.speed < 0.5 ? car.blocked + dt : 0;
       return;

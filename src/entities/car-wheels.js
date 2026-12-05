@@ -9,20 +9,21 @@ export function makeCarWheels(geometry, material, chassis, animated) {
   wheels.castShadow = true;
   const { wheelX, wheelZ, wheelR } = chassis;
   wheels.userData = { wheelX, wheelZ, wheelR, animated, roll: 0 };
-  wheels.boundingSphere = new Sphere(new Vector3(0, wheelR, 0), Math.hypot(wheelX, wheelZ) + wheelR + 0.12);
+  wheels.boundingSphere = new Sphere(new Vector3(0, wheelR, 0), Math.hypot(wheelX, wheelZ) + wheelR + 0.18);
   setWheelMatrices(wheels, 0, 0);
   return wheels;
 }
 
-function setWheelMatrices(wheels, steer, roll, physical, lag = 0) {
+function setWheelMatrices(wheels, steer, roll, vehicle, alpha, lag) {
   const { wheelX, wheelZ, wheelR } = wheels.userData;
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? -1 : 1;
     const front = i < 2;
-    const wheel = physical?.[i];
+    const wheel = vehicle?.wheels[i];
     const yaw = wheel ? wheel.GetSteerAngle() : front ? steer : 0;
     const spin = wheel ? wheel.GetRotationAngle() - wheel.GetAngularVelocity() * lag : roll;
-    pose.position.set(side * wheelX, wheelR, front ? wheelZ : -wheelZ);
+    const lift = wheel ? vehicle.previousWheelOffset[i] * (1 - alpha) + vehicle.wheelOffset[i] * alpha : 0;
+    pose.position.set(side * wheelX, wheelR + lift, front ? wheelZ : -wheelZ);
     pose.rotation.set(side * spin, yaw + (side < 0 ? Math.PI : 0), 0, 'YXZ');
     pose.updateMatrix();
     wheels.setMatrixAt(i, pose.matrix);
@@ -30,16 +31,16 @@ function setWheelMatrices(wheels, steer, roll, physical, lag = 0) {
   wheels.instanceMatrix.needsUpdate = true;
 }
 
-export function updateCarWheels(car, dt, physical, lag) {
+export function updateCarWheels(car, dt, vehicle, alpha, lag) {
   const wheels = car.mesh.userData.wheels;
   if (!wheels.userData.animated) return;
   const state = wheels.userData;
-  if (physical) {
-    state.roll = physical[0].GetRotationAngle();
+  if (vehicle) {
+    state.roll = vehicle.wheels[0].GetRotationAngle();
   } else {
     if (car.mode === 'parked' && !state.wasMoving) return;
     state.roll = (state.roll + (car.speed * dt) / state.wheelR) % (2 * Math.PI);
   }
   state.wasMoving = car.mode !== 'parked';
-  setWheelMatrices(wheels, -car.steer, state.roll, physical, lag);
+  setWheelMatrices(wheels, -car.steer, state.roll, vehicle, alpha, lag);
 }
