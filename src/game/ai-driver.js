@@ -1,5 +1,7 @@
 import { clamp, clamp01 } from '../util/math.js';
 
+export const AI_STOP_DECELERATION = 3;
+
 // Vzorek trasy leží před středem auta. Úhel kol počítáme od zadní nápravy.
 export function driveRoute(car, pointAt, speedLimit, stopGap, previous, dt) {
   const speed = Math.max(0, car.speed);
@@ -27,15 +29,23 @@ export function driveRoute(car, pointAt, speedLimit, stopGap, previous, dt) {
     ? 0
     : Math.max(
         0,
-        Math.min(speedLimit, Math.sqrt(3.4 / Math.max(0.001, Math.abs(curvature))), Math.sqrt(6 * room), 1.8 * room),
+        Math.min(
+          speedLimit,
+          Math.sqrt(3.4 / Math.max(0.001, Math.abs(curvature))),
+          Math.sqrt(2 * AI_STOP_DECELERATION * room),
+          1.8 * room,
+        ),
       );
   const error = targetSpeed - car.speed;
   const derivative = previous && dt > 0 ? (error - previous.error) / dt : 0;
   const integral = targetSpeed < 0.12 ? 0 : clamp((previous?.integral ?? 0) + error * dt, -1, 1);
   const stopping = Number.isFinite(room) && targetSpeed < speedLimit;
-  const deceleration = stopping ? Math.min(3, 1.8 * speed) : 0;
+  const deceleration = stopping ? Math.min(AI_STOP_DECELERATION, 1.8 * speed) : 0;
   // V brzdné dráze přidáme sílu potřebnou k udržení auta na sjezdu.
-  const downhill = room <= (speed * speed) / 6 + car.type.len ? 9.81 * Math.max(0, Math.sin(car.pitch ?? 0)) : 0;
+  const downhill =
+    room <= (speed * speed) / (2 * AI_STOP_DECELERATION) + car.type.len
+      ? 9.81 * Math.max(0, Math.sin(car.pitch ?? 0))
+      : 0;
   const effort = -deceleration - downhill + 1.6 * error + 0.45 * integral + 0.12 * clamp(derivative, -10, 10);
   const hold = atLine || (targetSpeed < 0.12 && speed < 0.18);
   return {

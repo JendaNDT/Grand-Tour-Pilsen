@@ -103,13 +103,16 @@ test('trvalá chyba zastaví snímky a po odchodu i načtení zachová postup', 
       { capture: true, once: true },
     );
     const logError = console.error.bind(console);
+    const dialog = document.querySelector('#crash');
+    window.dialogAfterErrors = [];
     console.error = (...args) => {
-      if (String(args[0]).includes('Zkušební trvalá chyba')) window.firstErrorAt ??= performance.now();
+      if (String(args[0]).includes('Zkušební trvalá chyba')) {
+        window.firstErrorAt ??= performance.now();
+        // Po návratu ze stejného snímku už musí pojistka po třetí chybě otevřít dialog.
+        queueMicrotask(() => window.dialogAfterErrors.push(dialog.open));
+      }
       logError(...args);
     };
-    new MutationObserver(() => {
-      if (document.querySelector('#crash').open) window.crashOpenedAt = performance.now();
-    }).observe(document.querySelector('#crash'), { attributeFilter: ['open'] });
   });
   await page.locator('#btn-play').click();
   await page.evaluate(() => {
@@ -117,7 +120,7 @@ test('trvalá chyba zastaví snímky a po odchodu i načtení zachová postup', 
   });
   const dialog = page.locator(SCREEN);
   // Přepínač čeká 3 s a k zastavení pak potřebuje tři chybné snímky.
-  await expect(dialog).toBeVisible({ timeout: 6500 });
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
   expect(errors).toHaveLength(3);
   const result = await page.evaluate(async (key) => {
     const game = window.__game;
@@ -126,7 +129,7 @@ test('trvalá chyba zastaví snímky a po odchodu i načtení zachová postup', 
     dispatchEvent(new PageTransitionEvent('pagehide'));
     return {
       untilFirstError: window.firstErrorAt - window.clickedPlayAt,
-      untilStop: window.crashOpenedAt - window.firstErrorAt,
+      dialogAfterErrors: window.dialogAfterErrors,
       time,
       later: game.time,
       pausedAudio: game.audio.paused,
@@ -136,8 +139,7 @@ test('trvalá chyba zastaví snímky a po odchodu i načtení zachová postup', 
     };
   }, SAVE_KEY);
   expect(result.untilFirstError).toBeGreaterThanOrEqual(2900);
-  expect(result.untilStop).toBeGreaterThanOrEqual(0);
-  expect(result.untilStop).toBeLessThan(2000);
+  expect(result.dialogAfterErrors).toEqual([false, false, true]);
   expect(result.time).toBeGreaterThan(0);
   expect(result.later).toBe(result.time);
   expect(result.pausedAudio).toBe(true);

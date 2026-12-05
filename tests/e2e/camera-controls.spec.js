@@ -113,6 +113,8 @@ test('dvojklik srovná kameru, tah a ztráta pozornosti čekající dvojklik zru
   await page.evaluate(() => {
     window.__game.freeLook = true;
   });
+  await page.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
   await page.mouse.dblclick(500, 300);
   await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
   await step(page);
@@ -174,6 +176,10 @@ test.describe('dotyková kamera', () => {
       window.__step(1 / 60);
       const cancelled = g.camYaw;
 
+      // Ani pomalé vykreslení mezi částmi zkoušky nesmí rozdělit závěrečné dvojklepnutí.
+      fire('touchstart', [a]);
+      fire('touchcancel', [a]);
+      tap();
       tap();
       window.__step(1 / 60);
       return { dragged, pinched, cancelled, yaw: g.camYaw, pitch: g.camPitch, zoom: g.zoom };

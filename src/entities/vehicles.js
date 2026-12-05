@@ -1054,7 +1054,8 @@ export class VehicleManager {
         ? w.edgePoint(car.edge, Math.min(len, car.s + look), car.lane, _pt)
         : w.edgePoint(car.next, car.s + look - len, car.nextLane, _pt);
     };
-    vmax *= Math.sqrt(this.game.weather?.surfaceGrip(car.x, car.z) ?? 1);
+    const surfaceGrip = this.game.weather?.surfaceGrip(car.x, car.z) ?? 1;
+    vmax *= Math.sqrt(surfaceGrip);
     let limit = this._obstacleLimit(car, vmax, null, pointAt);
     // Po odbočení do úzké ulice mohou dvě auta stát vedle sebe. Běžné
     // míjení i příjezd k řízené křižovatce dál používají plánovanou stopu.
@@ -1093,9 +1094,17 @@ export class VehicleManager {
     }
     if (physical) {
       let gap = Infinity;
-      limit = w.traffic.drivingLimit(car, dt, limit, this.cars, this.obstacles, (distance) => {
-        gap = Math.min(gap, distance);
-      });
+      limit = w.traffic.drivingLimit(
+        car,
+        dt,
+        limit,
+        this.cars,
+        this.obstacles,
+        (distance) => {
+          gap = Math.min(gap, distance);
+        },
+        surfaceGrip,
+      );
       car.blocked = car.speed < 0.3 ? car.blocked + dt : 0;
       physical.input = driveRoute(car, pointAt, limit, gap, physical.input, dt);
       physical.driveAI(physical.input, dt, this.game.tireSurface);
@@ -1106,9 +1115,17 @@ export class VehicleManager {
     if (car.speed < limit) car.speed = Math.min(limit, car.speed + 2.6 * enginePower(car) * dt);
     else car.speed = Math.max(limit, car.speed - 8 * dt);
     let stopGap = Infinity;
-    car.speed = w.traffic.drivingLimit(car, dt, car.speed, this.cars, this.obstacles, (distance) => {
-      stopGap = Math.min(stopGap, distance);
-    });
+    car.speed = w.traffic.drivingLimit(
+      car,
+      dt,
+      car.speed,
+      this.cars,
+      this.obstacles,
+      (distance) => {
+        stopGap = Math.min(stopGap, distance);
+      },
+      surfaceGrip,
+    );
     car.blocked = car.speed < 0.3 ? car.blocked + dt : 0;
 
     // Při dojíždění k čáře míří řidič nejdál k ní. Vůz čekající na přednost

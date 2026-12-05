@@ -4,6 +4,7 @@ export function createCrashGuard({ limit = 3, windowMs = 2000, now = () => perfo
   const errors = [];
   const frameErrors = [];
   let fatal = false;
+  let consecutiveErrors = 0;
 
   function record(error) {
     const time = now();
@@ -31,12 +32,14 @@ export function createCrashGuard({ limit = 3, windowMs = 2000, now = () => perfo
       if (fatal) return false;
       try {
         fn(value);
+        consecutiveErrors = 0;
         return true;
       } catch (error) {
         const { time } = record(error);
         while (frameErrors.length && frameErrors[0] < time - windowMs) frameErrors.shift();
         frameErrors.push(time);
-        fatal = frameErrors.length >= limit;
+        consecutiveErrors++;
+        fatal = consecutiveErrors >= limit || frameErrors.length >= limit;
         return false;
       }
     },

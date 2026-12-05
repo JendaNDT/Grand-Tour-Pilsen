@@ -1,4 +1,6 @@
 import { sectionPose, TRANSIT_STOP_DECELERATION } from './transit-path.js';
+import { AI_STOP_DECELERATION } from './ai-driver.js';
+import { pathClearance } from './ai-turn.js';
 import { nextLaneOffset } from './bus-departure.js';
 import { breakableId } from '../physics/breakables.js';
 import { COLL_CELL, CROSSING_HALF_WIDTH, RF } from '../config.js';
@@ -14,6 +16,8 @@ const exitStart = {},
   exitEnd = {},
   crossingStart = {},
   crossingEnd = {};
+const transitExitStart = {};
+const transitExitPath = Array.from({ length: 10 }, () => ({}));
 
 function addTo(map, key, entry) {
   if (!map.has(key)) map.set(key, []);
@@ -633,7 +637,7 @@ export class Traffic {
     );
   }
 
-  drivingRule(car, control, distance, dt, limit, others, extra = [], stopping, checkExit = false) {
+  drivingRule(car, control, distance, dt, limit, others, extra = [], stopping, checkExit = false, surfaceGrip = 1) {
     const signal = control.kind === 'signal';
     const speed = car.speed ?? car.v;
     const state =
@@ -649,10 +653,12 @@ export class Traffic {
         limit = Math.min(limit, Math.sqrt(5.5 ** 2 + 6 * Math.max(0, distance - 8)));
       } else {
         state.rightBlocker = null;
-        stop = color === 'red' || (color === 'amber' && speed ** 2 < 11 * Math.max(0, distance));
+        const deceleration = (car.route ? TRANSIT_STOP_DECELERATION : AI_STOP_DECELERATION) * surfaceGrip;
+        stop = color === 'red' || (color === 'amber' && speed ** 2 < 2 * deceleration * Math.max(0, distance));
       }
       if (
         checkExit &&
+        !car.route &&
         control.directedHead &&
         state.movement === undefined &&
         (control.edge === car.edge || car.exitPlan[0]?.from === control.edge)
@@ -677,11 +683,11 @@ export class Traffic {
     }
     // Při souběhu dvou pruhů si řidič ještě před čárou ponechá místo k zařazení.
     state.entering = !stop && !!state.movement && limit > 0 && distance < 3 + (speed * speed) / 8;
-    state.crossing = !stop && checkExit && control.directedHead && speed > 0 && distance < 2;
+    state.crossing = !stop && checkExit && !car.route && control.directedHead && speed > 0 && distance < 2;
     if (stop) {
       stopping?.(distance + 0.45);
       if (distance < 1.4) this.onRuleWait?.(car, control, color, others, extra, checkExit);
-    } else if (checkExit && control.directedHead && limit > 0 && speed > 0 && distance <= speed * dt) {
+    } else if (checkExit && !car.route && control.directedHead && limit > 0 && speed > 0 && distance <= speed * dt) {
       this.enterJunction(car, control);
     }
     return stop ? Math.min(limit, stopDistance(distance, dt)) : limit;
@@ -801,7 +807,17 @@ export class Traffic {
       if (!entering || entering.control.group !== light.group) continue;
       // Zelená příčné osy může začít dřív, než pomalý vůz vyklidí křižovatku.
       if (entering.control.axis !== light.axis) {
-        if (active) return active;
+        if (
+          active &&
+          (!other.pathBlocked ||
+            other.blocked < 2 ||
+            Math.abs(other.speed) > 0.3 ||
+            this.exitBlocked(car, light, [other], []))
+        ) {
+          return active;
+        }
+        // Vůz, který už před návěstidlem čeká za nehodou, může mít pořád zapsaný
+        // průjezd skupinou. Když fyzicky stojí mimo naši dráhu, další směr může vyjet.
         continue;
       }
       const alignment = entering.control.tx * light.tx + entering.control.tz * light.tz;
@@ -826,13 +842,15 @@ export class Traffic {
     // Linkový vůz se nesmí ocitnout čelem proti autu uprostřed kolejí.
     return sections.find((section) => {
       if (!this.crossesTransit(mine, section.control)) return false;
-      // Jakmile i zadní článek minul dráhu auta, smí auto vyjet. Dlouhá
-      // tramvaj už může stát u dalšího semaforu, zatímco pořád patří do téže skupiny.
+      // Skupina sahá i ke vzdáleným návěstidlům. Článek musí zasahovat do dráhy auta
+      // nebo k ní dojet v brzdné dráze; pouhá příslušnost k téže skupině nestačí.
       const tx = Math.sin(section.yaw),
         tz = Math.cos(section.yaw);
       const beyond = (x, z) => (section.x - x) * tx + (section.z - z) * tz;
-      const rear = section.halfLen + car.radius + light.width / 2;
-      return Math.min(beyond(light.x, light.z), beyond(mine.exitX, mine.exitZ)) <= rear;
+      const reach = section.halfLen + car.radius + light.width / 2;
+      const atEntry = beyond(light.x, light.z);
+      const atExit = beyond(mine.exitX, mine.exitZ);
+      return Math.min(atEntry, atExit) <= reach && Math.max(atEntry, atExit) >= -reach - (section.brakingDistance ?? 0);
     });
   }
 
@@ -857,14 +875,15 @@ export class Traffic {
         distance = Math.hypot(dx, dz);
       if (distance < 3.6) return true;
       if (distance > Math.max(34, 18 * gapTime)) return false;
-      if (other.edge === car.edge) return false;
+      if (car.edge !== undefined && other.edge === car.edge) return false;
       const speed = Math.hypot(other.vx || 0, other.vz || 0);
-      // Auto z jiné vedlejší cesty, které už čeká, účastní se pořadí příjezdu.
+      // Pořadí příjezdu platí pro stejnou křižovatku. Vůz může čekat u předchozího vjezdu za námi.
       const wait = other.trafficStop;
       if (
         speed < 0.25 &&
         wait &&
         wait.rule.kind !== 'signal' &&
+        w.eTo[wait.rule.edge] === junction &&
         Math.hypot(wait.rule.x - other.x, wait.rule.z - other.z) < 5
       ) {
         const mine = car.trafficStop;
@@ -878,6 +897,7 @@ export class Traffic {
 
   exitBlocked(car, control, others, extra) {
     const w = this.world;
+    if (car.route) return this.transitExitBlocked(car, control, others, extra);
     const approach = control.edge;
     const ahead = approach === car.next && car.edge !== car.next;
     const approachLane = ahead ? car.nextLane : car.lane;
@@ -926,6 +946,36 @@ export class Traffic {
       lane = move.lane;
     }
     return false;
+  }
+
+  transitExitBlocked(vehicle, control, others, extra) {
+    if (!this.controlsJunction(control)) return false;
+    const { route, side } = vehicle;
+    route.posAt(vehicle.s, side, transitExitStart);
+    const { x, z, tx, tz } = transitExitStart;
+    const distance = (control.x - x) * tx + (control.z - z) * tz;
+    if (distance > 22) return false;
+
+    const w = this.world;
+    const junction = w.eTo[control.edge];
+    const centerX = control.group?.x ?? w.nodeX[junction];
+    const centerZ = control.group?.z ?? w.nodeZ[junction];
+    const approach = Math.max(0, (centerX - control.x) * tx + (centerZ - control.z) * tz);
+    const room = approach + (control.width ?? 0) / 2 + vehicle.halfLen * 2 + 2;
+    const start = vehicle.s + Math.max(0, distance);
+    route.posAt(start, side, transitExitStart);
+    // Prostor pro celý vůz se posuzuje podél skutečné trasy, i za rohem.
+    for (let i = 0; i < transitExitPath.length; i++) {
+      route.posAt(start + ((i + 1) * room) / transitExitPath.length, side, transitExitPath[i]);
+    }
+    const yaw = Math.atan2(tx, tz);
+    const blocksExit = (other) =>
+      other !== vehicle &&
+      Math.abs(other.y - vehicle.y) <= 3 &&
+      Math.hypot(other.vx || 0, other.vz || 0) < 2 &&
+      Math.hypot(other.x - x, other.z - z) < distance + room + (other.halfLen ?? 0) + 2 &&
+      pathClearance(transitExitStart.x, transitExitStart.z, yaw, 0, vehicle.radius, other, transitExitPath) < Infinity;
+    return others.some(blocksExit) || extra.some(blocksExit);
   }
 
   exitSegments(edge, lane, start, end) {
@@ -1004,7 +1054,7 @@ export class Traffic {
     return others.some(inLane) || extra.some(inLane);
   }
 
-  drivingLimit(car, dt, limit, others, extra, stopping) {
+  drivingLimit(car, dt, limit, others, extra, stopping, surfaceGrip = 1) {
     const w = this.world;
     const previous = car.trafficStop;
     // Při změně úseku nebo rychlém kroku může nárazník přejet celou toleranci
@@ -1033,6 +1083,7 @@ export class Traffic {
           extra,
           stopping,
           !!first || !!control.directedHead,
+          surfaceGrip,
         );
       }
     }
@@ -1066,8 +1117,11 @@ export class Traffic {
 
   nearestPedestrianCrossing(car, stopOffset, distanceTo) {
     let best = Infinity;
-    for (const crossing of this.users.values()) best = Math.min(best, distanceTo(crossing));
-    if (car)
+    for (const [person, crossing] of this.users) {
+      if (car && Math.abs(person.y - car.y) > 3) continue;
+      best = Math.min(best, distanceTo(crossing));
+    }
+    if (car && !car.isTram)
       for (const [person, crossing] of this.waitingWalkers) {
         if (Math.abs(person.y - car.y) > 3 || (crossing.group && !this.signalsOff(crossing.group))) continue;
         const d = distanceTo(crossing);
@@ -1100,7 +1154,7 @@ export class Traffic {
   transitPedestrianRoom(vehicle, point, ahead) {
     const section = vehicle.footprints?.[0];
     if (vehicle.isTram || !Number.isFinite(section?.yaw)) {
-      const distance = this.pedestrianDistance(point.x, point.z, ahead, null, vehicle.isTram ? null : vehicle, 0);
+      const distance = this.pedestrianDistance(point.x, point.z, ahead, null, vehicle, 0);
       return Math.max(0, distance - 1.4);
     }
     if (!this.users.size && !this.waitingWalkers.size) return Infinity;
@@ -1123,11 +1177,22 @@ export class Traffic {
     return Math.max(0, distance - margin);
   }
 
-  transitLimit(vehicle, point, ahead, dt, limit, others) {
+  transitLimit(vehicle, point, ahead, dt, limit, others, extra = [], surfaceGrip = 1) {
     const next = this.transitControl(vehicle, point);
     if (next) {
       // V trase MHD je s poloha čela vozu, nikoli jeho středu.
-      limit = this.drivingRule(vehicle, next.control, next.distance - 0.55, dt, limit, others);
+      limit = this.drivingRule(
+        vehicle,
+        next.control,
+        next.distance - 0.55,
+        dt,
+        limit,
+        others,
+        extra,
+        undefined,
+        !!vehicle.route,
+        surfaceGrip,
+      );
       if (next.control.directedHead && vehicle.enteredSignal?.group !== next.control.group) {
         const crossing = others.find(
           (car) => car.mode === 'ai' && this.crossesTransit(car.junctionMovement, next.control),

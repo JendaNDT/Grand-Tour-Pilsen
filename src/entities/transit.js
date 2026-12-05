@@ -209,6 +209,7 @@ export class TransitManager {
     this.active = new Map();
     this.heavy = [];
     this.obstacles = [];
+    this.ruleObstacles = [];
     this.drivingPath = Array.from({ length: 7 }, () => ({}));
     this.timetable = new Timetable(schedule, routes);
     world.transitStops = installTransitStops(world, schedule, routes, survey);
@@ -483,9 +484,13 @@ export class TransitManager {
         blocker = other;
       }
     };
+    this.ruleObstacles.length = 0;
     for (const other of nearby) {
       if (other === v || !other.visible || Math.hypot(other.x - v.x, other.z - v.z) > 65) continue;
-      for (const section of other.footprints) check(section);
+      for (const section of other.footprints) {
+        this.ruleObstacles.push(section);
+        check(section);
+      }
     }
     for (const car of cars) check(car);
     if (playerOnFoot) check(player);
@@ -494,7 +499,8 @@ export class TransitManager {
     const acceleration = v.v < limit ? 1.1 : 2.6;
     v.v += Math.sign(limit - v.v) * Math.min(Math.abs(limit - v.v), acceleration * dt);
     v.route.posAt(v.s + Math.max(16, v.v ** 2 / 5 + 5), v.side, aheadPoint);
-    v.v = this.world.traffic.transitLimit(v, frontPoint, aheadPoint, dt, v.v, cars);
+    const surfaceGrip = this.game.weather?.surfaceGrip(v.x, v.z) ?? 1;
+    v.v = this.world.traffic.transitLimit(v, frontPoint, aheadPoint, dt, v.v, cars, this.ruleObstacles, surfaceGrip);
     const advance = v.v * dt;
     if (stop && advance >= remaining && v.v < 2.3) this._arrive(v, v.stopIndex, now);
     else v.s = Math.min(trip.endS, v.s + advance);

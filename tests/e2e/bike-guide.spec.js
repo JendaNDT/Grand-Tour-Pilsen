@@ -53,8 +53,9 @@ async function targetStation(page, id, touch = false) {
     .poll(
       () =>
         page.evaluate(() => {
-          __step(1 / 60, 4);
-          return __game.jobs.cycling.status;
+          const g = __game;
+          for (let i = 0; i < 12 && g.jobs.cycling.status !== 'Cyklistická trasa'; i++) g.update(1 / 60);
+          return g.jobs.cycling.status;
         }),
       { timeout: 15000 },
     )

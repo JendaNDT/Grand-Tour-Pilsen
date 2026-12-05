@@ -296,7 +296,9 @@ test('silniční trasy spojují Plzeň, Rokycany, Hrádek a Dobřív v obou smě
   expect(stationRoute.at(-2)).toBeCloseTo(15467, -1);
 
   await action(page, 'KeyM');
-  await query.fill('masarykovo namesti');
+  // Vyhledávání nabízí i stejnojmennou ulici. Pro trasu použij bod rokycanského náměstí.
+  await query.fill('masarykovo namesti rokycany');
+  await expect(page.getByRole('button', { name: 'Masarykovo náměstí (Rokycany)', exact: true })).toBeVisible();
   await query.press('Enter');
   await expect(page.locator('#bigmap')).toBeVisible();
   await page.getByRole('button', { name: 'Navigovat sem' }).click();

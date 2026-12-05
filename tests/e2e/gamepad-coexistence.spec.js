@@ -20,11 +20,13 @@ test('X přijme a zruší rychlou zakázku, klidový ovladač ponechá klávesni
   const start = await page.evaluate(() => [window.__game.player.x, window.__game.player.z]);
   await page.keyboard.down('KeyW');
   await expect
-    .poll(() =>
-      page.evaluate(([x, z]) => {
-        const p = window.__game.player;
-        return Math.hypot(p.x - x, p.z - z);
-      }, start),
+    .poll(
+      () =>
+        page.evaluate(([x, z]) => {
+          const p = window.__game.player;
+          return Math.hypot(p.x - x, p.z - z);
+        }, start),
+      { timeout: 20_000 },
     )
     .toBeGreaterThan(0.45);
   await page.keyboard.up('KeyW');

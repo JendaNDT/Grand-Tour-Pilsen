@@ -110,7 +110,8 @@ test('E15 – proudění náhonu mění odlesk a lampy osvětlují povrch', asyn
 });
 
 test('E15 – světlomety auta zůstávají v noci jasné', async ({ page, baseURL }) => {
-  await openMaterialGame(page, baseURL);
+  // Svítící a zhasnutou čočku porovnáváme při stejné expozici.
+  await openMaterialGame(page, new URL('?exposure=0', baseURL));
   await page.getByRole('button', { name: 'Hrát', exact: true }).click();
   const bulbs = await page.evaluate((date) => {
     window.__freeze(true);
@@ -123,7 +124,9 @@ test('E15 – světlomety auta zůstávají v noci jasné', async ({ page, baseU
     const { x, y, z, yaw } = car;
     const dx = Math.sin(yaw),
       dz = Math.cos(yaw);
-    window.__view(x + dx * 4, y + 1.15, z + dz * 4, x + dx * 1.5, y + 0.75, z + dz * 1.5);
+    game.camera.zoom = 2.4;
+    game.camera.updateProjectionMatrix();
+    window.__view(x + dx * 3.2, y + 1.05, z + dz * 3.2, x + dx * 1.5, y + 0.75, z + dz * 1.5);
     const mesh = car.mesh.userData.batches.detail;
     const { position, aLens } = mesh.geometry.attributes;
     const { width, height } = game.renderer.domElement;
@@ -133,23 +136,29 @@ test('E15 – světlomety auta zůstávají v noci jasné', async ({ page, baseU
       return [((1 + p.x) * width) / 2, ((1 - p.y) * height) / 2];
     };
     return [-1, 1].map((side) => {
-      // Vrchol čočky leží na jejím lemu. Měříme uvnitř největšího viditelného čela.
+      // Střed vepsané kružnice drží celý vzorek uvnitř čela čočky.
       let best = null,
-        area = 0;
+        margin = 0;
       for (let i = 0; i < aLens.count; i += 3) {
         if (aLens.getX(i) !== 1 || Math.sign(position.getX(i)) !== side) continue;
         const [a, b, c] = [project(i), project(i + 1), project(i + 2)];
         const facing = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
-        if (facing <= area) continue;
-        area = facing;
+        const ab = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const bc = Math.hypot(b[0] - c[0], b[1] - c[1]);
+        const ca = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        const perimeter = ab + bc + ca;
+        const radius = facing / perimeter;
+        if (!(radius > margin)) continue;
+        margin = radius;
         best = {
-          x: Math.floor((a[0] + b[0] + c[0]) / 3) - 1,
-          y: Math.floor((a[1] + b[1] + c[1]) / 3) - 1,
+          x: Math.floor((a[0] * bc + b[0] * ca + c[0] * ab) / perimeter) - 1,
+          y: Math.floor((a[1] * bc + b[1] * ca + c[1] * ab) / perimeter) - 1,
           width: 3,
           height: 3,
         };
       }
-      if (!best) throw new Error('Chybí viditelné čelo přední žárovky na straně ' + side);
+      if (!best || margin < Math.SQRT2 * 1.5)
+        throw new Error('Čelo žárovky je příliš malé pro vzorek 3 × 3 na straně ' + side);
       return best;
     });
   }, reference.date);

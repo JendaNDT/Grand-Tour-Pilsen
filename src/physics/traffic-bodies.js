@@ -170,6 +170,16 @@ export class TrafficBodies {
       )
         continue;
       vehicle.read();
+      // Pomalé převrácení nemusí způsobit registrovaný náraz.
+      // I v takovém případě musí vůz projít stejným odklizením jako jiné vraky.
+      if (
+        (car.mode === 'ai' || car.mode === 'police') &&
+        car.air &&
+        Math.cos(car.pitch) * Math.cos(car.roll) < 0 &&
+        Math.hypot(car.vx, car.vy, car.vz) < 0.4
+      ) {
+        game.vehicles.knock(car);
+      }
       if (vehicle.touchedVehicle) {
         vehicle.touchedVehicle = false;
         const sideSpeed = car.vx * Math.cos(car.yaw) - car.vz * Math.sin(car.yaw);

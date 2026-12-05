@@ -50,6 +50,19 @@ test('tři chyby do dvou sekund zastaví i další připravený snímek', () => 
   assert.equal(guard.errors.length, 3);
 });
 
+test('tři chybné snímky za sebou zastaví hru i při pomalém vykreslení', () => {
+  let time = 0;
+  const guard = createCrashGuard({ now: () => time });
+  for (const frameTime of [0, 2500]) {
+    time = frameTime;
+    assert.equal(guard.run(failFrame), false);
+    assert.equal(guard.fatal, false);
+  }
+  time = 5000;
+  assert.equal(guard.run(failFrame), false);
+  assert.equal(guard.fatal, true);
+});
+
 test('staré chyby vypadnou z časového okna, úspěšný snímek okno nezkrátí', () => {
   let time = 0;
   const guard = createCrashGuard({ now: () => time });

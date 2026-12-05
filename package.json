@@ -11,8 +11,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write src tests \"tools/*.mjs\"",
-    "format:check": "prettier --check src tests \"tools/*.mjs\"",
+    "format": "prettier --write src tests \"tools/**/*.mjs\"",
+    "format:check": "prettier --check src tests \"tools/**/*.mjs\"",
     "test": "node --test tests/*.test.js",
     "test:python": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "test:e2e": "playwright test"

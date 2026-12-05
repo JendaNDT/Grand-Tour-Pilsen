@@ -165,6 +165,17 @@ test('E126 – rychlý přesun z pauzové mapy rovnou obnoví živou hru, ptá s
   await page.getByRole('searchbox').fill('Velka synagoga');
   await page.locator('#bigmap-results button', { hasText: 'Velká synagoga' }).click();
   await expect(page.locator('#map-travel')).toBeVisible();
+  await page.evaluate(() => {
+    // Pomalý prohlížeč může obsloužit další krok až po vypršení krátkého potvrzení.
+    const toast = document.querySelector('#toast');
+    const observer = new MutationObserver(() => {
+      const confirmation = [...toast.children].find((item) => item.textContent.includes('Velká synagoga'));
+      if (!confirmation?.getClientRects().length) return;
+      window.synagogueNotice = confirmation.textContent;
+      observer.disconnect();
+    });
+    observer.observe(toast, { childList: true });
+  });
   let message = '';
   page.once('dialog', async (dialog) => {
     message = dialog.message();
@@ -174,7 +185,6 @@ test('E126 – rychlý přesun z pauzové mapy rovnou obnoví živou hru, ptá s
   expect(message).toMatch(/elektrokole/);
   await expect(page.locator('#bigmap')).toBeHidden({ timeout: 30_000 });
   await expect(page.locator('#menu')).toBeHidden();
-  await expect(page.locator('#toast')).toBeVisible();
-  await expect(page.locator('#toast')).toContainText('Velká synagoga');
+  await expect.poll(() => page.evaluate(() => window.synagogueNotice)).toContain('Přenesl ses k místu: Velká synagoga');
   expect(await page.evaluate(() => [__game.paused, __game.bikes.rental])).toEqual([false, null]);
 });

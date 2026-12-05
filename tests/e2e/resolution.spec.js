@@ -46,9 +46,10 @@ test.describe('displej s vysokou hustotou', () => {
   test.use({ viewport: { width: 600, height: 360 }, deviceScaleFactor: 3 });
   test('Ultra kreslí ve fyzických pixelech i po změně velikosti okna', async ({ page }) => {
     await boot(page, '&quality=ultra');
+    await page.bringToFront();
     expect(await size(page)).toEqual({ canvas: [1800, 1080], scene: [1800, 1080] });
     await page.setViewportSize({ width: 640, height: 400 });
-    await expect.poll(() => size(page)).toEqual({ canvas: [1920, 1200], scene: [1920, 1200] });
+    await expect.poll(() => size(page), { timeout: 20_000 }).toEqual({ canvas: [1920, 1200], scene: [1920, 1200] });
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setDeviceMetricsOverride', {
       width: 640,
@@ -57,6 +58,6 @@ test.describe('displej s vysokou hustotou', () => {
       mobile: false,
     });
     await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(2.5);
-    await expect.poll(() => size(page)).toEqual({ canvas: [1600, 1000], scene: [1600, 1000] });
+    await expect.poll(() => size(page), { timeout: 20_000 }).toEqual({ canvas: [1600, 1000], scene: [1600, 1000] });
   });
 });

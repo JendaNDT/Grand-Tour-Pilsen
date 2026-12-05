@@ -5,6 +5,7 @@ import { PhysicsWorld, layers } from '../src/physics/world.js';
 import { PlayerVehicle, vehicleSpec } from '../src/physics/vehicle.js';
 import { CAR_TYPES } from '../src/entities/models.js';
 import { VehicleManager } from '../src/entities/vehicles.js';
+import { TrafficBodies } from '../src/physics/traffic-bodies.js';
 const Jolt = await loadJolt();
 const asphalt = () => 1;
 
@@ -404,6 +405,20 @@ test('řidič se nepokusí rozjet auto, které po nehodě leží na střeše', (
     assert.ok(Math.cos(car.roll) * Math.cos(car.pitch) < 0);
     assert.ok(vehicle.wheels.every((wheel) => !wheel.HasContact()));
     assert.equal(VehicleManager.prototype._resumeAI.call({}, car), false);
+
+    const other = { mode: 'ai', air: true, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0 };
+    car.mode = 'ai';
+    const traffic = {
+      dynamic: new Map([
+        [car, vehicle],
+        [other, { read() {} }],
+      ]),
+    };
+    TrafficBodies.prototype.read.call(traffic, { vehicles: VehicleManager.prototype });
+    assert.equal(other.mode, 'ai');
+    assert.equal(car.mode, 'loose');
+    assert.equal(car.wasAI, 'ai');
+    assert.equal(car.crashed, true);
   } finally {
     close();
   }

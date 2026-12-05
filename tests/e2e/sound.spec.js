@@ -107,9 +107,17 @@ test('E09 – stereo tramvaje a vlastní hlášení dvou sousedních vozů', asy
     contentType: 'application/json',
   });
 
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const g = window.__game,
       { first, second, index } = window.soundCheck;
+    const { audio } = g;
+    await Promise.all(['U Práce', 'Mrakodrap'].map((stop) => audio.announcements.clip(stop)));
+    const announcements = (window.soundCheck.announcements = []);
+    const add = audio.effects.add.bind(audio.effects);
+    audio.effects.add = (effect) => {
+      if (effect.kind === 'speech') announcements.push(effect);
+      return add(effect);
+    };
     // Čelo stojí těsně před předepsaným bodem. Zastavení a dveře obslouží běžný krok MHD.
     Object.assign(first, {
       s: first.stops[index][0] - 0.15,
@@ -127,10 +135,8 @@ test('E09 – stereo tramvaje a vlastní hlášení dvou sousedních vozů', asy
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const g = window.__game,
-          { first, second } = window.soundCheck;
-        return [...g.audio.effects]
-          .filter((effect) => effect.kind === 'speech')
+        const { first, second } = window.soundCheck;
+        return window.soundCheck.announcements
           .map((effect) => ({
             stop: effect.stop,
             vehicle: effect.source === first ? 'tramvaj' : effect.source === second ? 'trolejbus' : '?',

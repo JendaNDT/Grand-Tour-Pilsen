@@ -102,6 +102,7 @@ for (const touch of [false, true]) {
         await page.getByRole('button', { name: 'Zpět do města' }).click();
       }
       await expect(page.locator('#targets')).toBeHidden();
+      expect(await page.locator('#targets').evaluate((dialog) => dialog.contains(document.activeElement))).toBe(false);
       expect(await page.evaluate(() => [__game.player.x, __game.player.z, __game.activities.active])).toEqual([
         approach.x,
         approach.z,

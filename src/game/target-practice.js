@@ -167,6 +167,9 @@ export class TargetPractice {
 
   hide() {
     if (this.dialog.open) this.dialog.close();
+    // Po návratu z pauzy může prohlížeč ponechat klávesy ve skrytém dialogu.
+    const focused = document.activeElement;
+    if (this.dialog.contains(focused)) focused.blur();
   }
 
   end() {

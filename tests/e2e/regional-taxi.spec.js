@@ -143,7 +143,7 @@ test('E70 – souvislá jízda z Prokopovy na Masarykovo náměstí ve Starém P
   await page.screenshot({ path: info.outputPath('vystup.jpg') });
 });
 
-test('E70 – dotykový výběr cíle z Rokycan, výstup na chodník a uložené jízdné', async ({ browser }) => {
+test('E70 – dotykový výběr cíle z Rokycan, bezpečný výstup u obrubníku a uložené jízdné', async ({ browser }) => {
   const context = await browser.newContext({ ...devices['Pixel 7'] });
   try {
     const page = await context.newPage();
@@ -166,10 +166,18 @@ test('E70 – dotykový výběr cíle z Rokycan, výstup na chodník a uložené
       const routePoints = jobs.route?.length;
       at(j.drop);
       const p = jobs.arrivedPassenger.position;
-      return { routePoints, onWalk: Number.isFinite(world.sidewalkY(p.x, p.z)), money: __game.money, reward: j.reward };
+      // Na této straně náměstí po E110 není vyvýšený chodník. Cestující musí stát
+      // u pravého okraje, mimo jízdní pruh, na schůdném a volném povrchu.
+      const besideCurb =
+        !world.onCarriageway(p.x, p.z, p.y, 0.25) &&
+        !world.blocked(p.x, p.z, 0.4) &&
+        !world.isWater(p.x, p.z) &&
+        Math.abs(p.y - world.walkY(p.x, p.z)) < 0.05 &&
+        (p.x - j.drop.x) * -j.drop.tz + (p.z - j.drop.z) * j.drop.tx > 0;
+      return { routePoints, besideCurb, money: __game.money, reward: j.reward };
     });
     expect(outcome.routePoints).toBeGreaterThan(10);
-    expect(outcome.onWalk).toBe(true);
+    expect(outcome.besideCurb).toBe(true);
     await page.reload();
     await waitForGame(page);
     expect(await page.evaluate(() => [__game.money, __game.jobs.last.amount, __game.stats.taxiRides])).toEqual([

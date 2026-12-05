@@ -40,8 +40,7 @@ try {
   await page.waitForFunction(() => {
     const audio = window.__game.audio;
     return (
-      (audio.samplesReady && audio.effectsReady && audio.transitReady && audio.ambienceReady) ||
-      audio.carSamples.failed
+      (audio.samplesReady && audio.effectsReady && audio.transitReady && audio.ambienceReady) || audio.carSamples.failed
     );
   });
   const result = await page.evaluate(async (scenes) => {

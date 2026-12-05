@@ -15,6 +15,7 @@ for (const quality of ['ultra', 'high', 'medium', 'low']) {
     const all = JSON.parse(await readFile(budgetFile, 'utf8'));
     const baseline = all[quality];
     const measured = {};
+    const utilisation = [];
     // Stejné počasí podle pevného data jako při měření pohledů nástrojem tools/reference_views.mjs.
     const url = new URL(gameUrl(baseURL, { weather: null, seed: null }));
     url.searchParams.set('quality', quality);
@@ -33,12 +34,19 @@ for (const quality of ['ultra', 'high', 'medium', 'low']) {
           if (update) continue;
           const budget = baseline?.[id]?.[field];
           expect(budget, `${view.name}: chybí rozpočet pro ${label}`).toBeGreaterThan(0);
-          expect(count, `${view.name}: ${label} proti rozpočtu ${budget} (+10 %)`).toBeLessThanOrEqual(
-            Math.floor(budget * 1.1),
-          );
+          const limit = Math.floor(budget * 1.1);
+          utilisation.push({
+            pohled: view.name,
+            veličina: label,
+            naměřeno: count,
+            limit,
+            využití: `${((100 * count) / limit).toFixed(1)} %`,
+          });
+          expect(count, `${view.name}: ${label} proti rozpočtu ${budget} (+10 %)`).toBeLessThanOrEqual(limit);
         }
       });
     }
     if (update) await writeFile(budgetFile, JSON.stringify({ ...all, [quality]: measured }, null, 2) + '\n');
+    else console.table(utilisation);
   });
 }

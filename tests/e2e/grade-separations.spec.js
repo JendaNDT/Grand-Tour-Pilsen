@@ -14,6 +14,8 @@ test('v Bolevci i u Wenzigovy drží auto správnou úroveň křížení', async
       world = game.world,
       car = game.player.lastCar;
     game._enterCar(car);
+    const dt = 1 / 60;
+    game.update(dt);
     for (const other of [...game.vehicles.cars]) if (other !== car) game.vehicles.remove(other);
 
     function drive({ x, z, road, bridgeKind, upper, lead, tail }) {
@@ -31,12 +33,16 @@ test('v Bolevci i u Wenzigovy drží auto správnou úroveň křížení', async
       const yaw = Math.atan2(point.dx, point.dz);
       const deck = world.deckAt(x, z, Infinity, bridgeKind);
       car.place(...start, yaw, upper ? Infinity : world.heightAt(...start));
+      for (let i = 0; i < 25; i++) game.colliders.update(...start);
+      game.driver.teleport();
       let closest = Infinity,
         height,
         largestStep = 0;
       for (let tick = 0; tick < 900; tick++) {
         const previousY = car.y;
-        game.vehicles.stepDynamic(car, 1 / 60, car.speed < 5 ? 0.38 : 0, 0, false);
+        game.driver.drive(dt, car.speed < 5 ? 0.38 : 0, 0, false, true, game.tireSurface);
+        game.physics.engine.Step(dt, 1);
+        game.driver.read();
         largestStep = Math.max(largestStep, Math.abs(car.y - previousY));
         const distance = Math.hypot(car.x - x, car.z - z);
         if (distance < closest) {
@@ -57,7 +63,8 @@ test('v Bolevci i u Wenzigovy drží auto správnou úroveň křížení', async
 
     const passes = [
       drive({ x: 587.09, z: -3150.72, road: 'U Velkého rybníka', bridgeKind: 2, upper: false, lead: 11, tail: 9 }),
-      drive({ x: 978.57, z: 227.78, road: 'Wenzigova', bridgeKind: 0, upper: false, lead: 14, tail: 6 }),
+      // Před přímým úsekem Wenzigova uhýbá. Delší přímka začínala u překážky mimo jízdní stopu.
+      drive({ x: 978.57, z: 227.78, road: 'Wenzigova', bridgeKind: 0, upper: false, lead: 7, tail: 6 }),
       drive({ x: 978.57, z: 227.78, road: 'most Nad Nádražím', bridgeKind: 0, upper: true, lead: 18, tail: 14 }),
     ];
     const [x, z] = [970.94, 233.65];
@@ -66,7 +73,7 @@ test('v Bolevci i u Wenzigovy drží auto správnou úroveň křížení', async
 
   for (const pass of result.passes) {
     expect(pass.road).toBe(pass.expectedRoad);
-    expect(pass.closest).toBeLessThan(0.45);
+    expect(pass.closest, pass.expectedRoad).toBeLessThan(0.45);
     expect(pass.progress).toBeGreaterThan(5.9);
     expect(pass.largestStep).toBeLessThan(0.25);
   }

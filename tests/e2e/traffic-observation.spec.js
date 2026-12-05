@@ -74,7 +74,8 @@ test('na Americké dá auto před odbočením do Jungmannovy přednost lince 20'
 
 for (const site of ['Klatovská', 'hlavní nádraží']) {
   test('E20 – deset minut ranní špičky, ' + site, async ({ page }, info) => {
-    test.setTimeout(Math.max(info.timeout, 240_000));
+    // Linux se softwarovým WebGPU naměřil všech deset minut, ale doběhl těsně po 300 s.
+    test.setTimeout(Math.max(info.timeout, 480_000));
     const seed = Number(process.env.PLZEN_TRAFFIC_SEED || 20261118);
     await page.addInitScript(installTrafficMonitor);
     await startObservation(page, site, seed);

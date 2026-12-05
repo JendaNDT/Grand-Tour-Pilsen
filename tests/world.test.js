@@ -528,6 +528,10 @@ test('auto a linkový vůz počkají u čáry na dokončení průjezdu přes kol
   assert.equal(traffic.turnInProgress(car, movement, [], [{ control: { group: {}, axis: 0 } }]), undefined);
   section.z = 20;
   assert.equal(traffic.turnInProgress(car, movement, [], [section]), undefined);
+  section.z = -25;
+  assert.equal(traffic.turnInProgress(car, movement, [], [section]), undefined);
+  section.brakingDistance = 6;
+  assert.equal(traffic.turnInProgress(car, movement, [], [section]), section);
   Object.assign(traffic, {
     transitControl: () => ({ control: head, distance: 0.55 }),
     light: () => 'green',
@@ -538,6 +542,21 @@ test('auto a linkový vůz počkají u čáry na dokončení průjezdu přes kol
   assert.equal(limit(), 0);
   car.junctionMovement = null;
   assert.equal(limit(), 1);
+});
+
+test('čekající vůz z jiné osy drží křižovatku jen v dráze projíždějícího auta', () => {
+  const group = {};
+  const head = { group, axis: 0 };
+  const movement = { control: head };
+  let obstructs = true;
+  const traffic = Object.assign(Object.create(Traffic.prototype), { exitBlocked: () => obstructs });
+  const active = { control: { group, axis: 1 } };
+  const queued = { mode: 'ai', junctionMovement: active, pathBlocked: true, blocked: 4, speed: 0 };
+  assert.equal(traffic.turnInProgress({}, movement, [queued]), active);
+  obstructs = false;
+  assert.equal(traffic.turnInProgress({}, movement, [queued]), undefined);
+  queued.speed = 2;
+  assert.equal(traffic.turnInProgress({}, movement, [queued]), active);
 });
 
 test('řidič odbočující z vedlejší ponechá čas na přejetí pruhu od vzdálenější čáry', () => {
@@ -551,4 +570,66 @@ test('řidič odbočující z vedlejší ponechá čas na přejetí pruhu od vzd
   assert.equal(traffic.conflict(taxi, rule, [hatch], []), false);
   hatch.x = 50;
   assert.equal(traffic.conflict(taxi, rule, [hatch], []), false);
+});
+
+test('řidič na žlutou zastaví jen s dostatečnou brzdnou dráhou pro daný povrch', () => {
+  const traffic = Object.assign(Object.create(Traffic.prototype), { light: () => 'amber' });
+  const control = { kind: 'signal' };
+  const car = { speed: 9 };
+  const approach = (grip) => traffic.drivingRule(car, control, 19, 1 / 60, 18, [], [], undefined, false, grip);
+  assert.ok(approach(1) < 18);
+  assert.equal(approach(0.65), 18);
+  assert.equal(approach(0.35), 18);
+  car.speed = 3;
+  assert.ok(approach(0.35) < 18);
+});
+
+test('zebra zastaví vozidla jen na úrovni chodce', () => {
+  const traffic = Object.assign(Object.create(Traffic.prototype), {
+    users: new Map([
+      [{ y: 1 }, { distance: 4 }],
+      [{ y: 7 }, { distance: 9 }],
+    ]),
+    waitingWalkers: new Map(),
+  });
+  const distanceTo = (crossing) => crossing.distance;
+  assert.equal(traffic.nearestPedestrianCrossing({ y: 7 }, 0, distanceTo), 9);
+  assert.equal(traffic.nearestPedestrianCrossing({ y: 4 }, 0, distanceTo), 4);
+  assert.equal(traffic.nearestPedestrianCrossing({ y: 12 }, 0, distanceTo), Infinity);
+});
+
+test('linkový vůz dá přednost druhému spoji a počká, když na výjezdu není místo', () => {
+  const control = { kind: 'yield', edge: 0, s: 14, x: 0, z: 0.55, width: 8 };
+  const traffic = Object.assign(Object.create(Traffic.prototype), {
+    time: 10,
+    world: { eTo: [0], eLen: [24], nodeX: [0], nodeZ: [10] },
+    transitControl: () => ({ control, distance: 0.55 }),
+    transitPedestrianRoom: () => Infinity,
+  });
+  const route = { posAt: (s, _side, out) => Object.assign(out, { x: 0, z: s, tx: 0, tz: 1 }) };
+  const bus = { v: 0, x: 0, y: 0, z: -6, s: 0, side: 0, route, radius: 1.4, halfLen: 6 };
+  const otherBus = { x: -12, y: 0, z: 10, vx: 9, vz: 0, yaw: Math.PI / 2, radius: 1.4, halfLen: 6 };
+  const limit = (...others) => traffic.transitLimit(bus, {}, {}, 1 / 60, 1, [], others);
+
+  assert.equal(limit(otherBus), 0);
+  Object.assign(otherBus, { x: 0, z: 22, vx: 0, yaw: 0 });
+  assert.equal(limit(otherBus), 0);
+  otherBus.y = 5;
+  assert.equal(limit(otherBus), 1);
+  Object.assign(otherBus, { x: 4, y: 0 });
+  assert.equal(limit(otherBus), 1);
+});
+
+test('trolejbus nepouští dříve čekající auto u předchozí křižovatky', () => {
+  const control = { kind: 'yield', edge: 2, x: 83.12, z: 454.72 };
+  const taxiRule = { kind: 'yield', edge: 0, x: 85.89, z: 474.11 };
+  const traffic = Object.assign(Object.create(Traffic.prototype), {
+    world: { eTo: [0, 1, 1], nodeX: [87, 73.3], nodeZ: [458.9, 452.1] },
+  });
+  const trolley = { x: 88.28, y: 0, z: 457.63, route: {}, trafficStop: { ready: 20 } };
+  const taxi = { x: 85.37, y: 0, z: 476.32, edge: 0, trafficStop: { rule: taxiRule, ready: 10 } };
+
+  assert.equal(traffic.conflict(trolley, control, [taxi], []), false);
+  taxi.trafficStop.rule = { ...taxiRule, edge: 1 };
+  assert.equal(traffic.conflict(trolley, control, [taxi], []), true);
 });

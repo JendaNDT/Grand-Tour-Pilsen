@@ -5,6 +5,15 @@ import { gameUrl } from './game-url.js';
 // E106: jemná maska s vyraženými cestami a počasí na chodnících. Snímky se čtou z cílové textury
 // vykreslení (stejně jako tests/e2e/structure-photo.js), ne z plátna stránky.
 
+// Na zkušebním úseku Koterovské po E110 vede samostatná pěšina za travnatým pásem.
+const slovanskaSidewalk = [747.71, 1090.54];
+
+async function sidewalkSpot(page) {
+  const y = await page.evaluate(([x, z]) => window.__game.world.sidewalkY(x, z), slovanskaSidewalk);
+  expect(Number.isFinite(y), 'vyvýšený chodník na Slovanské').toBe(true);
+  return [slovanskaSidewalk[0], y, slovanskaSidewalk[1]];
+}
+
 async function openGame(page, quality, extra = '') {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -110,19 +119,7 @@ test('E106 – jemná maska s vyraženou pěšinou ve Smetanových sadech @webgp
 
 test('E106 – chodník zasněží a zmokne spolu se silnicí @webgpu', async ({ page }) => {
   const errors = await openGame(page, 'medium');
-  // Koterovská (silnice 337) míří k severovýchodu; chodník leží 4,6 m od osy.
-  const spot = await page.evaluate(() => {
-    const w = window.__game.world;
-    for (const side of [1, -1]) {
-      const x = 850 + 0.6887 * 4.6 * side,
-        z = 719 - 0.7245 * 4.6 * side;
-      const y = w.sidewalkY(x, z);
-      if (Number.isFinite(y)) return [x, y, z];
-    }
-    return null;
-  });
-  expect(spot).not.toBeNull();
-  const [x, y, z] = spot;
+  const [x, y, z] = await sidewalkSpot(page);
   const view = (setup) =>
     renderRegions(page, {
       focus: [x, z],
@@ -144,16 +141,10 @@ test('E106 – chodník zasněží a zmokne spolu se silnicí @webgpu', async ({
 
 test('E107 – dlažba chodníku a náměstí je vidět blízko i ve 20–40 m @webgpu', async ({ page }) => {
   test.setTimeout(test.info().timeout * 2);
-  // Koterovská (silnice 337): pohled shora na chodník; náměstí: šikmo k dálce.
+  // Chodník shora a náměstí v šikmém pohledu do dálky.
   const measure = async (extra) => {
     const errors = await openGame(page, 'high', extra);
-    const spot = await page.evaluate(() => {
-      const w = window.__game.world;
-      const x = 850 + 0.6887 * 4.6,
-        z = 719 - 0.7245 * 4.6;
-      return [x, w.sidewalkY(x, z), z];
-    });
-    const [x, y, z] = spot;
+    const [x, y, z] = await sidewalkSpot(page);
     const [walk] = await renderRegions(page, {
       focus: [x, z],
       camera: [x, y + 2.4, z],
