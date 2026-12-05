@@ -152,3 +152,94 @@ test('E55 – půjčení a brzdění při zatáčení na dotyku, obnovení vrát
     await context.close();
   }
 });
+
+test('E128 – přední kolo zastaví o auto, sklouzne podél zábradlí a ve svahu se nakloní i s jezdcem', async ({
+  page,
+}) => {
+  await openPilot(page);
+  const result = await page.evaluate(() => {
+    const game = __game;
+    const { physics, bikes, player } = game;
+    const { Jolt, bodies } = physics;
+    const box = (x, y, z, sizes, layer = 0, tilt = 0) => {
+      const half = new Jolt.Vec3(...sizes);
+      const pos = new Jolt.RVec3(x, y, z);
+      const rot = new Jolt.Quat(Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2));
+      const motion = layer === 1 ? Jolt.EMotionType_Kinematic : Jolt.EMotionType_Static;
+      const settings = new Jolt.BodyCreationSettings(new Jolt.BoxShape(half), pos, rot, motion, layer);
+      bodies.CreateAndAddBody(settings, Jolt.EActivation_DontActivate);
+      for (const temporary of [settings, rot, pos, half]) Jolt.destroy(temporary);
+    };
+    const pedal = { moveX: 0, moveY: 1, handbrake: false };
+    const frames = (count) => {
+      for (let i = 0; i < count; i++) bikes.step(1 / 60, pedal);
+    };
+    const floor = 84;
+    box(60, floor - 0.3, -70, [17, 0.3, 35]);
+    box(60, floor + 0.75, -74, [0.95, 0.75, 1], 1);
+    box(69, floor + 0.5, -75, [0.1, 0.5, 14], 3);
+    bikes.mount({ x: 60, y: floor, z: -80, yaw: 0 });
+    frames(160);
+    const stopped = { z: player.z, speed: bikes.speed, mode: game.mode };
+
+    bikes.mount({ x: 66.7, y: floor, z: -82, yaw: Math.PI / 6 });
+    bikes.speed = 3;
+    frames(120);
+    const slid = { x: player.x, z: player.z, speed: bikes.speed };
+
+    const tilt = -Math.atan(0.18);
+    box(100, floor - 0.3 / Math.cos(tilt), -80, [10, 0.3, 25], 0, tilt);
+    bikes.mount({ x: 100, y: floor, z: -80, yaw: 0 });
+    frames(110);
+    const climbed = {
+      y: player.y - floor,
+      pitch: bikes.visual.rotation.x,
+      riderPitch: player.mesh.rotation.x,
+      grounded: player.grounded,
+    };
+    return { stopped, slid, climbed };
+  });
+  expect(result.stopped.mode).toBe('bike');
+  expect(result.stopped.z).toBeGreaterThan(-77);
+  expect(result.stopped.z).toBeLessThan(-75.5);
+  expect(result.stopped.speed).toBeLessThan(0.15);
+  expect(result.slid.x).toBeLessThan(68.9);
+  expect(result.slid.z).toBeGreaterThan(-77);
+  expect(result.slid.speed).toBeGreaterThan(1.5);
+  expect(result.climbed.grounded).toBe(true);
+  expect(result.climbed.y).toBeGreaterThan(0.35);
+  expect(result.climbed.pitch).toBeLessThan(-0.15);
+  expect(result.climbed.riderPitch).toBeCloseTo(result.climbed.pitch, 4);
+});
+
+test('E128 – sražený jezdec spadne na místě bez mezikroku chůze', async ({ page }) => {
+  await openPilot(page);
+  await page.keyboard.press('f');
+  const result = await page.evaluate(() => {
+    __step(1 / 60);
+    const g = __game;
+    const { player } = g;
+    const start = { x: player.x, y: player.y, z: player.z };
+    const walking = player.setWalking.bind(player);
+    const walkingCalls = [];
+    player.setWalking = (enabled) => {
+      walkingCalls.push(enabled);
+      walking(enabled);
+    };
+    const fall = g.falls.start.bind(g.falls);
+    let launchDistance = null;
+    g.falls.start = (actor, ...speed) => {
+      launchDistance = Math.hypot(actor.x - start.x, actor.y - start.y, actor.z - start.z);
+      fall(actor, ...speed);
+    };
+    g.applyPedHit(player, { car: player.lastCar, vx: 8, vz: 0, speed: 8 });
+    return {
+      mode: g.mode,
+      fall: g.falls.active.has(player),
+      launchDistance,
+      walkingCalls,
+      capsule: !!player.character,
+    };
+  });
+  expect(result).toEqual({ mode: 'foot', fall: true, launchDistance: 0, walkingCalls: [false], capsule: false });
+});

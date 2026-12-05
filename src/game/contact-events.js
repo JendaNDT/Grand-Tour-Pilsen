@@ -111,7 +111,10 @@ export function queuePedHit(game, ped, car, velocity) {
 export function applyPedHit(game, ped, { car, vx, vz, speed }) {
   if (ped === game.player) {
     if ((game.mode !== 'foot' && game.mode !== 'bike') || speed <= 4) return;
-    if (game.mode === 'bike') game.bikes.leave(game.bikes.leavePoint() ?? game.bikes.lastDry);
+    if (game.mode === 'bike') {
+      const safePoint = game.falls.enabled ? null : (game.bikes.leavePoint() ?? game.bikes.lastDry);
+      game.bikes.leave(safePoint);
+    }
     ped.stun = 2;
     ped.vx = vx * 0.5;
     ped.vz = vz * 0.5;

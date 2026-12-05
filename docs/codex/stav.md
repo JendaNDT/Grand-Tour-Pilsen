@@ -69,6 +69,27 @@ Prošla zkouška zastavení a rozjezdu v 15% svahu i náraz do stěny ve 250 km/
 
 Podle rozhodnutí autora z 5. 12. 2026 se tento krok v etapě E128 vynechává.
 
+## Hotovo · 4. Elektrokolo a neasistovaný vrtulník
+
+- Kolo i jezdec se podélně naklánějí podle svahu. Při brzdění z 21,6 km/h na svahu se
+  sklonem 18 % byla brzdná dráha 2,66 m do kopce, 3,22 m na rovině a 4,07 m z kopce.
+  Při šikmém kontaktu předního kola zůstává složka rychlosti podél překážky. Ověřená tělesa
+  zahrnují auta, zábradlí a stěny. Nízký obrubník kolo přejede.
+- Sražený jezdec padá v místě nárazu bez mezikroku chůze. Při vypnuté fyzice pádů se
+  použije běžné sesednutí na bezpečném místě.
+- Vrtulník bez asistence tlumí náklony kolem vlastních os. Při puštění ovládání se výchozí
+  boční náklon zhruba 20° za dvě sekundy zmenšil na 0,09°. Před úpravou se po stejné době
+  nezměnil. Po šesti sekundách trvalého povelu vpřed se podélný náklon ustálil kolem 39°,
+  nejvyšší krátkodobá hodnota byla 43,16°. Ověřeno i při současném zatáčení.
+
+### Místní ověření · 5. 12. 2026
+
+- Prošlo 759 testů v Node, kontrola kódu a formátu i produkční sestavení.
+- Prošlo 33 cílených prohlížečových scénářů včetně dvou nových zkoušek jízdy a pádu z kola.
+  Prošlo také všech 15 základních scénářů `@zaklad`. Minutový záznam chůze a jízdy odpovídá
+  referenci z kroku 2.
+
 ## Zbývá
 
-Kroky 4–6 podle [zadání E128](E128.md). Následuje elektrokolo a neasistovaný vrtulník.
+Kroky 5 a 6 podle [zadání E128](E128.md). Následuje chůze, plavání, pády, reakce chodců
+v provozu a vyprošťování zaseknutých vozidel.

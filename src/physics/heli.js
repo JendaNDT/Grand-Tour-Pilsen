@@ -7,6 +7,8 @@ const MASS = 2500,
   G = 9.81;
 const MAX_HORIZONTAL_SPEED = 300 / 3.6;
 const ASSISTED_PITCH = 0.51;
+const MANUAL_PITCH_LIMIT = 0.68;
+const MANUAL_PITCH_BRAKING_ZONE = 0.2;
 // Při plném náklonu v rovném letu vyrovná odpor vzduchu vodorovnou složku tahu.
 const FORWARD_DRAG = (G * Math.tan(ASSISTED_PITCH)) / MAX_HORIZONTAL_SPEED ** 2;
 const skidEnds = [
@@ -16,6 +18,12 @@ const skidEnds = [
   [0.95, 2],
 ];
 
+function manualPitchRate(pitch, forward) {
+  const room = MANUAL_PITCH_LIMIT - Math.sign(forward) * pitch;
+  const overshoot = pitch - clamp(pitch, -MANUAL_PITCH_LIMIT, MANUAL_PITCH_LIMIT);
+  return forward * 0.9 * clamp(room / MANUAL_PITCH_BRAKING_ZONE, 0, 1) - overshoot * 4;
+}
+
 export class HelicopterBody {
   constructor(physics, heli) {
     const { Jolt, bodies } = physics;
@@ -24,6 +32,7 @@ export class HelicopterBody {
     this.euler = new Euler(0, 0, 0, 'YXZ');
     this.q = new Quaternion().setFromEuler(this.euler.set(heli.pitch, heli.yaw, heli.roll));
     this.point = new Vector3();
+    this.inverseRotation = new Quaternion();
     this.pos = new Jolt.RVec3(heli.x, heli.y, heli.z);
     this.vec = new Jolt.Vec3();
     const rotation = new Jolt.Quat(0, 0, 0, 1);
@@ -144,17 +153,15 @@ export class HelicopterBody {
     body.AddForce(vec);
 
     const omega = body.GetAngularVelocity();
-    const pitchRate = cos * omega.GetX() - sin * omega.GetZ();
-    const rollRate = sin * omega.GetX() + cos * omega.GetZ();
-    const pitch = assisted ? (forward * ASSISTED_PITCH - h.pitch) * 5 : forward * 0.9;
-    const roll = assisted ? (turn * Math.min(0.22, h.speed * 0.018) - h.roll) * 5 : 0;
-    const pitchTorque = (pitch - pitchRate) * 16500 * power;
-    const rollTorque = (roll - rollRate) * 4300 * power;
-    vec.Set(
-      pitchTorque * cos + rollTorque * sin,
-      (-turn * 1.5 - omega.GetY()) * 12500 * power,
-      -pitchTorque * sin + rollTorque * cos,
-    );
+    // Náklony se tlumí kolem os stroje, i když zároveň zatáčí a je nakloněný.
+    point.set(omega.GetX(), omega.GetY(), omega.GetZ()).applyQuaternion(this.inverseRotation.copy(this.q).invert());
+    const pitch = assisted ? (forward * ASSISTED_PITCH - h.pitch) * 5 : manualPitchRate(h.pitch, forward);
+    const roll = assisted ? (turn * Math.min(0.22, h.speed * 0.018) - h.roll) * 5 : -h.roll * 1.35;
+    const pitchTorque = (pitch - point.x) * 16500 * power;
+    const rollTorque = (roll - point.z) * 4300 * power;
+    const yawTorque = (-turn * 1.5 - omega.GetY()) * 12500 * power;
+    point.set(pitchTorque, 0, rollTorque).applyQuaternion(this.q);
+    vec.Set(point.x, point.y + yawTorque, point.z);
     body.AddTorque(vec);
   }
 

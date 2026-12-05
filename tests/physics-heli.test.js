@@ -90,3 +90,80 @@ test('asistence nakloní vrtulník dovnitř levé i pravé zatáčky', async () 
     physics.dispose();
   }
 });
+
+test('vrtulník bez asistence srovná boky, ale při puštění řízení zachová podélný náklon', async () => {
+  const physics = new PhysicsWorld(await loadJolt());
+  try {
+    for (const yaw of [0, 1.02, -2.4]) {
+      const h = helicopter({ y: 200, pitch: 0.18, roll: 0.35, yaw });
+      const flight = new HelicopterBody(physics, h);
+      try {
+        for (let i = 0; i < 240; i++) {
+          flight.drive(1 / 60, 0, 0, 0, false);
+          physics.update(1 / 60);
+          flight.read();
+        }
+        assert.ok(Math.abs(h.roll) < 0.01, 'Zbývající boční náklon ' + h.roll);
+        assert.ok(Math.abs(h.pitch - 0.18) < 0.025, 'Podélný náklon ' + h.pitch);
+      } finally {
+        flight.dispose();
+      }
+    }
+  } finally {
+    physics.dispose();
+  }
+});
+
+test('trvalý povel k náklonu v neasistovaném letu nepřevrátí vrtulník a opačný povel jej vrátí', async () => {
+  const physics = new PhysicsWorld(await loadJolt());
+  try {
+    for (const direction of [-1, 1]) {
+      const h = helicopter({ y: 300, yaw: 1.02 });
+      const flight = new HelicopterBody(physics, h);
+      try {
+        for (let i = 0; i < 360; i++) {
+          flight.drive(1 / 60, direction, 0, 0, false);
+          physics.update(1 / 60);
+          flight.read();
+          assert.ok(Math.abs(h.pitch) < Math.PI / 4, 'Podélný náklon ' + h.pitch);
+          assert.ok(Math.abs(h.roll) < 0.02);
+        }
+        assert.ok(direction * h.pitch > 0.55);
+        for (let i = 0; i < 55; i++) {
+          flight.drive(1 / 60, -direction, 0, 0, false);
+          physics.update(1 / 60);
+          flight.read();
+        }
+        assert.ok(Math.abs(h.pitch) < 0.25);
+      } finally {
+        flight.dispose();
+      }
+    }
+  } finally {
+    physics.dispose();
+  }
+});
+
+test('ve společném neasistovaném náklonu a zatáčce stroj udrží směr a po uvolnění srovná boky', async () => {
+  const physics = new PhysicsWorld(await loadJolt());
+  const h = helicopter({ y: 300, yaw: 1.02, pitch: 0.1, roll: 0.12 });
+  const flight = new HelicopterBody(physics, h);
+  const frame = (forward, turn) => {
+    flight.drive(1 / 60, forward, turn, 0, false);
+    physics.update(1 / 60);
+    flight.read();
+  };
+  try {
+    for (let i = 0; i < 145; i++) {
+      frame(1, 0.55);
+      assert.ok(Math.abs(h.pitch) < Math.PI / 4 && Math.abs(h.roll) < Math.PI / 4);
+    }
+    assert.ok(h.pitch > 0.5 && h.roll < -0.15);
+    assert.ok(Math.sin(h.yaw - 1.02) < -0.4);
+    for (let i = 0; i < 300; i++) frame(0, 0);
+    assert.ok(Math.abs(h.roll) < 0.02);
+  } finally {
+    flight.dispose();
+    physics.dispose();
+  }
+});
