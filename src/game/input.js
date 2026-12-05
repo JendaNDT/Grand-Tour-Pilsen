@@ -111,9 +111,9 @@ export function initInput(
     input.lookDX = input.lookDY = 0;
     if (locked()) document.exitPointerLock();
   };
-  addEventListener('pointerdown', clearPadFocus);
+  addEventListener('pointerdown', clearPadFocus, true);
+  addEventListener('keydown', clearPadFocus, true);
   addEventListener('keydown', (e) => {
-    clearPadFocus();
     if (e.code === 'Escape' && locked()) {
       e.preventDefault();
       release();
@@ -201,8 +201,7 @@ let updateTouchLabels;
 function initTouch(canvas, canLook, look) {
   const gas = document.getElementById('tb-gas'),
     brake = document.getElementById('tb-brake');
-  const hand = document.getElementById('tb-hand'),
-    action = document.getElementById('tb-act');
+  const hand = document.getElementById('tb-hand');
   let shownMode;
   updateTouchLabels = (mode) => {
     if (mode === shownMode) return;
@@ -215,10 +214,6 @@ function initTouch(canvas, canLook, look) {
     hand.setAttribute(
       'aria-label',
       mode === 'heli' ? 'Stoupat' : mode === 'foot' ? 'Skočit' : mode === 'bike' ? 'Brzda elektrokola' : 'Ruční brzda',
-    );
-    action.setAttribute(
-      'aria-label',
-      mode === 'foot' ? 'Nastoupit' : mode === 'shift' ? 'Obsloužit dveře' : 'Vystoupit',
     );
   };
   updateTouchLabels('foot');
@@ -310,22 +305,33 @@ function initTouch(canvas, canLook, look) {
   hold('tb-gas', 'gas');
   hold('tb-brake', 'brake');
   hold('tb-hand', 'hand');
-  const tap = (id, action) => {
-    document.getElementById(id).addEventListener(
+  const tap = (id, action, available = () => true) => {
+    const button = document.getElementById(id);
+    const press = () => {
+      if (!input.enabled || button.hidden || !available()) return false;
+      input.pressed.add(action);
+      return true;
+    };
+    button.addEventListener(
       'touchstart',
       (e) => {
-        input.pressed.add(action);
         e.preventDefault();
+        if (press()) input.usedTouch = true;
       },
       { passive: false },
     );
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.stopPropagation();
+      if (event.repeat) event.preventDefault();
+    });
+    button.addEventListener('click', press);
   };
   tap('tb-act', 'action');
   tap('tb-job', 'job');
   tap('tb-map', 'map');
-  document.getElementById('tb-camera').addEventListener('click', () => {
-    if (canLook()) input.pressed.add('camera');
-  });
+  tap('tb-camera', 'camera', canLook);
+  tap('tb-reset', 'recoverCar');
 
   const distance = () => {
     if (cameraTouches.size !== 2) return 0;

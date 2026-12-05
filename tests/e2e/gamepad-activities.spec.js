@@ -30,6 +30,18 @@ test('spouště rozjedou a zabrzdí vypůjčené kolo a ovladačem jde sesednout
   });
   await place(page, point);
   await expect(page.locator('#prompt')).toContainText('Půjčit elektrokolo');
+  const key = page.locator('#prompt kbd');
+  await expect(key).toHaveText('F');
+  await samplePad(page, { axes: [0, 0, 0.6, 0] });
+  await expect(key).toHaveText('A / ✕');
+  await page.keyboard.press('Shift');
+  await expect(key).toHaveText('F');
+  await samplePad(page);
+  await samplePad(page, { axes: [0, 0, 0.6, 0] });
+  await expect(key).toHaveText('A / ✕');
+  await samplePad(page, { connected: false });
+  await expect(key).toHaveText('F');
+  await samplePad(page);
   await tapPad(page, PAD.south);
   await expect.poll(() => mode(page)).toBe('bike');
   await samplePad(page, { rt: 0.85 });
@@ -115,6 +127,7 @@ test('směna přijme analogový plyn a brzdu a potvrdí dveře stejnou akcí jak
     .toBe(0);
   await tapPad(page, PAD.south);
   await expect.poll(() => page.evaluate(() => window.__game.ride.doorsOpen)).toBe(false);
+  await expect(page.locator('#prompt')).toHaveText('RT / R2 Plyn · LT / L2 Brzda · A / ✕ Dveře');
   await samplePad(page, { rt: 0.7 });
   await expect.poll(() => page.evaluate(() => window.__shiftPad)).toBeCloseTo((0.7 - 0.05) / 0.95);
   await samplePad(page, { lt: 0.7 });

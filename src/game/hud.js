@@ -2,6 +2,7 @@
 import { formatDay, formatTime, WEEKDAYS, weekday } from './clock.js';
 import { CHUNK, DRIVABLE_MAX, RC, LC, BF, IS_TOUCH } from '../config.js';
 import { collectMarkers } from './minimap-markers.js';
+import { ARREST_SECONDS } from './police-stations.js';
 import { promptFor } from './hud-prompt.js';
 import { TRANSIT_NAME } from '../entities/transit.js';
 import { allowed } from './player-state.js';
@@ -209,6 +210,8 @@ export class Hud {
       hud: $('hud'),
       money: $('money'),
       wanted: $('wanted'),
+      arrest: $('arrest'),
+      arrestProgress: $('arrest-progress'),
       health: $('health').firstElementChild,
       street: $('street'),
       district: $('district'),
@@ -229,8 +232,8 @@ export class Hud {
       stopDepartures: $('stop-departures'),
       stopTransfer: $('stop-transfer'),
       minimap: $('minimap'),
-      touch: $('touch'),
       camera: $('tb-camera'),
+      recoverCar: $('tb-reset'),
     };
     this.el.wanted.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
     this.mm = this.el.minimap.getContext('2d');
@@ -259,6 +262,11 @@ export class Hud {
     this._set('wanted', n, (x) => {
       [...this.el.wanted.children].forEach((c, i) => c.classList.toggle('on', i < x));
     });
+  }
+  arrest(seconds) {
+    const percent = Math.min(100, Math.ceil((seconds / ARREST_SECONDS) * 100));
+    this._set('arrestVisible', seconds > 0, (visible) => (this.el.arrest.hidden = !visible));
+    this._set('arrestPercent', percent, (value) => (this.el.arrestProgress.value = value));
   }
   health(p) {
     this._set('health', Math.round(p), (x) => {
@@ -376,9 +384,11 @@ export class Hud {
       f = game.focus,
       w = game.world;
     hud.wanted(game.wanted);
+    hud.arrest(game.bust);
     hud.health(game.player.health);
     if (IS_TOUCH) {
       hud._set('cameraAvailable', allowed(game, 'cameraToggle'), (value) => (hud.el.camera.hidden = !value));
+      hud._set('recoverCarAvailable', game.mode === 'car', (value) => (hud.el.recoverCar.hidden = !value));
       const overhead = game.cameraViews[game.mode] === OVERHEAD;
       hud._set('cameraOverhead', overhead, (value) => hud.el.camera.setAttribute('aria-pressed', String(value)));
     }
@@ -416,8 +426,9 @@ export class Hud {
       hud.speedLimit(game.shifts.active ? f.shiftLimit : limit);
     }
     game.promptTimer -= dt;
-    if (game.promptTimer <= 0) {
+    if (game.promptTimer <= 0 || hud.cache.promptMode !== game.mode) {
       game.promptTimer = 0.15;
+      hud.cache.promptMode = game.mode;
       const { html, actionLabel } = promptFor({
         mode: game.mode,
         footAction: game.mode === 'foot' ? game._footAction()?.label : undefined,
@@ -428,6 +439,7 @@ export class Hud {
         ride: game.ride,
         heli: game.heli,
         touch: IS_TOUCH,
+        gamepad: document.body.classList.contains('using-gamepad'),
       });
       hud.prompt(html, actionLabel);
     }

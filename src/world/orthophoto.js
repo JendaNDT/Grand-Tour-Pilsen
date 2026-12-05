@@ -92,6 +92,12 @@ export class Orthophoto {
     return this.pending.size + Number(this.loading);
   }
 
+  get working() {
+    if (this.requests) return true;
+    for (const key of this.wanted) if (!this.cache.has(key) && !this.failed.has(key)) return true;
+    return false;
+  }
+
   load() {
     if (this.blocks !== undefined) return Promise.resolve();
     if (this._loadPromise) return this._loadPromise;

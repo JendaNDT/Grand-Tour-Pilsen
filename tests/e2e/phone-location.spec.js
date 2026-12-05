@@ -79,3 +79,30 @@ test('tlačítko podle telefonu ukáže směr na Brno a přesune chodce v Plzni'
   await expect(page.locator('#here-status')).toContainText('Poloha není dostupná');
   expect(await pose()).toEqual(held);
 });
+
+test('na úzkém telefonu se přesun při aktivní jízdě potvrdí nebo zruší dotykem', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await context.setGeolocation({ latitude: 49.7465, longitude: 13.3702 });
+  await page.goto(gameUrl('/?debug&quality=low&view=250&adapt=0'));
+  await waitForGame(page);
+  await page.locator('#btn-play').tap();
+  await page.evaluate(() => __game.bikes.borrow(__game.bikes.stations[0]));
+  await openPause(page);
+  const button = page.getByRole('button', { name: 'Hrát tady a teď' });
+  const dialog = page.getByRole('dialog', { name: 'Přesunout se k telefonu?' });
+  const pose = () => page.evaluate(() => [__game.focus.x, __game.focus.z, Boolean(__game.bikes.rental)]);
+  const before = await pose();
+  await button.tap();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole('button', { name: 'Zrušit' }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+  expect(await pose()).toEqual(before);
+  await button.tap();
+  await dialog.getByRole('button', { name: 'Přesunout se' }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#menu')).toBeHidden();
+  const after = await pose();
+  expect(after[2]).toBe(false);
+  expect(after.slice(0, 2)).not.toEqual(before.slice(0, 2));
+});

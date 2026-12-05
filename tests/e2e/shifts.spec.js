@@ -38,11 +38,19 @@ test('změna herního času přeruší směnu až po potvrzení', async ({ page 
   await page.getByRole('button', { name: 'Nastavení', exact: true }).click();
   await page.locator('#game-time').fill('18:30');
   const submit = page.getByRole('button', { name: 'Nastavit čas', exact: true });
-  page.once('dialog', (dialog) => dialog.dismiss());
+  const dialog = page.getByRole('dialog', { name: 'Změnit herní čas?' });
   await submit.click();
+  await expect(dialog).toContainText('přeruší rozjetou směnu');
+  await expect(dialog.getByRole('button', { name: 'Zrušit' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(submit).toBeFocused();
   expect(await page.evaluate(() => Boolean(window.__game.shifts.active))).toBe(true);
-  page.once('dialog', (dialog) => dialog.accept());
   await submit.click();
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog.getByRole('button', { name: 'Změnit čas' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
   expect(
     await page.evaluate(() => {
       const g = window.__game;

@@ -16,6 +16,7 @@ const gamepadHelp = `
     <tr><td>Směrový kříž</td><td>v nabídce výběr a změna hodnot, ve hře nahoru fotorežim, dolů návrat na silnici, vlevo dálková světla, vpravo klakson</td></tr>
   </table>
   <p>V mapě posuň střed levou páčkou. A nebo ✕ vybere místo a dalším stiskem k němu spustí navigaci.
+  Stisk pravé páčky (R3) tě přenese na vybrané místo, pokud je přesun dostupný.
   Ve fotorežimu ukládá A nebo ✕ snímek a křížem vlevo a vpravo upravíš zaostření, pokud ho předvolba podporuje.
   V minigolfu, bowlingu a kulečníku nastavíš směr a sílu levou páčkou.</p>`;
 
@@ -49,6 +50,7 @@ export const helpHtml = ({ touch, debug }) =>
     <tr><td>W · S · Mezerník</td><td>ve směně MHD plyn · brzda · nouzová brzda</td></tr>
     <tr><td>J</td><td>vzít rychlý rozvoz jídla nebo zrušit aktivní zakázku</td></tr>
     <tr><td>M</td><td>mapa okolí (přibliž kolečkem, vyber místo a potvrď Navigovat sem. U garáže vyber Otevřít garáž)</td></tr>
+    <tr><td>T v mapě</td><td>přenést se na vybrané místo, pokud je přesun dostupný</td></tr>
     <tr><td>Myš</td><td>tažením otáčíš pohled za hráčem, kolečkem měníš vzdálenost. Při volném rozhlížení pěšky klikni do hry a otáčej myší. Esc uvolní kurzor.</td></tr>
     ${debug ? '<tr><td>F8 · F9</td><td>kolizní povrchy · panel měření výkonu</td></tr>' : ''}
     <tr><td>O</td><td>fotorežim · pohyb WASD, nahoru E, dolů Q, otáčení tažením</td></tr>

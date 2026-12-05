@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bindCheckboxes } from '../src/game/settings-ui.js';
+import { Particles } from '../src/fx/particles.js';
 
 test('přepínače uloží volbu jednou, překreslí optiku v pauze a uplatní vedlejší účinky', () => {
   const controls = new Map();
@@ -28,7 +29,7 @@ test('přepínače uloží volbu jednou, překreslí optiku v pauze a uplatní v
     cameraOcclusionEnabled: true,
     camInfo: {},
     chunks: { cameraFades: { clear: () => cleared++ } },
-    particles: { enabled: true, mesh: { visible: true } },
+    particles: { enabled: true, mesh: { visible: true }, time: 0, last: 2, setEnabled: Particles.prototype.setEnabled },
     falls: {
       enabled: true,
       limit(value) {
@@ -77,4 +78,10 @@ test('přepínače uloží volbu jednou, překreslí optiku v pauze a uplatní v
   assert.equal(element('camera-occlusion').checked, true);
   toggle('camera-occlusion');
   assert.deepEqual([game.cameraOcclusionEnabled, cleared, saves, renders], [false, 1, 8, 5]);
+  toggle('particles-enabled');
+  assert.deepEqual([game.particles.mesh.visible, game.particles.enabled, saves, renders], [true, true, 9, 6]);
+  game.particles.time = game.particles.last;
+  toggle('particles-enabled');
+  toggle('particles-enabled');
+  assert.deepEqual([game.particles.mesh.visible, game.particles.enabled, saves, renders], [false, true, 11, 8]);
 });

@@ -16,6 +16,10 @@ vysvětlení. Záložní vykreslování WebGL 2 ani verze v enginu Godot už nej
 
 ## Co ve hře je
 
+- **Nastavení a ovládání.** V pauze hned uvidíš změnu počasí i leteckého podkladu. Na telefonu máš za volantem tlačítko **R** pro návrat auta na silnici. Při zásahu hlídky vidíš průběh zatýkání a při hraní s ovladačem nápověda ukazuje jeho tlačítka. [Ukázky na počítači a telefonu (E129)](docs/E129.md)
+
+- **Auta, kolo a vrtulník.** Auto po zastavení v kopci drží na místě. Kola reagují na propružení a silný náraz do herní lampy nebo značky umožní průjezd. Elektrokolo s jezdcem kopíruje svah a vrtulník po vypnutí asistence postupně vyrovná boční náklon. [Měření a srovnání jízdy na svahu (E128)](docs/E128.md)
+
 - **Plynulejší provoz v ranní špičce.** Auta dávají přednost tramvajím při odbočování a zastavují chodcům na své výškové úrovni. Převrácený vůz uvolní cestu stejně jako jiný vrak. [Provoz na Miléniu a u Smetanových sadů (E127)](docs/E127.md)
 
 - **Plynulé přechody mezi hrou, pauzou, mapou, minihrami a dotykovým ovládáním.** Rychlý přesun z pauzové mapy tě rovnou postaví do živé hry na novém místě s potvrzovací zprávou, hlášky mapy jsou vidět přímo nad mapou, přesun se zeptá i při vypůjčeném elektrokole a v terčích v Lobzích `Esc` otevře pauzu bez zahození rozehrané série. Dotyková tlačítka se při otevření mapy nebo pauzy spolehlivě uvolní, auto uložené v tunelu se vrátí bezpečně k portálu, z převráceného vrtulníku u země se dá vyprostit (`R`) i bezpečně vystoupit (`F`) a podél tramvajových tratí na Slovanské znovu navazuje vyvýšený 3D chodník. [Opravy přechodů, ovládání a regresí (E126)](docs/E126.md)
@@ -171,6 +175,7 @@ Vydání 0.2.0 (23. 11. 2026, revize `99b1463`) obsahuje společnou fyziku vozid
 | O | fotorežim, uložit snímek lze i přes menu na telefonu |
 | J | vzít rychlý rozvoz jídla nebo zrušit rozpracovanou zakázku |
 | M | [mapa okolí hráče](docs/E27.md) (posun tažením, přiblížení kolečkem nebo dvěma prsty, vrstvy, rychlé kategorie, hledání míst a ulic, výběr cíle přes **Navigovat sem**; [E120](docs/E120.md)) |
+| T v mapě | přenést se na vybrané místo, na ovladači stiskni pravou páčku (R3) |
 | C | pěšky a v autě přepnout pohled za hráčem a shora, u ostatních vozidel změnit odstup |
 | V nebo dvojklik do hry | srovnat směr a náklon kamery pěšky nebo v autě |
 | H · R | klakson · vrátit na silnici |

@@ -1,3 +1,22 @@
+# E128 · Fyzika aut, elektrokola a vrtulníku
+
+Fabia na suchu zastaví ze 100 km/h na 43,49 m a po zlomení herní lampy pokračuje v jízdě.
+Auta po zastavení v kopci drží na místě. Elektrokolo s jezdcem kopíruje sklon vozovky
+a vrtulník při vypnuté asistenci po uvolnění řízení vyrovnává boční náklon.
+Autor přeskočil krok 3 pro displeje 120/144 Hz a odložil krok 5 do přepracování postavy.
+[Protokol s výsledky, měřením a srovnávacími snímky](../E128.md)
+
+# E129 · Nastavení, potvrzování a ovládání
+
+Nastavení má čtyři sekce a změny počasí, částic i leteckého podkladu se v pauze projeví ve scéně.
+Přesuny, změnu času a smazání uložené hry potvrzuje herní dialog ovladatelný také dotykem
+a ovladačem. Telefon má při řízení tlačítko R pro návrat auta na silnici. Hráč vidí průběh
+zatýkání a nápovědu podle použitého ovládání. Na vybrané místo v mapě vedou zkratky T a R3.
+
+Prošlo 737 testů JavaScriptu, lint, formát, sestavení a 64 vybraných místních scénářů v Chromiu
+s WebGPU. Ověřeno na počítači, telefonu na výšku i na šířku a se simulovaným ovladačem.
+[Protokol s měřením a srovnávacími snímky](../E129.md)
+
 # E127 · Provoz, mimoúrovňová křížení a zkoušky
 
 V ranní špičce se nejdelší stání na mostě Milénia zkrátilo ze 430 na 58,5 s a u Smetanových

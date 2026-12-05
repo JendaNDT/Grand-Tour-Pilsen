@@ -26,6 +26,7 @@ import { initPerfPanel } from './game/perf-panel.js';
 import { IS_TOUCH, DEBUG, PARAMS, refreshSavedGraphics } from './config.js';
 import { setupRenderer } from './game/renderer-setup.js';
 import { enterFullscreen, fullscreenOnPlay } from './game/fullscreen.js';
+import { createConfirmDialog } from './game/confirm-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -34,6 +35,7 @@ const bar = document.querySelector('#bar i');
 initializeRandom(PARAMS.get('seed'));
 
 const guard = createCrashGuard();
+const confirmation = createConfirmDialog($('game-confirm'));
 let startupFailed = false;
 const session = createSession($, loadText, () => startupFailed);
 
@@ -77,6 +79,7 @@ if (DEBUG) {
 }
 
 function showCrash(errors) {
+  confirmation.cancel();
   if (DEBUG) {
     $('crash-errors').textContent = [
       `Semínko ${getRandomSeed()}`,
@@ -144,32 +147,38 @@ function bindPauseMap(game, state, menu, navigation, play, hasPlayed, cancelLoca
     if (mapFromPause) game.toggleMap(false);
     else if (!navigation.back() && hasPlayed()) play();
   });
-  game.areaMap = new AreaMap(game, () => {
-    const resume = Boolean(game._resumeAfterMap);
-    game._resumeAfterMap = false;
-    if (!mapFromPause) return;
-    mapFromPause = false;
-    if (resume) {
-      play();
-      return;
-    }
-    menu.classList.remove('hidden');
-    navigation.show(true);
-    $('btn-map').focus({ preventScroll: true });
-  });
+  game.areaMap = new AreaMap(
+    game,
+    () => {
+      const resume = Boolean(game._resumeAfterMap);
+      game._resumeAfterMap = false;
+      if (!mapFromPause) return;
+      mapFromPause = false;
+      if (resume) {
+        play();
+        return;
+      }
+      menu.classList.remove('hidden');
+      navigation.show(true);
+      $('btn-map').focus({ preventScroll: true });
+    },
+    confirmation.ask,
+  );
   $('minimap').addEventListener('click', () => {
     if (state.running && allowed(game, 'openMap')) game.toggleMap(true);
   });
   return openMap;
 }
 
-function resetProgress(game) {
-  if (
-    !confirm('Opravdu začít od začátku? Smaže se celý uložený postup včetně peněz, auta, zakázek a objevených památek.')
-  )
-    return;
+async function resetProgress(game, trigger) {
+  const confirmed = await confirmation.ask(
+    'Začít od začátku?',
+    'Smaže se celý uložený postup včetně peněz, auta, zakázek a objevených památek.',
+    { acceptLabel: 'Smazat postup', trigger },
+  );
+  if (!confirmed) return;
   if (game.clearSave()) location.reload();
-  else alert('Postup se nepodařilo smazat. Zkus to znovu.');
+  else await confirmation.ask('Postup se nepodařilo smazat', 'Zkus to znovu.', { notice: true, trigger });
 }
 
 function bindPlayControls(game, state, rendering, syncMouseLock, initialCamera) {
@@ -177,13 +186,14 @@ function bindPlayControls(game, state, rendering, syncMouseLock, initialCamera) 
   let firstPlay = true;
   const perfPanel = DEBUG ? initPerfPanel(perf, rendering, game, () => state.running && !game.mapOpen) : null;
   const menu = $('menu');
-  const showClock = initClockSettings($, game, () => {
+  const showClock = initClockSettings($, game, confirmation.ask, () => {
     updateWork();
     navigation.refresh();
   });
   const controls = { game, guard };
   const openMenu = () => {
     if (!allowed(controls, 'openMenu')) return;
+    confirmation.cancel();
     if (game.mapOpen) game.toggleMap(false);
     if (game.activities.playingTargets) game.activities.targets.hide();
     state.running = false;
@@ -266,8 +276,12 @@ function bindPlayControls(game, state, rendering, syncMouseLock, initialCamera) 
     play,
     openMap: () => openMap(),
     showClock,
+    ask: confirmation.ask,
   });
-  window.addEventListener('pagehide', cancelLocation);
+  window.addEventListener('pagehide', () => {
+    cancelLocation();
+    confirmation.cancel();
+  });
   const navigation = initMenu(game, updateWork, showClock, cancelLocation);
   navigation.show(false);
   $('btn-garage').onclick = () => {
@@ -278,7 +292,7 @@ function bindPlayControls(game, state, rendering, syncMouseLock, initialCamera) 
   const openMap = bindPauseMap(game, state, menu, navigation, play, () => !firstPlay, cancelLocation);
   initSettings($, game, canvas, perf, () => state.running);
   showClock();
-  $('btn-reset').addEventListener('click', () => resetProgress(game));
+  $('btn-reset').addEventListener('click', (event) => resetProgress(game, event.currentTarget));
   $('btn-menu').addEventListener('click', openMenu);
   const resize = () => {
     if (guard.fatal) return;
@@ -354,7 +368,17 @@ async function boot() {
     syncMouseLock,
     initialCamera,
   );
-  const loop = createGameLoop(state, { game, guard, openMenu, openPhoto, padMenu, resize, syncMouseLock, showCrash });
+  const loop = createGameLoop(state, {
+    game,
+    guard,
+    openMenu,
+    openPhoto,
+    padMenu,
+    resize,
+    syncMouseLock,
+    showCrash,
+    confirmation,
+  });
   await renderer.setAnimationLoop(loop);
   if (startupFailed) {
     game.saveEnabled = false;
