@@ -103,8 +103,8 @@ export function fastTravelState(
   const confirm =
     hasActiveShift || hasActiveJob || hasActiveRide || hasActiveActivity || hasActiveBike
       ? hasActiveBike && !hasActiveShift && !hasActiveJob && !hasActiveRide && !hasActiveActivity
-        ? 'Rychlý přesun ukončí současnou jízdu na elektrokole. Pokračovat?'
-        : 'Rychlý přesun ukončí současnou jízdu, zakázku nebo aktivitu. Pokračovat?'
+        ? 'Rychlý přesun ukončí současnou jízdu na elektrokole.'
+        : 'Rychlý přesun ukončí současnou jízdu, zakázku nebo aktivitu.'
       : '';
   return { supported: true, allowed: true, locked: false, reason: '', confirm, target: candidate };
 }
@@ -189,20 +189,22 @@ export function gameFastTravelContext(game, allowed = true) {
 
 export async function performFastTravel(game, place, { onStatus, confirmFn } = {}) {
   if (game.fastTravelBusy) return false;
-  const state = fastTravelState(place, gameFastTravelContext(game, true));
+  let state = fastTravelState(place, gameFastTravelContext(game));
   if (!state.allowed || !state.target) return false;
-  if (state.confirm) {
-    const ask = confirmFn ?? ((message) => (typeof window !== 'undefined' ? window.confirm(message) : true));
-    if (!ask(state.confirm)) return false;
-  }
-  const spot = resolveFastTravelSpot(game, state.target);
-  if (!spot) {
-    if (game.areaMap?.notify) game.areaMap.notify('U tohoto místa se nepodařilo najít schůdné místo.', 'bad');
-    else game.hud?.toast('U tohoto místa se nepodařilo najít schůdné místo.', 'bad');
-    return false;
-  }
   game.fastTravelBusy = true;
   try {
+    if (state.confirm) {
+      const question = state.confirm;
+      if (!(await confirmFn?.(question))) return false;
+      state = fastTravelState(place, gameFastTravelContext(game));
+      if (!state.allowed || !state.target || (state.confirm && state.confirm !== question)) return false;
+    }
+    const spot = resolveFastTravelSpot(game, state.target);
+    if (!spot) {
+      if (game.areaMap?.notify) game.areaMap.notify('U tohoto místa se nepodařilo najít schůdné místo.', 'bad');
+      else game.hud?.toast('U tohoto místa se nepodařilo najít schůdné místo.', 'bad');
+      return false;
+    }
     const dist = Math.hypot(spot.x - game.focus.x, spot.z - game.focus.z);
     if (game.shifts?.active) game.shifts.end('interrupted', 'Rychlý přesun', false);
     if (game.jobs?.job) game.jobs.interrupt('Rychlý přesun', false);

@@ -117,15 +117,19 @@ export function bindCheckboxes($, game, isRunning) {
   bindOrthophoto($, game, isRunning);
 }
 
-export function initClockSettings($, game, refresh) {
+export function initClockSettings($, game, ask, refresh) {
   const timeInput = $('game-time'),
     clockStatus = $('clock-status');
   const showClock = () => {
     timeInput.value = formatTime(game.clock.seconds);
     clockStatus.textContent = game.clock.followsPrague ? 'Aktuální čas v Plzni' : 'Ručně nastavený čas';
   };
-  const applyTime = (change) => {
-    if (game.shifts.active && !confirm('Změna času přeruší rozjetou směnu. Chceš pokračovat?')) return;
+  const applyTime = async (change, trigger) => {
+    if (
+      game.shifts.active &&
+      !(await ask('Změnit herní čas?', 'Změna času přeruší rozjetou směnu.', { acceptLabel: 'Změnit čas', trigger }))
+    )
+      return;
     change();
     showClock();
     if (!game.save()) clockStatus.textContent = game.saveError;
@@ -135,9 +139,11 @@ export function initClockSettings($, game, refresh) {
   $('clock-settings').addEventListener('submit', (event) => {
     event.preventDefault();
     const hour = timeInput.valueAsNumber / (1000 * HOUR_SECONDS);
-    if (Number.isFinite(hour)) applyTime(() => game.setClock(null, hour));
+    if (Number.isFinite(hour)) void applyTime(() => game.setClock(null, hour), event.submitter);
   });
-  $('use-prague-time').addEventListener('click', () => applyTime(() => game.usePragueTime()));
+  $('use-prague-time').addEventListener('click', (event) => {
+    void applyTime(() => game.usePragueTime(), event.currentTarget);
+  });
   return showClock;
 }
 

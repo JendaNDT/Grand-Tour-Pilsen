@@ -34,8 +34,9 @@ const directions = [
 ];
 
 export class AreaMap {
-  constructor(game, onClose) {
+  constructor(game, onClose, ask) {
     this.onClose = onClose;
+    this.ask = ask;
     this.game = game;
     this.canvas = el('bigmap-canvas');
     this.pointers = new Map();
@@ -278,6 +279,8 @@ export class AreaMap {
     const original = btn.textContent;
     try {
       await this.game.fastTravel(this.selected, {
+        confirmFn: async (message) =>
+          (await this.ask('Rychlý přesun', message, { acceptLabel: 'Přenést se' })) && this.game.mapOpen,
         onStatus: (message) => {
           btn.textContent = message;
         },
@@ -285,6 +288,7 @@ export class AreaMap {
     } finally {
       btn.disabled = false;
       btn.textContent = original || 'Přenést se sem';
+      if (this.game.mapOpen && !btn.hidden) btn.focus({ preventScroll: true });
     }
   }
 

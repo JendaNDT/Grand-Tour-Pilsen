@@ -52,13 +52,10 @@ test(
       __game.areaMap.render();
     });
     await expect(page.locator('#map-travel')).toBeVisible();
-    let dialogMessage = '';
-    page.once('dialog', async (dialog) => {
-      dialogMessage = dialog.message();
-      await dialog.dismiss();
-    });
     await page.locator('#map-travel').click();
-    expect(dialogMessage).toMatch(/ukončí/);
+    const dialog = page.getByRole('dialog', { name: 'Rychlý přesun' });
+    await expect(dialog).toContainText('ukončí');
+    await dialog.getByRole('button', { name: 'Zrušit' }).click();
     await expect(page.locator('#bigmap')).toBeVisible();
     const afterCancel = await page.evaluate(() => ({ x: __game.player.x, z: __game.player.z }));
     expect(Math.hypot(afterCancel.x - setup.startX, afterCancel.z - setup.startZ)).toBeLessThan(2);
@@ -176,13 +173,10 @@ test('E126 – rychlý přesun z pauzové mapy rovnou obnoví živou hru, ptá s
     });
     observer.observe(toast, { childList: true });
   });
-  let message = '';
-  page.once('dialog', async (dialog) => {
-    message = dialog.message();
-    await dialog.accept();
-  });
   await page.locator('#map-travel').click();
-  expect(message).toMatch(/elektrokole/);
+  const dialog = page.getByRole('dialog', { name: 'Rychlý přesun' });
+  await expect(dialog).toContainText('elektrokole');
+  await dialog.getByRole('button', { name: 'Přenést se', exact: true }).click();
   await expect(page.locator('#bigmap')).toBeHidden({ timeout: 30_000 });
   await expect(page.locator('#menu')).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.synagogueNotice)).toContain('Přenesl ses k místu: Velká synagoga');

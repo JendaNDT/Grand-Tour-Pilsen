@@ -1746,6 +1746,7 @@ body.touch #prompt {
 }
 #menu button,
 #photo-controls button,
+#game-confirm button,
 #crash button {
   min-height: 44px;
   max-width: 100%;
@@ -1830,8 +1831,9 @@ body.touch #prompt {
 }
 #menu :is(button, select, input, a):focus-visible,
 #photo-controls :focus-visible,
+#game-confirm :focus-visible,
 #crash :focus-visible,
-.using-gamepad :is(#menu, #bigmap, #photo-controls, #targets, #minigolf-panel, #bowling-panel) :focus {
+.using-gamepad :is(#menu, #bigmap, #photo-controls, #targets, #minigolf-panel, #bowling-panel, #game-confirm) :focus {
   outline: 2px solid #ffcc63;
   outline-offset: 2px;
 }
@@ -1860,6 +1862,7 @@ body.touch #prompt {
   color: #d3dad8;
 }
 
+#game-confirm,
 #crash {
   width: min(460px, calc(100% - 24px));
   max-height: calc(100% - 24px);
@@ -1872,28 +1875,42 @@ body.touch #prompt {
   line-height: 1.5;
   touch-action: pan-y;
 }
+#game-confirm::backdrop,
 #crash::backdrop {
   background: #101820be;
 }
+#game-confirm h2,
 #crash h2 {
   margin: 0;
   color: var(--amber);
   font-size: 1.375rem;
 }
+#game-confirm p,
 #crash p {
   margin: 6px 0 16px;
 }
 #crash button {
   min-width: 44px;
 }
+#game-confirm [data-accept],
 #crash #crash-reload {
   background: var(--amber);
   border-color: var(--amber);
   color: var(--ink);
   font-weight: 700;
 }
+#game-confirm [data-accept]:hover,
 #crash #crash-reload:hover {
   background: #ffd274;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#game-confirm [data-cancel]:hover {
+  border-color: var(--amber);
 }
 #crash-details {
   margin-top: 10px;

@@ -12,7 +12,7 @@ E126. Zadání a pořadí prací jsou v [E129.md](E129.md).
 - Počasí a částice se v pauze překreslí ihned. Letecké snímky se překreslují po jednotlivých
   dlaždicích, jakmile se načtou a grafika je připravená. Náhled neposouvá čas hry.
 
-## Poslední ověření
+## Ověření prvního kroku
 
 - MacBook: všech 732 testů JavaScriptu, lint, formát a produkční sestavení.
 - Chromium s WebGPU: 20 cílených scénářů pro Nastavení, ovladač, kameru, letecké snímky,
@@ -21,9 +21,26 @@ E126. Zadání a pořadí prací jsou v [E129.md](E129.md).
   překreslení snímků při souběhu s přestavbou grafiky a zachování uložených voleb.
 - Vizuální prohlídka na počítači (1280 × 800) a emulovaném telefonu na výšku (390 × 780).
 
+## Krok 2 · Herní potvrzovací dialog
+
+- Jeden dialog obsluhuje smazání uloženého postupu i chybu při mazání, změnu času během směny,
+  rychlý přesun z mapy a přesun podle polohy telefonu.
+- Výchozí volba je Zrušit. Šipky mění zaměření, Enter nebo A / ✕ použije vybrané tlačítko,
+  Esc nebo B / ○ rozhodnutí zruší. Tlačítka fungují také myší a dotykem.
+- Otevřený dialog převezme vstup a zastaví kroky hry. Po zrušení se ovládání vrátí na původní
+  tlačítko. Testy akcí očekávají herní dialog a dál ověřují následky potvrzení i zrušení.
+
+## Poslední ověření
+
+- MacBook: všech 734 testů JavaScriptu, lint, formát a produkční sestavení.
+- Chromium s WebGPU: 23 cílených scénářů pro mapu, směny, uloženou hru, telefon, ovladač
+  a celou obrazovku. V navazujícím běhu prošlo 26 scénářů včetně sady `@zaklad`,
+  ochrany při chybě a Nastavení. Zkouška kombinující Esc a ovladač prošla po zopakování
+  s neutrálním snímkem ovladače po zavření dialogu.
+- Vizuální prohlídka potvrzení smazání na emulovaném telefonu 390 × 780.
+
 ## Zbývá
 
-1. Sdílený herní potvrzovací dialog s ovládáním klávesnicí, dotykem a herním ovladačem.
-2. Mobilní HUD na výšku a dotykový návrat vozidla na silnici.
-3. Průběh zatýkání, nápověda pro ovladač, zkratka rychlého přesunu a skutečná vzdálenost při načítání.
-4. Závěrečné ověření, srovnávací snímky, README a protokol `docs/E129.md`.
+1. Mobilní HUD na výšku a dotykový návrat vozidla na silnici.
+2. Průběh zatýkání, nápověda pro ovladač, zkratka rychlého přesunu a skutečná vzdálenost při načítání.
+3. Závěrečné ověření, srovnávací snímky, README a protokol `docs/E129.md`.

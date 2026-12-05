@@ -27,11 +27,20 @@ test('potvrzený nový začátek přežije odchod ze stránky i druhé obnovení
   });
   await openPause(page);
   await page.locator('#btn-save').click();
-  page.once('dialog', (dialog) => dialog.dismiss());
-  await page.locator('#btn-reset').click();
+  const reset = page.locator('#btn-reset');
+  const confirmation = page.getByRole('dialog', { name: 'Začít od začátku?' });
+  await reset.click();
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation).toContainText('Smaže se celý uložený postup');
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  await expect(reset).toBeFocused();
   expect(await page.evaluate(() => __game.money)).toBe(2713);
-  page.once('dialog', (dialog) => dialog.accept());
-  await Promise.all([page.waitForEvent('domcontentloaded'), page.locator('#btn-reset').click()]);
+  await reset.click();
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    confirmation.getByRole('button', { name: 'Smazat postup' }).click(),
+  ]);
   await waitForGame(page);
   await page.reload();
   await waitForGame(page);
@@ -71,8 +80,11 @@ for (const fallback of [false, true]) {
       await expect(page.locator('#btn-transfer')).toBeVisible();
       await openPause(other);
       await other.locator('#btn-save').click();
-      other.once('dialog', (dialog) => dialog.accept());
       await other.locator('#btn-reset').click();
+      await other
+        .getByRole('dialog', { name: 'Začít od začátku?' })
+        .getByRole('button', { name: 'Smazat postup' })
+        .click();
       await waitForGame(page);
       expect(await page.evaluate(() => __game.money)).toBe(500);
       await other.close();
@@ -106,15 +118,18 @@ test('chyba při smazání zachová postup a dovolí reset zopakovat', async ({ 
   });
   await openPause(page);
   await page.locator('#btn-save').click();
-  const messages = [];
-  page.on('dialog', async (dialog) => {
-    messages.push(dialog.message());
-    await dialog.accept();
-  });
-  await page.locator('#btn-reset').click();
-  expect(messages.at(-1)).toContain('nepodařilo smazat');
+  const reset = page.locator('#btn-reset');
+  const accept = page.getByRole('dialog', { name: 'Začít od začátku?' }).getByRole('button', { name: 'Smazat postup' });
+  await reset.click();
+  await accept.click();
+  const error = page.getByRole('dialog', { name: 'Postup se nepodařilo smazat' });
+  await expect(error).toBeVisible();
+  await expect(error.getByRole('button')).toHaveCount(1);
   expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).money, key)).toBe(2713);
-  await Promise.all([page.waitForEvent('domcontentloaded'), page.locator('#btn-reset').click()]);
+  await error.getByRole('button', { name: 'Rozumím' }).click();
+  await expect(reset).toBeFocused();
+  await reset.click();
+  await Promise.all([page.waitForEvent('domcontentloaded'), accept.click()]);
   await waitForGame(page);
   expect(await page.evaluate(() => __game.money)).toBe(500);
 });
