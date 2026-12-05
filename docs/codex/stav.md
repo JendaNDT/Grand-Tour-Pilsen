@@ -30,7 +30,7 @@ E126. Zadání a pořadí prací jsou v [E129.md](E129.md).
 - Otevřený dialog převezme vstup a zastaví kroky hry. Po zrušení se ovládání vrátí na původní
   tlačítko. Testy akcí očekávají herní dialog a dál ověřují následky potvrzení i zrušení.
 
-## Poslední ověření
+## Ověření druhého kroku
 
 - MacBook: všech 734 testů JavaScriptu, lint, formát a produkční sestavení.
 - Chromium s WebGPU: 23 cílených scénářů pro mapu, směny, uloženou hru, telefon, ovladač
@@ -39,8 +39,28 @@ E126. Zadání a pořadí prací jsou v [E129.md](E129.md).
   s neutrálním snímkem ovladače po zavření dialogu.
 - Vizuální prohlídka potvrzení smazání na emulovaném telefonu 390 × 780.
 
+## Krok 3 · Mobilní HUD a návrat auta na silnici
+
+- Na telefonu na výšku do 430 px jsou vlevo peníze, stav hráče, místo a horní tlačítka.
+  Vpravo mají vlastní sloupec minimapa, hodiny a odjezdy zastávky. Oznámení a nápověda
+  se vejdou mezi horní ukazatele a spodní ovládání.
+- Tlačítko **R** je dostupné při řízení auta na dotykové obrazovce. Používá stejné vyproštění
+  jako klávesa R a po vystoupení zmizí.
+- Kamera, mapa, rozvoz, akce a návrat na silnici se obsluhují společně už při začátku dotyku.
+  Funguje i aktivace kliknutím nebo klávesnicí. Popis tlačítka F nyní nastavuje HUD podle
+  aktuální akce.
+
+## Poslední ověření
+
+- MacBook: všech 734 testů JavaScriptu, lint, formát a produkční sestavení.
+- Chromium s WebGPU: 19 cílených scénářů pro rozložení HUDu, návrat na vozovku, dotyková
+  tlačítka, kameru a celou obrazovku. Prošlo i 28 základních a navazujících scénářů včetně
+  otisku simulace, rozpočtu vykreslování, odjezdů, jízdy MHD a dotykových miniher.
+- Kontrola obdélníků prvků při chůzi i v autě na 360 × 740, 390 × 780 a 430 × 900.
+  Srovnávací JPEG snímky při 390 × 780 jsou v pracovní složce E129 (`hud-telefon-pred.jpg`
+  a `hud-telefon-po.jpg`).
+
 ## Zbývá
 
-1. Mobilní HUD na výšku a dotykový návrat vozidla na silnici.
-2. Průběh zatýkání, nápověda pro ovladač, zkratka rychlého přesunu a skutečná vzdálenost při načítání.
-3. Závěrečné ověření, srovnávací snímky, README a protokol `docs/E129.md`.
+1. Průběh zatýkání, nápověda pro ovladač, zkratka rychlého přesunu a skutečná vzdálenost při načítání.
+2. Závěrečné ověření, srovnávací snímky, README a protokol `docs/E129.md`.

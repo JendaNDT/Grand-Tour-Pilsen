@@ -12,6 +12,7 @@ export function promptFor({ mode, footAction, swimming, bike, shift, cabin, ride
     actionLabel = bike;
     html = `<kbd>${key}</kbd>${escapeHtml(actionLabel)}`;
   } else if (shift) {
+    actionLabel = 'Obsloužit dveře';
     html = touch ? '▲ Plyn · ▼ Brzda · F Dveře' : 'W Plyn · S Brzda · F Dveře';
   } else if (cabin) {
     actionLabel = cabin.action;
@@ -27,9 +28,14 @@ export function promptFor({ mode, footAction, swimming, bike, shift, cabin, ride
   } else if (mode === 'transit') {
     const st = ride.stops[ride.stopIndex];
     const boundary = ride.event.trip.exit && ride.stopIndex === ride.stops.length - 1;
-    if (ride.canAlight) html = `<kbd>${key}</kbd>Vystoupit · ${escapeHtml(st[1])}`;
-    else if (st) html = `Příští zastávka · ${escapeHtml(st[1])}`;
+    if (ride.canAlight) {
+      actionLabel = 'Vystoupit';
+      html = `<kbd>${key}</kbd>${actionLabel} · ${escapeHtml(st[1])}`;
+    } else if (st) html = `Příští zastávka · ${escapeHtml(st[1])}`;
     if (boundary) html += ' · poslední zastávka na mapě';
-  } else if (mode === 'heli' && heli.landed && heli.speed < 2) html = `<kbd>${key}</kbd>Vystoupit`;
+  } else if (mode === 'car' || mode === 'heli') {
+    actionLabel = 'Vystoupit';
+    if (mode === 'heli' && heli.landed && heli.speed < 2) html = `<kbd>${key}</kbd>${actionLabel}`;
+  }
   return { html, actionLabel };
 }

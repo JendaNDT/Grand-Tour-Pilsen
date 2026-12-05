@@ -54,25 +54,36 @@
     <button id="photo-save">Uložit PNG</button><button id="photo-exit">Zpět</button>
   </div>
   <div id="hud" class="hidden">
-    <div id="topleft">
-      <div id="money">0 Kč</div>
-      <div id="wanted" title="Hledanost"></div>
-      <div id="health"><i></i></div>
-    </div>
-    <div id="mapwrap">
-      <canvas id="minimap" width="220" height="220"></canvas>
-      <div id="clock" aria-label="Herní čas">
-        <time id="clock-time" datetime="09:00">09:00</time>
-        <span id="clock-day">pondělí</span>
+    <div id="hud-overview">
+      <div id="hud-info">
+        <div id="topleft">
+          <div id="money">0 Kč</div>
+          <div id="wanted" title="Hledanost"></div>
+          <div id="health"><i></i></div>
+        </div>
+        <div id="place"><b id="street"></b><span id="district"></span></div>
+        <div id="hud-tools">
+          <button id="btn-menu" type="button" title="Menu" aria-label="Otevřít pauzu">☰</button>
+          <button id="tb-map" class="tb" type="button" aria-label="Otevřít mapu">🗺</button>
+          <button id="tb-job" class="tb" type="button" aria-label="Přijmout nebo zrušit rozvoz">✉</button>
+          <button id="tb-camera" class="tb" type="button" aria-pressed="false" hidden>Kamera</button>
+          <button id="btn-fullscreen" class="hidden" type="button" title="Celá obrazovka" aria-label="Celá obrazovka" aria-pressed="false">⛶</button>
+        </div>
+        <div id="mission" class="hidden"></div>
       </div>
-      <section id="stop-board" class="hidden" aria-label="Nejbližší zastávka">
-        <h2 id="stop-name"></h2>
-        <ul id="stop-departures"></ul>
-        <p id="stop-transfer" hidden></p>
-      </section>
+      <div id="mapwrap">
+        <canvas id="minimap" width="220" height="220"></canvas>
+        <div id="clock" aria-label="Herní čas">
+          <time id="clock-time" datetime="09:00">09:00</time>
+          <span id="clock-day">pondělí</span>
+        </div>
+        <section id="stop-board" class="hidden" aria-label="Nejbližší zastávka">
+          <h2 id="stop-name"></h2>
+          <ul id="stop-departures"></ul>
+          <p id="stop-transfer" hidden></p>
+        </section>
+      </div>
     </div>
-    <div id="place"><b id="street"></b><span id="district"></span></div>
-    <div id="mission" class="hidden"></div>
     <section id="minigolf-panel" aria-labelledby="golf-title" hidden>
       <header><h2 id="golf-title">Minigolf</h2><span id="golf-count"></span></header>
       <div id="golf-score"><span id="golf-round"></span><span id="golf-record"></span></div>
@@ -150,16 +161,12 @@
     <div id="speedo" class="hidden"><small id="speedlimit" class="hidden" aria-label="Rychlostní limit"></small><b id="kmh">0</b><span>km/h</span><em id="vehname"></em></div>
     <div id="touch" class="hidden">
       <div id="stick"><i></i></div>
-      <button id="tb-act" class="tb" aria-label="Akce (F)">F</button>
+      <button id="tb-act" class="tb" type="button" aria-label="Akce (F)">F</button>
       <button id="tb-gas" class="tb">▲</button>
       <button id="tb-brake" class="tb">▼</button>
       <button id="tb-hand" class="tb">⎵</button>
-      <button id="tb-job" class="tb" aria-label="Přijmout nebo zrušit rozvoz">✉</button>
-      <button id="tb-map" class="tb" aria-label="Otevřít mapu">🗺</button>
-      <button id="tb-camera" class="tb" type="button" aria-pressed="false" hidden>Kamera</button>
+      <button id="tb-reset" class="tb" type="button" aria-label="Vrátit auto na silnici" title="Vrátit auto na silnici" hidden>R</button>
     </div>
-    <button id="btn-menu" title="Menu" aria-label="Otevřít pauzu">☰</button>
-    <button id="btn-fullscreen" class="hidden" title="Celá obrazovka" aria-label="Celá obrazovka" aria-pressed="false">⛶</button>
   </div>
 
   <div id="bigmap" class="hidden" role="dialog" aria-labelledby="map-heading">

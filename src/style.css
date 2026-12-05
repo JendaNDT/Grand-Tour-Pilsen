@@ -52,7 +52,17 @@ button {
   inset: 0;
   pointer-events: none;
 }
-#hud > * {
+#hud-overview,
+#hud-info,
+#hud-tools {
+  display: contents;
+}
+#hud > *,
+#topleft,
+#place,
+#mapwrap,
+#mission,
+#hud-tools > * {
   position: absolute;
 }
 #topleft {
@@ -527,9 +537,13 @@ body.touch #perf-toggle {
   inset: 0;
   pointer-events: none;
 }
-#touch > * {
+#touch > *,
+#hud-tools .tb {
   position: absolute;
   pointer-events: auto;
+}
+body:not(.touch) #hud-tools .tb {
+  display: none;
 }
 #stick {
   left: max(22px, env(safe-area-inset-left));
@@ -582,6 +596,13 @@ body.touch #perf-toggle {
   bottom: 170px;
   background: rgba(242, 182, 50, 0.75);
   color: var(--ink);
+}
+#tb-reset {
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
 }
 #tb-job {
   right: 200px;
@@ -1556,6 +1577,10 @@ body.touch #prompt {
     right: 94px;
     bottom: 128px;
   }
+  #tb-reset {
+    right: max(94px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
   #tb-job {
     right: 144px;
     top: 10px;
@@ -1628,6 +1653,184 @@ body.touch #prompt {
     left: 8px;
     transform: none;
     text-align: left;
+  }
+}
+
+@media (max-width: 430px) and (orientation: portrait) {
+  body.touch #hud {
+    --hud-top: max(10px, env(safe-area-inset-top));
+    --hud-left: max(10px, env(safe-area-inset-left));
+    --hud-right: max(10px, env(safe-area-inset-right));
+    --hud-bottom: max(10px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: var(--hud-top) var(--hud-right) calc(var(--hud-bottom) + 200px) var(--hud-left);
+  }
+  body.touch #hud-overview {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(39%, 150px);
+    align-items: start;
+    gap: 8px;
+  }
+  body.touch #hud-info {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  body.touch :is(#topleft, #place, #mission, #mapwrap) {
+    position: static;
+    width: auto;
+  }
+  body.touch #topleft {
+    gap: 4px;
+  }
+  body.touch #money {
+    max-width: 100%;
+    padding: 4px 9px;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+  body.touch #perf-toggle {
+    margin-left: 0;
+  }
+  body.touch #place {
+    transform: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  body.touch #place b {
+    font-size: 15px;
+  }
+  body.touch #place span {
+    display: block;
+    font-size: 12px;
+  }
+  body.touch #hud-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  body.touch #hud-tools > * {
+    position: static;
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+  }
+  body.touch #hud-tools #tb-camera {
+    width: 64px;
+    font-size: 13px;
+  }
+  body.touch #minimap {
+    width: min(100%, clamp(90px, 30vw, 122px));
+    height: auto;
+    aspect-ratio: 1;
+    border-width: 2px;
+  }
+  body.touch #clock {
+    position: static;
+    min-width: 0;
+    margin-top: 5px;
+    padding: 4px 8px;
+  }
+  body.touch #clock-time {
+    font-size: 19px;
+  }
+  body.touch #clock-day {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  body.touch #stop-board {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+    padding: 6px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  body.touch #stop-departures li {
+    grid-template-columns: 2.4em 1.8em minmax(0, 1fr);
+    column-gap: 4px;
+  }
+  body.touch #mission {
+    max-width: none;
+    padding: 7px 8px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  body.touch #toast {
+    position: static;
+    transform: none;
+    width: 100%;
+    margin-inline: auto;
+    gap: 4px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body.touch #toast:empty {
+    display: none;
+  }
+  body.touch #toast div {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
+  body.touch #prompt {
+    position: static;
+    transform: none;
+    align-self: center;
+    margin-top: auto;
+    padding: 6px 9px;
+    font-size: 13px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body.touch #stick {
+    left: var(--hud-left);
+    bottom: calc(var(--hud-bottom) + 57px);
+    width: clamp(100px, 32vw, 124px);
+    height: clamp(100px, 32vw, 124px);
+  }
+  body.touch #touch .tb {
+    width: 56px;
+    height: 56px;
+  }
+  body.touch #touch #tb-gas {
+    right: var(--hud-right);
+    bottom: calc(var(--hud-bottom) + 122px);
+    width: 68px;
+    height: 68px;
+  }
+  body.touch #tb-act {
+    right: calc(var(--hud-right) + 76px);
+    bottom: calc(var(--hud-bottom) + 128px);
+  }
+  body.touch #tb-brake {
+    right: calc(var(--hud-right) + 76px);
+    bottom: calc(var(--hud-bottom) + 60px);
+  }
+  body.touch #tb-hand {
+    right: var(--hud-right);
+    bottom: calc(var(--hud-bottom) + 60px);
+  }
+  body.touch #touch #tb-reset {
+    right: var(--hud-right);
+    bottom: var(--hud-bottom);
+    width: 44px;
+    height: 44px;
+  }
+  body.touch #speedo {
+    bottom: var(--hud-bottom);
+    width: min(62%, 250px);
+  }
+  body.touch #speedo b {
+    font-size: 32px;
+  }
+  body.touch #speedo em {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -2056,7 +2259,7 @@ body.touch #prompt {
   margin-left: 4px;
   font-size: 11px;
 }
-#hud:has(#minigolf-panel:not([hidden], [data-walking])) #touch {
+#hud:has(#minigolf-panel:not([hidden], [data-walking])) :is(#touch, #hud-tools .tb) {
   display: none;
 }
 body.touch .golf-actions kbd {
@@ -2099,7 +2302,7 @@ body.touch .golf-actions kbd {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-#hud:has(#bowling-panel:not([hidden])) :is(#touch, #mapwrap, #place, #mission, #prompt, #topleft) {
+#hud:has(#bowling-panel:not([hidden])) :is(#touch, #hud-tools .tb, #mapwrap, #place, #mission, #prompt, #topleft) {
   display: none;
 }
 .bowl-scorecard,

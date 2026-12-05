@@ -229,8 +229,8 @@ export class Hud {
       stopDepartures: $('stop-departures'),
       stopTransfer: $('stop-transfer'),
       minimap: $('minimap'),
-      touch: $('touch'),
       camera: $('tb-camera'),
+      recoverCar: $('tb-reset'),
     };
     this.el.wanted.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
     this.mm = this.el.minimap.getContext('2d');
@@ -379,6 +379,7 @@ export class Hud {
     hud.health(game.player.health);
     if (IS_TOUCH) {
       hud._set('cameraAvailable', allowed(game, 'cameraToggle'), (value) => (hud.el.camera.hidden = !value));
+      hud._set('recoverCarAvailable', game.mode === 'car', (value) => (hud.el.recoverCar.hidden = !value));
       const overhead = game.cameraViews[game.mode] === OVERHEAD;
       hud._set('cameraOverhead', overhead, (value) => hud.el.camera.setAttribute('aria-pressed', String(value)));
     }
@@ -416,8 +417,9 @@ export class Hud {
       hud.speedLimit(game.shifts.active ? f.shiftLimit : limit);
     }
     game.promptTimer -= dt;
-    if (game.promptTimer <= 0) {
+    if (game.promptTimer <= 0 || hud.cache.promptMode !== game.mode) {
       game.promptTimer = 0.15;
+      hud.cache.promptMode = game.mode;
       const { html, actionLabel } = promptFor({
         mode: game.mode,
         footAction: game.mode === 'foot' ? game._footAction()?.label : undefined,
