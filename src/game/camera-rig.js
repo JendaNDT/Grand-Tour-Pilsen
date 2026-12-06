@@ -1,4 +1,4 @@
-import { findCameraOccluders } from './camera-occlusion.js';
+import { CameraOcclusionQuery } from './camera-occlusion.js';
 import { effectsRandom } from './random.js';
 import { cameraRailFraction } from '../world/camera-railings.js';
 import * as THREE from 'three/webgpu';
@@ -19,6 +19,8 @@ import {
 } from './camera-view.js';
 
 const _v = new THREE.Vector3();
+const sightStart = new THREE.Vector3();
+const sightEnd = new THREE.Vector3();
 const _clip = new THREE.Matrix4();
 const overheadSin = Math.sin(OVERHEAD_PITCH);
 const overheadCos = Math.cos(OVERHEAD_PITCH);
@@ -51,10 +53,11 @@ function updateOverhead(game, dt, focus, facing, tunnel, recenter) {
   const z = focus.z + fz * shift;
   const y = ty + distance * overheadSin;
   const fades = game.chunks.cameraFades;
-  const hits =
-    !tunnel && game.cameraOcclusionEnabled
-      ? findCameraOccluders(game.world, { x: focus.x, y: ty, z: focus.z }, { x, y, z })
-      : null;
+  let hits = null;
+  if (!tunnel && game.cameraOcclusionEnabled) {
+    const query = (game.cameraOcclusionQuery ??= new CameraOcclusionQuery());
+    hits = query.find(game.world, sightStart.set(focus.x, ty, focus.z), sightEnd.set(x, y, z));
+  }
   if (tunnel || (hits?.size ? !fades.canFade(hits) : overheadBlocked(game.world, focus, ty, x, y, z))) {
     fades.clear();
     game.overheadRecovery = 0.32;

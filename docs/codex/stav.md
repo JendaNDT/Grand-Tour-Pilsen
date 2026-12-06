@@ -16,21 +16,13 @@ Revize `9a250af` obsahuje [výchozí měření na MacBooku, postup opakování a
 
 [Podrobná měření, omezení a snímky všech částí kroku 1](../E130/krok-1.md)
 
-Za čtyři herní hodiny svítání klesl počet přepočtů z 22 153 na 254, při západu z 22 125 na 254. Největší rozdíl oproti přesné tabulce při minutových kontrolách činil jeden stupeň z 255. Při desetisekundové jízdě za soumraku byl medián 58,5 FPS v obou verzích a GPU stále překračuje rozpočet 12 ms.
-
-Místně prošlo 766 testů JavaScriptu, lint, formát, kontrola velikosti kódu a produkční sestavení. V Chromiu prošlo 19 cílených a všech 15 základních scénářů. Nová kontrola barev prošla na hardwarovém i softwarovém WebGPU.
-
-Krok 1 je dokončený.
+Při svítání i západu klesl počet přepočtů z více než 22 tisíc na 254. Největší rozdíl barvy činil jeden stupeň z 255. Jízda za soumraku zůstala na 58,5 FPS, GPU překračuje 12 ms. Krok 1 je dokončený.
 
 ## Krok 2 · Detail terénu
 
 Na hranici dvou přírodních povrchů se ve vysoké a Ultra předvolbě čte natočený vzorek barvy a normály pouze u převládajícího povrchu. Při výměně pořadí jeho podíl plynule mizí. Oba atlasy přírodního terénu používají nejvýše osminásobné filtrování při pohledu zešikma. Omezení platí také po přepnutí předvolby.
 
-Na M4 byl ve čtyřech pevných pohledech rozdíl celkového času GPU od −1,4 % do +0,7 %, v rozsahu kolísání. Srovnávali jsme i rozhraní hrabanky a trávy a lesní svah se sklonem přibližně 43°. [Měření a snímky terénu](../E130/teren/mereni.md)
-
-Při pěti párech desetisekundových jízd klesl medián frekvence z 58,4 na 54,2 FPS. Do druhé části měření obě verze zpomalily, příčinu kolísání se nepodařilo určit. Na stejném pevném pohledu s oběma verzemi současně načtenými vyšel samotný terén 0,901 → 0,897 ms GPU. Úprava ušetřila dvě čtení textur při prolnutí, celková jízda zůstává nad rozpočtem.
-
-Místně prošlo všech 767 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo 22 cílených a všech 15 základních scénářů. Blízký terén v Ultra prošel také na softwarovém WebGPU.
+Ve čtyřech pevných pohledech včetně lesního svahu kolísal rozdíl času GPU od −1,4 % do +0,7 %. Samotný terén vyšel na 0,901 → 0,897 ms. Medián pěti jízd klesl z 58,4 na 54,2 FPS. Obě verze během zkoušky zpomalily a příčina kolísání zůstává otevřená. [Měření, kontroly a snímky terénu](../E130/teren/mereni.md)
 
 ## Krok 2 · Tráva
 
@@ -76,4 +68,10 @@ Na pěti místech mezi náměstím a Bolevákem a při návratu se shodovaly mas
 
 Za minutu letu dlouhého 3,85 km přečetly obě verze 19 bloků. Po úpravě bylo 59,1 snímku/s v obou letech, kratší pauzy úklidu paměti se neprokázaly. Prošlo 784 testů JavaScriptu, 25 scénářů v Chromiu, tři na softwarovém WebGPU, lint, formát, kontrola velikosti kódu a sestavení.
 
-Z kroku 3 následuje omezení dočasných objektů při hledání budov a mostů mezi hráčem a kamerou. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Překážky před kamerou
+
+Při pohledu shora si kamera ponechává seznam překážek a body průniku s mostovkami pro další snímek. Ve čtyřech místech se při 360 aktualizacích shodovaly překážky i přesné souřadnice zásahů. U neprázdných výsledků stačil jeden seznam místo 270 a tři body místo 360. [Měření a snímky kamery](../E130/kamera/mereni.md)
+
+V obou dvojicích jízd se frekvence shodla na 59,7 a 59,3 snímku/s. Kratší pauzy úklidu paměti se neprokázaly. Prošlo 786 testů JavaScriptu, 22 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Z kroku 3 následuje společný výpočet zorného pole při kontrole úlomků po nehodě. Zbývají také dočasné objekty v dalších částech herní smyčky, uvolňování fyzikálních prostředků a ověření paměti.
