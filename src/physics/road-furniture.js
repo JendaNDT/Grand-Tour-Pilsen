@@ -39,6 +39,7 @@ export class RoadFurnitureBodies {
     this.position = new Jolt.RVec3(0, 0, 0);
     this.vector = new Jolt.Vec3(0, 0, 0);
     this.rotation = new Jolt.Quat(0, 0, 0, 1);
+    physics.managers.add(this);
   }
 
   destroyBody(body) {
@@ -94,6 +95,18 @@ export class RoadFurnitureBodies {
     const body = this.meshBody(this.physics, vertices, layers.RAILING, ids);
     this.byBody.set(bodyKey(body), edges);
     this.rails.set(ci, { body, mesh: this.debug?.add(ci, vertices) });
+  }
+
+  // Stav rozbití zůstává v evidenci světa, ruší se jen fyzikální tělesa.
+  dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
+    for (const ci of new Set([...this.rails.keys(), ...this.footRails.keys()])) this.removeRailMesh(ci);
+    for (const { body } of this.loose.values()) this.destroyBody(body);
+    for (const list of [this.tiles, this.loose, this.byBody, this.hits, this.dirty, this.pending, this.closureBodies])
+      list.clear();
+    for (const value of [this.position, this.vector, this.rotation]) physics.Jolt.destroy(value);
+    physics.managers.delete(this);
   }
 
   load(ci) {

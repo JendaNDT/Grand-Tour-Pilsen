@@ -32,6 +32,7 @@ export class TrafficFurnitureBodies {
     this.offset = new Jolt.Vec3(0, 0, 0);
     this.axis = new Jolt.Vec3(0, 0, 0);
     this.up = new Jolt.Vec3(0, 1, 0);
+    physics.managers.add(this);
   }
 
   load(ci) {
@@ -294,8 +295,11 @@ export class TrafficFurnitureBodies {
   }
 
   dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
     for (const record of this.records.values()) this.removeRecord(record);
-    for (const vector of [this.position, this.rotation, this.offset, this.axis, this.up])
-      this.physics.Jolt.destroy(vector);
+    for (const list of [this.pending, this.hits]) list.clear();
+    for (const vector of [this.position, this.rotation, this.offset, this.axis, this.up]) physics.Jolt.destroy(vector);
+    physics.managers.delete(this);
   }
 }

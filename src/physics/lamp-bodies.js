@@ -20,6 +20,7 @@ export class LampBodies {
     this.position = new Jolt.RVec3(0, 0, 0);
     this.rotation = new Jolt.Quat(0, 0, 0, 1);
     this.vector = new Jolt.Vec3(0, 0, 0);
+    physics.managers.add(this);
   }
 
   load(lamps) {
@@ -112,13 +113,17 @@ export class LampBodies {
   }
 
   dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
     for (const body of this.bodies.values()) this.remove(body);
     for (const pieces of this.debris.values())
       for (const { body, mesh } of pieces) {
         this.scene.remove(mesh);
         this.remove(body);
       }
-    for (const value of [this.position, this.rotation, this.vector]) this.physics.Jolt.destroy(value);
+    for (const list of [this.bodies, this.byBody, this.debris, this.pending, this.hits]) list.clear();
+    for (const value of [this.position, this.rotation, this.vector]) physics.Jolt.destroy(value);
+    physics.managers.delete(this);
   }
 
   repair(now) {

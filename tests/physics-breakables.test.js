@@ -66,3 +66,30 @@ for (const [kmh, expected, fullBudget] of [
     physics.dispose();
   });
 }
+
+test('lampy a jejich trosky se při ukončení hry uvolní právě jednou', (t) => {
+  const physics = new PhysicsWorld(Jolt);
+  const scene = new Scene();
+  const lamps = new LampBodies(physics, new Breakables(), scene);
+  const lamp = { id: 'lamp/0/0', height: 6.2, head: 0.5, x: 0, y: 0, z: 0 };
+  const empty = physics.system.GetNumBodies();
+  lamps.load([lamp, { ...lamp, id: 'lamp/0/1', x: 4 }]);
+  lamps.step(0);
+  lamps.scatter({ ...lamp, id: 'lamp/0/2', x: 8 }, { vx: 3, vz: 0 });
+  assert.equal(physics.system.GetNumBodies(), empty + 4);
+  assert.equal(scene.children.length, 2);
+  const destroy = t.mock.method(Jolt, 'destroy');
+  try {
+    physics.disposeManagers();
+    lamps.dispose();
+    assert.equal(physics.system.GetNumBodies(), empty);
+    assert.equal(scene.children.length, 0);
+    assert.deepEqual([lamps.bodies.size, lamps.byBody.size, lamps.debris.size], [0, 0, 0]);
+    for (const resource of [lamps.position, lamps.rotation, lamps.vector]) {
+      assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === resource).length, 1);
+    }
+  } finally {
+    destroy.mock.restore();
+    physics.dispose();
+  }
+});

@@ -157,7 +157,7 @@ test('po nečekaném zavření spojení IndexedDB stará karta nesmí zapsat', a
   expect(result).toEqual([false, 1150]);
 });
 
-test('odchod ze hry uloží postup a odstraní fyzikální těla okolního provozu', async ({ page }) => {
+test('odchod ze hry uloží postup a odstraní fyzikální těla provozu, MHD, dlaždic a vybavení ulic', async ({ page }) => {
   await page.goto(url());
   await waitForGame(page);
   await page.getByRole('button', { name: 'Hrát', exact: true }).click();
@@ -165,15 +165,39 @@ test('odchod ze hry uloží postup a odstraní fyzikální těla okolního provo
     window.__freeze(true);
     const game = window.__game;
     game.update(1 / 60);
-    const traffic = game.trafficBodies;
+    const { trafficBodies: traffic, transitBodies: transit, colliders, lampBodies: lamps } = game;
+    const { roadFurniture: rails } = colliders;
+    const signs = game.trafficFurniture;
     const bodies = () => game.physics.system.GetNumBodies();
+    // Tříčlánková tramvaj u hráče; skutečná MHD na začátku hry nemusí být v dosahu kolizí.
+    const { x, z } = game.focus;
+    const Vector = game.camera.position.constructor;
+    const sections = [10, 6, 10].map((length) => ({ length }));
+    const meshes = sections.map((_, index) => ({
+      position: new Vector(x + 20 + index * 12, 0, z),
+      quaternion: game.camera.quaternion.clone().identity(),
+    }));
+    const bus = { visible: true, isTram: true, meshes, sections };
+    transit.update([bus], game.focus, 1 / 60);
+    const counts = {
+      traffic: traffic.dynamic.size + traffic.active.size,
+      transit: transit.sections.size,
+      tiles: [...colliders.tiles.values()].reduce((sum, list) => sum + list.length, 0),
+      rails: rails.rails.size + rails.footRails.size + rails.loose.size,
+      lamps: lamps.bodies.size + [...lamps.debris.values()].reduce((sum, list) => sum + list.length, 0),
+      signs: [...signs.records.values()].reduce((sum, r) => sum + (r.body ? 1 : 0) + (r.pieces?.length ?? 0), 0),
+    };
     game.money = 2345;
     addEventListener('pagehide', () => {
-      sessionStorage.setItem('test-konec-provozu', JSON.stringify([bodies(), traffic.owners.size]));
+      const left = [traffic.owners, transit.sections, colliders.tiles, rails.rails, rails.loose, lamps.bodies];
+      const record = [bodies(), game.physics.managers.size, ...left.map((list) => list.size), signs.records.size];
+      sessionStorage.setItem('test-konec-provozu', JSON.stringify(record));
     });
-    return { bodies: bodies(), traffic: traffic.dynamic.size + traffic.active.size };
+    return { bodies: bodies(), counts };
   });
-  expect(before.traffic).toBeGreaterThan(0);
+  for (const name of ['traffic', 'transit', 'tiles', 'rails', 'lamps', 'signs'])
+    expect(before.counts[name], name).toBeGreaterThan(0);
+  const managed = Object.values(before.counts).reduce((sum, count) => sum + count, 0);
   await page.goto('/data/sound-places.json');
   const after = await page.evaluate(
     (k) => ({
@@ -182,6 +206,6 @@ test('odchod ze hry uloží postup a odstraní fyzikální těla okolního provo
     }),
     key,
   );
-  expect(after.measured).toEqual([before.bodies - before.traffic, 0]);
+  expect(after.measured).toEqual([before.bodies - managed, 0, 0, 0, 0, 0, 0, 0, 0]);
   expect(after.money).toBe(2345);
 });

@@ -143,3 +143,23 @@ test('samostatný sloupek se uvolní jako jediný díl a ráno se znovu ukotví'
     assert.ok(furniture.records.get(id).body.IsStatic());
   });
 });
+
+test('ohnutá značka se při ukončení hry odstraní a pomocné objekty se uvolní právě jednou', (t) => {
+  testFurniture('sign', ({ furniture, physics, id, hit }) => {
+    hit(18, 'bent');
+    assert.ok(furniture.records.get(id).hinge);
+    assert.ok(physics.system.GetNumBodies() > 0);
+    const destroy = t.mock.method(Jolt, 'destroy');
+    try {
+      physics.disposeManagers();
+      furniture.dispose();
+      assert.equal(physics.system.GetNumBodies(), 0);
+      assert.deepEqual([furniture.records.size, furniture.byBody.size, furniture.moving.size], [0, 0, 0]);
+      for (const resource of [furniture.position, furniture.rotation, furniture.offset, furniture.axis, furniture.up]) {
+        assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === resource).length, 1);
+      }
+    } finally {
+      destroy.mock.restore();
+    }
+  });
+});
