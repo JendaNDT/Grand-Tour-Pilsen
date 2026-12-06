@@ -1,3 +1,10 @@
+import {
+  appendTraffic,
+  beginTrafficQueries,
+  endTrafficQueries,
+  nearbyTraffic,
+  refreshTraffic,
+} from '../game/traffic-grid.js';
 import { boardingDoor, CABIN_SERVICES } from '../game/tram-cabin.js';
 import { Vector3 } from 'three/webgpu';
 import { STOP_DWELL, Timetable } from '../game/timetable.js';
@@ -209,6 +216,7 @@ export class TransitManager {
     this.active = new Map();
     this.heavy = [];
     this.obstacles = [];
+    this.nearbyVehicles = [];
     this.ruleObstacles = [];
     this.drivingPath = Array.from({ length: 7 }, () => ({}));
     this.timetable = new Timetable(schedule, routes);
@@ -485,14 +493,14 @@ export class TransitManager {
       }
     };
     this.ruleObstacles.length = 0;
-    for (const other of nearby) {
+    for (const other of nearbyTraffic(nearby, v.x, v.z, 65)) {
       if (other === v || !other.visible || Math.hypot(other.x - v.x, other.z - v.z) > 65) continue;
       for (const section of other.footprints) {
         this.ruleObstacles.push(section);
         check(section);
       }
     }
-    for (const car of cars) check(car);
+    for (const car of nearbyTraffic(cars, frontPoint.x, frontPoint.z, 32)) check(car);
     if (playerOnFoot) check(player);
 
     if (limit < 0.4 && blocker) this.onObstacle?.(v, blocker);
@@ -631,7 +639,10 @@ export class TransitManager {
     this.obstacles.length = 0;
     const px = player.x,
       pz = player.z;
-    const nearby = this.vehicles.filter((v) => v.visible);
+    const nearby = this.nearbyVehicles;
+    nearby.length = 0;
+    for (const vehicle of this.vehicles) if (vehicle.visible) nearby.push(vehicle);
+    beginTrafficQueries(nearby);
     for (let index = this.vehicles.length - 1; index >= 0; index--) {
       const v = this.vehicles[index],
         { trip } = v.event;
@@ -672,6 +683,7 @@ export class TransitManager {
         v.v = v.wait > 0 ? 0 : 6.5;
         this._show(v, true);
         nearby.push(v);
+        appendTraffic(nearby, v);
       }
       if (manual) {
         this._roadLane(v, dt);
@@ -681,12 +693,14 @@ export class TransitManager {
         this.game.shifts.drive(v, dt, controls, limit, frontPoint, nearby, cars);
       } else this._drive(v, dt, now, nearby, cars, playerOnFoot, player);
       this._pose(v, dt);
+      refreshTraffic(nearby, v);
       if (dt > 0 && (v.doorsOpen !== wasOpen || (!wasVisible && v.doorsOpen && v.justDispatched))) {
         this.game.audio.transitDoors(v, v.doorsOpen, v.stopTarget?.[1]);
         if (!v.doorsOpen && v.isTram && v.stopIndex < v.stops.length) this.game.audio.bell(v);
       }
       v.justDispatched = false;
     }
+    endTrafficQueries(nearby);
   }
 
   boardable(x, z, y) {

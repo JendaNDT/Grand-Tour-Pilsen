@@ -1,3 +1,4 @@
+import { appendTraffic, refreshTraffic, removeTraffic, trafficInBounds } from '../game/traffic-grid.js';
 // Auta: jízdní fyzika hráče, běžný provoz, zaparkovaná auta a policie.
 import { effectsRandom, simulationRandom } from '../game/random.js';
 import { visibleFromOverhead } from '../game/camera-view.js';
@@ -242,13 +243,17 @@ export class VehicleManager {
 
   add(car) {
     this.cars.push(car);
+    appendTraffic(this.cars, car);
     this.scene.add(car.mesh);
     return car;
   }
 
   remove(car) {
     const i = this.cars.indexOf(car);
-    if (i >= 0) this.cars.splice(i, 1);
+    if (i >= 0) {
+      this.cars.splice(i, 1);
+      removeTraffic(this.cars, car);
+    }
     this.game.trafficBodies?.removeCar(car);
     this.game.garage?.onRemove(car);
     this.game.audio.remove(car);
@@ -726,13 +731,15 @@ export class VehicleManager {
     const lx = fz,
       lz = -fx;
     let sampled = false,
-      blocker = null;
+      blocker = null,
+      candidates = 0;
     if (pointAt) car.queued = false;
     const west = car.x - 30,
       east = car.x + 30,
       north = car.z - 30,
       south = car.z + 30;
     const check = (o) => {
+      candidates++;
       // Autobusu vyjíždějícímu ze zastávky dáváme přednost i mimo okolí 30 metrů.
       if (!o.departureLane && (o.x < west || o.x > east || o.z < north || o.z > south)) return;
       const dx = o.x - car.x,
@@ -814,8 +821,10 @@ export class VehicleManager {
         blocker = o;
       }
     };
-    for (const o of this.cars) if (o !== car && o !== ignore) check(o);
-    for (const o of this.obstacles) if (o !== ignore) check(o);
+    for (const o of trafficInBounds(this.cars, west, north, east, south, 0, true))
+      if (o !== car && o !== ignore) check(o);
+    for (const o of trafficInBounds(this.obstacles, west, north, east, south, 0, true)) if (o !== ignore) check(o);
+    this.lastObstacleCandidates = candidates;
     if (pointAt && this.onObstacle) this.onObstacle(car, limit < 0.4 ? blocker : null);
     return limit;
   }
@@ -1424,6 +1433,7 @@ export class VehicleManager {
     car.s = s;
     car.lane = lane;
     car.place(_pt.x, _pt.z, Math.atan2(_pt.tx, _pt.tz), y);
+    refreshTraffic(this.cars, car);
     car.speed = 6;
     car.vx = Math.sin(car.yaw) * car.speed;
     car.vz = Math.cos(car.yaw) * car.speed;
@@ -1499,6 +1509,7 @@ export class VehicleManager {
     const car = this.add(new Car(typeId, CAR_COLORS[Math.floor(effectsRandom() * CAR_COLORS.length)]));
     car.mode = 'parked';
     car.place(x, z, yaw);
+    refreshTraffic(this.cars, car);
     return car;
   }
 
@@ -1762,6 +1773,7 @@ export class VehicleManager {
         }
       }
       if (c.mode !== 'parked') trackCarDirt(c, this.world);
+      refreshTraffic(this.cars, c);
       c.mesh.userData.batches.body.userData.dirt = c.dirt;
       const running = !c.noLights && c.mode !== 'parked';
       c.mesh.userData.batches.detail.userData.carSignals.set(
@@ -1787,6 +1799,8 @@ export class VehicleManager {
     this._resolveCars(player);
     if (heavy && heavy.length) this._resolveHeavy(heavy);
     for (const c of this.cars) {
+      // Kolize mohla vůz přesunout do jiné buňky ještě před krokem chodců.
+      refreshTraffic(this.cars, c);
       if (c.mesh.userData.hazards)
         c.mesh.userData.hazards.visible = c.mode === 'loose' && c.crashed && Math.floor(this.game.time * 2.5) % 2 === 0;
       if (c.physical) c.physical.render(this.game.physics.clock.alpha);

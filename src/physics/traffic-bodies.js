@@ -1,3 +1,4 @@
+import { refreshTraffic } from '../game/traffic-grid.js';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { PlayerVehicle, SUSPENSION } from './vehicle.js';
 import { layers } from './world.js';
@@ -147,8 +148,10 @@ export class TrafficBodies {
 
   drive(game, dt) {
     for (const [car, vehicle] of this.dynamic) {
-      if (car.mode === 'ai') game.vehicles.stepAI(car, dt, vehicle);
-      else if (car.mode === 'police' && game.wanted > 0) game.vehicles.stepPolice(car, dt, game.focus, vehicle);
+      if (car.mode === 'ai') {
+        game.vehicles.stepAI(car, dt, vehicle);
+        refreshTraffic(game.vehicles.cars, car);
+      } else if (car.mode === 'police' && game.wanted > 0) game.vehicles.stepPolice(car, dt, game.focus, vehicle);
       else if (vehicle.body.IsActive()) {
         if (car.mode === 'parked' && !car.floodTime) vehicle.driveAI(parkingBrake, dt, game.tireSurface);
         else vehicle.controller.SetDriverInput(0, 0, 0.6, 0);

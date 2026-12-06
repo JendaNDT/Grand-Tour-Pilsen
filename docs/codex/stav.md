@@ -56,4 +56,12 @@ Na náměstí Republiky se u 4 504 lamp ve 128 načtených dlaždicích snížil
 
 Při noční jízdě se příprava vešla do 6 ms v každém běhu, čas GPU kolísal nad 12 ms. V pevném nočním pohledu vyšlo GPU 6,20 → 6,27 ms. Prošlo všech 775 testů JavaScriptu, lint, formát, kontrola velikosti kódu, sestavení, devět cílených a patnáct základních scénářů. Náraz a oprava prošly i na softwarovém WebGPU.
 
-Krok 2 je hotový. Další je krok 3, který začíná prostorovým vyhledáváním okolních aut a vozů MHD. Při shodné vzdálenosti musí zůstat pořadí vozidel stejné, aby se nezměnil průběh simulace ve špičce.
+Krok 2 je hotový.
+
+## Krok 3 · Vyhledávání okolního provozu
+
+Auta, MHD a chodci vybírají okolní vozidla z buněk o straně 32 metrů. Při shodě rozhoduje původní pořadí aut a článků souprav. Vyjíždějící autobus i vzdálený vůz dokončující odbočení mají nadále přednost za stejných podmínek. Při dvanácti porovnáních během minuty na Klatovské se do milimetru shodovaly polohy aut, MHD i chodců. Po minutě bylo ve hře 99 aut, 17 viditelných spojů a 25 chodců. [Měření a snímky provozu](../E130/provoz/mereni.md)
+
+Při 40 fyzikálních autech klesl průměrný počet prověřených překážek na dotaz ze 122 na 7 a čas hledání o 33–35 %. Celková snímková frekvence kolísala. Prošlo všech 780 testů JavaScriptu a 25 prohlížečových scénářů včetně celé základní sady. Prošlo také sestavení, lint, formát, kontrola velikosti kódu a 65 testů Pythonu (jeden další vyžaduje úplný archiv).
+
+Z kroku 3 následuje úprava ukládání geometrie výjezdů z křižovatek v `exitSegments`. Současná paměť vytváří klíč i z průběžně proměnlivých vzdáleností a po zaplnění se celá vyprázdní. Pak zbývají dočasné objekty při letu a ve smyčce hry, uvolňování fyzikálních prostředků a ověření paměti.

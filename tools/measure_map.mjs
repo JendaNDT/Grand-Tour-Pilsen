@@ -248,11 +248,13 @@ try {
               const result = originalLimit.call(this, car, limit, ignore, pointAt);
               obstacleSearch.ms += performance.now() - start;
               obstacleSearch.calls++;
+              // Starší sestavení porovnávala celé seznamy aut a překážek.
               obstacleSearch.candidates +=
+                this.lastObstacleCandidates ??
                 this.cars.length -
-                1 +
-                this.obstacles.length -
-                Number((ignore && (this.cars.includes(ignore) || this.obstacles.includes(ignore))) || false);
+                  1 +
+                  this.obstacles.length -
+                  Number((ignore && (this.cars.includes(ignore) || this.obstacles.includes(ignore))) || false);
               return result;
             };
           let peakCars = 0,
