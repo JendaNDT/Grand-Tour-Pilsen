@@ -32,4 +32,10 @@ Při pěti párech desetisekundových jízd klesl medián frekvence z 58,4 na 54
 
 Místně prošlo všech 767 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo 22 cílených a všech 15 základních scénářů. Blízký terén v Ultra prošel také na softwarovém WebGPU.
 
-Z kroku 2 zbývá tráva, atlas dopravních značek, stromy a lampy. Nejdříve přijde na řadu geometrie trávy a posílání změněných buněk při pohybu kamery. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.
+## Krok 2 · Tráva
+
+Nízké, běžné a vysoké trsy mají vlastní geometrii. Ve třech pohledech v Ultra zůstaly počty a rozmístění trsů stejné. Počet trojúhelníků porostu klesl o 63,5–64,3 %. Při zastavené kameře klesl přenos dat trávy z 1 460 200 bajtů za snímek na nulu. Na louce u Klabavy potřeboval přechod přes hranici 16m buňky a další dvě aktualizace dohromady 156 800 bajtů oproti původním 4 380 600. Čas GPU pro celý pevný pohled na louku klesl z 5,05 na 3,44 ms. [Měření a snímky trávy](../E130/trava/mereni.md)
+
+Ve dvou dvojicích jízd v Ultra zůstalo 58,5 FPS. Po úpravě činilo P95 času GPU 14,02–14,68 ms a přípravy 6,9–7,0 ms, obě hodnoty dál převyšují rozpočet. Místně prošlo všech 771 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo sedm cílených a všech patnáct základních scénářů. Tři zkoušky trávy prošly také na softwarovém WebGPU.
+
+Z kroku 2 zbývá atlas dopravních značek, stromy a lampy. Následuje atlas značek, který má snížit počet vykreslovacích volání na dlaždici. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.

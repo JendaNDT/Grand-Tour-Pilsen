@@ -34,16 +34,19 @@ test('E23 – stébla v parku respektují cestu, mizí vysoko nad zemí a blízk
     __view(x + 2, y + 1.1, z + 2, x, y + 0.15, z);
     __game.render();
     await __game.renderer.backend.device?.queue.onSubmittedWorkDone();
-    const count = grass.mesh.geometry.instanceCount,
-      p = grass.roots;
+    let count = 0;
     let intrusion = false;
-    for (let i = 0; i < count; i++)
-      intrusion ||=
-        w.onCarriageway(p.getX(i), p.getZ(i), p.getY(i), 0.29, 99) || w.buildingAt(p.getX(i), p.getZ(i)) >= 0;
+    for (const { mesh } of grass.batches) {
+      const p = mesh.geometry.getAttribute('grassRoot');
+      count += mesh.geometry.instanceCount;
+      for (let i = 0; i < mesh.geometry.instanceCount; i++)
+        intrusion ||=
+          w.onCarriageway(p.getX(i), p.getZ(i), p.getY(i), 0.29, 99) || w.buildingAt(p.getX(i), p.getZ(i)) >= 0;
+    }
     // E111: blízký prstenec má na m² víc trsů než vzdálený (oba podle stejných ploch).
     const perCell = grass.rings.map(({ cells }) => {
       let clumps = 0;
-      for (const { data } of cells.values()) clumps += data.length / 4;
+      for (const { slots } of cells.values()) for (const shape of slots) clumps += shape.length;
       return clumps / Math.max(1, cells.size);
     });
     grass.update(x, z, y + 100, 1);
@@ -54,3 +57,52 @@ test('E23 – stébla v parku respektují cestu, mizí vysoko nad zemí a blízk
   expect(result.perCell[1]).toBeGreaterThan(result.perCell[0] * 4);
   expect(errors).toEqual([]);
 });
+
+for (const original of [false, true]) {
+  const name = original ? 'původní porost' : 'tři tvary trsů';
+  test(`E130 – ${name} na louce v klidu nic neposílá a při chůzi nahraje část dat @webgpu`, async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 320 });
+    await page.goto(
+      gameUrl('/?debug&quality=medium&view=350&adapt=0&date=2026-06-17&hour=10' + (original ? '&trava=puvodni' : '')),
+    );
+    await page.waitForFunction(() => window.__ready);
+    const result = await page.evaluate(() => {
+      __freeze(true);
+      const { chunks, world, renderer } = __game;
+      const grass = chunks.grass;
+      const x = 12096,
+        z = -1004,
+        y = world.heightAt(x, z);
+      do grass.update(x, z, y, 4);
+      while (grass.queue.length);
+      __view(x, y + 1.7, z, x + 10, y, z);
+      const { backend } = renderer;
+      const queue = backend.device.queue;
+      const targets = new Set(grass.batches.map(({ buffer }) => backend.get(buffer).buffer));
+      const capacity = grass.batches.reduce((sum, { buffer }) => sum + buffer.array.byteLength, 0);
+      const write = queue.writeBuffer;
+      let bytes = 0;
+      queue.writeBuffer = function (target, offset, data, start = 0, size) {
+        if (targets.has(target)) {
+          const unit = data.BYTES_PER_ELEMENT ?? 1;
+          bytes += size === undefined ? data.byteLength - start * unit : size * unit;
+        }
+        return write.apply(this, arguments);
+      };
+      try {
+        grass.update(x, z, y, 1);
+        __game.render();
+        const idle = bytes;
+        bytes = 0;
+        grass.update(x + 16, z, y, 1);
+        __game.render();
+        return { idle, changed: bytes, capacity, ready: !targets.has(undefined), shapes: targets.size };
+      } finally {
+        delete queue.writeBuffer;
+      }
+    });
+    expect(result).toMatchObject({ idle: 0, ready: true, shapes: original ? 1 : 3 });
+    expect(result.changed).toBeGreaterThan(0);
+    expect(result.changed).toBeLessThan(result.capacity);
+  });
+}

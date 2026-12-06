@@ -15,6 +15,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { CHUNK, COLL_CELL, LC } from '../config.js';
+import { GrassBatch } from './grass-batch.js';
 import { hash } from './hash.js';
 import { snowDepth } from './weather-surfaces.js';
 import { env, makeSurfaceMaterial } from './materials.js';
@@ -54,7 +55,7 @@ export const GRASS_RINGS = Object.freeze({
 });
 
 /**
- * Tvary trsu v jedné geometrii (E111): nízký hustý trs (6 stébel), dnešní trs (4 stébla)
+ * Tvary trsu (E111): nízký hustý trs (6 stébel), dnešní trs (4 stébla)
  * a vyšší řídký trs (3 stébla). height je nejvyšší stéblo před měřítkem trsu (0,68–1,26),
  * nízký trs tak měří nejvýš 0,18 m a vyšší nejvýš 0,45 m.
  */
@@ -418,31 +419,6 @@ export class Grass {
     if (this.near) this.rings.push({ ring: GRASS_RINGS.near, radius: this.near, cells: new Map() });
     this.queue = [];
     this.center = '';
-    const geo = new THREE.InstancedBufferGeometry();
-    // Všechny tvary trsu v jedné geometrii. Vrchol nese tvar a výšku na stéble (0 pata, 1 špička).
-    const positions = [],
-      blades = [];
-    for (const shape of original ? [1] : [0, 1, 2]) {
-      const points = bladePositions(shape);
-      positions.push(...points);
-      for (let k = 1; k < points.length; k += 3) blades.push(shape, points[k] / GRASS_SHAPES[shape].height);
-    }
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('grassBlade', new THREE.Float32BufferAttribute(blades, 2));
-    geo.computeVertexNormals();
-    const capacity = this.rings.reduce(
-      (sum, { ring, radius }) => sum + (2 * Math.ceil(radius / CELL) + 3) ** 2 * ring.side ** 2,
-      0,
-    );
-    const dynamic = (size) =>
-      new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size).setUsage(THREE.DynamicDrawUsage);
-    this.roots = dynamic(4);
-    this.looks = dynamic(4);
-    this.slopes = dynamic(2);
-    geo.setAttribute('grassRoot', this.roots);
-    geo.setAttribute('grassLook', this.looks);
-    geo.setAttribute('grassSlope', this.slopes);
-    geo.instanceCount = 0;
     const root = attribute('grassRoot', 'vec4'),
       local = positionGeometry,
       tip = local.y;
@@ -468,14 +444,10 @@ export class Grass {
     } else {
       const look = attribute('grassLook', 'vec4'),
         slope = attribute('grassSlope', 'vec2'),
-        blade = attribute('grassBlade', 'vec2');
+        blade = attribute('grassBlade', 'float');
       // Kód trsu: 4 · prstenec + tvar + 0,98 · pořadí ředění.
       const inner = step(3.5, look.w),
-        rest = look.w.sub(inner.mul(4)),
-        shape = rest.floor(),
-        rank = rest.fract();
-      // Vrcholy jiných tvarů se sbalí do paty (nulové trojúhelníky).
-      const keep = float(1).sub(blade.x.sub(shape).abs().min(1));
+        rank = look.w.fract();
       // Ředění u okraje prstence jako ringFade(): blízký v pásu 4 m, vzdálený ve 12 m.
       const end = mix(float(radius - RING_BAND[0]), float(this.near - RING_BAND[1]), inner).add(
         mix(float(RING_BAND[0]), float(RING_BAND[1]), inner).mul(rank.oneMinus()),
@@ -483,22 +455,29 @@ export class Grass {
       const fade = smoothstep(end.sub(1), end, distance).oneMinus();
       // Pata má barvu země pod trsem, ve stínu stébel tmavší; špička je světlejší a žlutější.
       const base = look.xyz;
-      const color = mix(base.mul(0.55), base.mul(vec3(0.93, 1.07, 0.84)), blade.y.min(1));
+      const color = mix(base.mul(0.55), base.mul(vec3(0.93, 1.07, 0.84)), blade.min(1));
       // Normála trsu je normála terénu: trs nesvítí jinak než zem kolem.
       const normal = vec3(slope.x, slope.x.pow2().add(slope.y.pow2()).oneMinus().max(0).sqrt(), slope.y);
       material = makeSurfaceMaterial(SURFACE.grass, {
         side: THREE.DoubleSide,
-        positionNode: root.xyz.add(pos.add(vec3(wave, 0, wave.mul(0.27))).mul(root.w, fade, keep)),
+        positionNode: root.xyz.add(pos.add(vec3(wave, 0, wave.mul(0.27))).mul(root.w, fade)),
         colorNode: mix(color, snow, snowDepth.mul(tip)),
         normalNode: transformNormalToView(normal),
       });
     }
-    this.mesh = new THREE.Mesh(geo, material);
-    this.mesh.frustumCulled = false;
-    this.mesh.visible = false;
-    this.mesh.receiveShadow = true;
+    this.mesh = new THREE.Group();
+    this.material = material;
+    this.batches = (original ? [1] : [0, 1, 2]).map(
+      (shape) => new GrassBatch(material, bladePositions(shape), GRASS_SHAPES[shape].height, original),
+    );
+    for (const batch of this.batches) this.mesh.add(batch.mesh);
     manager.scene.add(this.mesh);
   }
+
+  removeCell(cell) {
+    for (const [i, slots] of cell.slots.entries()) this.batches[i].remove(slots);
+  }
+
   update(x, z, y, budget) {
     const manager = this.manager,
       w = manager.world;
@@ -533,6 +512,7 @@ export class Grass {
           }
         for (const key of cells.keys())
           if (!wanted.has(key)) {
+            this.removeCell(cells.get(key));
             cells.delete(key);
             changed = true;
           }
@@ -546,33 +526,19 @@ export class Grass {
       if (n && performance.now() - start > 2) break;
       const cell = this.queue.shift(),
         ring = this.rings[cell.index];
-      ring.cells.set(cell.key, {
-        photos: cell.photos,
-        data: grassPatch(manager, cell.a, cell.b, (px, pz) => this.photo(px, pz), { ring: ring.ring }),
-      });
+      const old = ring.cells.get(cell.key);
+      if (old) this.removeCell(old);
+      const data = grassPatch(manager, cell.a, cell.b, (px, pz) => this.photo(px, pz), { ring: ring.ring });
+      const slots = this.batches.map(() => []);
+      for (let i = 0; i < data.length / 4; i++) {
+        const shape = this.original ? 0 : Math.floor(data.looks[i * 6 + 3]) % 4;
+        this.batches[shape].append(slots[shape], data, i);
+      }
+      ring.cells.set(cell.key, { photos: cell.photos, slots });
       changed = true;
     }
-    if (changed) {
-      let count = 0;
-      for (const { cells } of this.rings)
-        for (const { data } of cells.values()) {
-          this.roots.array.set(data, count * 4);
-          for (let k = 0, n = data.length / 4; k < n; k++) {
-            const look = data.looks,
-              at = (count + k) * 4;
-            this.looks.array[at] = look[k * 6];
-            this.looks.array[at + 1] = look[k * 6 + 1];
-            this.looks.array[at + 2] = look[k * 6 + 2];
-            this.looks.array[at + 3] = look[k * 6 + 3];
-            this.slopes.array[(count + k) * 2] = look[k * 6 + 4];
-            this.slopes.array[(count + k) * 2 + 1] = look[k * 6 + 5];
-          }
-          count += data.length / 4;
-        }
-      this.roots.needsUpdate = this.looks.needsUpdate = this.slopes.needsUpdate = true;
-      this.mesh.geometry.instanceCount = count;
-    }
-    this.mesh.visible = this.mesh.geometry.instanceCount > 0;
+    if (changed) for (const batch of this.batches) batch.flush();
+    this.mesh.visible = this.batches.some((batch) => batch.mesh.visible);
   }
   photo(x, z) {
     const m = this.manager,
@@ -585,8 +551,8 @@ export class Grass {
   }
   dispose() {
     this.mesh.removeFromParent();
-    this.mesh.material.dispose();
-    this.mesh.geometry.dispose();
+    this.material.dispose();
+    for (const batch of this.batches) batch.mesh.geometry.dispose();
     for (const { cells } of this.rings) cells.clear();
   }
 }
