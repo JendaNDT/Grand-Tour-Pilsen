@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { makeColorLut } from '../tools/build_luts.mjs';
-import { blendLutData, lutWeights, LUT_NAMES, parseColorLut } from '../src/world/color-luts.js';
+import { blendLutData, lutUpdateDue, lutWeights, LUT_NAMES, parseColorLut } from '../src/world/color-luts.js';
 import { parseDay } from '../src/game/clock.js';
 import { solarDirection } from '../src/world/solar.js';
 
@@ -50,4 +50,24 @@ test('předem smíchaná texturka zachová váhy a neprůhlednost', () => {
     [0.25, 0.5, 0.25],
   );
   assert.deepEqual([...result], [40, 15, 53, 255]);
+});
+
+test('přepočet barev počká na součet drobných změn a čistou předvolbu použije přesně', () => {
+  const last = { x: 0.5, y: 0.5, z: 0 };
+  for (const sign of [-1, 1]) {
+    for (let step = 0; step <= 8; step++) {
+      const shift = (sign * step) / 1024;
+      assert.equal(lutUpdateDue(last, { x: 0.5 + shift, y: 0.5 - shift, z: 0 }), step === 8);
+    }
+  }
+  for (const pure of [
+    { x: 1, y: 0, z: 0 },
+    { x: 0, y: 1, z: 0 },
+    { x: 0, y: 0, z: 1 },
+  ]) {
+    const near = Object.fromEntries(Object.entries(pure).map(([k, v]) => [k, v === 1 ? 0.999 : 0.0005]));
+    assert.ok(lutUpdateDue(near, pure));
+    assert.equal(lutUpdateDue(pure, pure), false);
+    assert.ok(lutUpdateDue({ x: -1, y: -1, z: -1 }, pure));
+  }
 });

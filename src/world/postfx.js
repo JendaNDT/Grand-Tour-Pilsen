@@ -32,7 +32,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { PARAMS, QUALITY } from '../config.js';
 import { env } from './materials.js';
-import { blendLutData, loadColorLuts, lutTexture } from './color-luts.js';
+import { blendLutData, loadColorLuts, lutTexture, lutUpdateDue } from './color-luts.js';
 import { makeAirPerspective } from './air-perspective.js';
 import { EyeAdaptation } from './exposure.js';
 import { temporalSharpness } from './image-quality.js';
@@ -85,7 +85,6 @@ export class PostFX {
     this.glow = null;
     this.luts = [];
     this.grade = null;
-    this.lastGrade = new THREE.Vector3(-1, -1, -1);
     this.air = PARAMS.get('fog') !== '0' ? makeAirPerspective(camera, world, QUALITY.view) : null;
     if (this.air) scene.fog = null;
     this.lastPosition = new THREE.Vector3();
@@ -216,6 +215,7 @@ export class PostFX {
         this.luts = await loadColorLuts(import.meta.env.BASE_URL);
         const { size, data } = this.luts[0];
         this.grade = lutTexture(new Uint8Array(data.length), size);
+        this.lastGrade = new THREE.Vector3(-1, -1, -1);
         this.updateGrade();
         color = lut3D(this.toned, texture3D(this.grade), size, 1);
       } catch (error) {
@@ -262,7 +262,7 @@ export class PostFX {
 
   updateGrade() {
     const weights = env.colorGrade.value;
-    if (!this.grade || this.lastGrade.equals(weights)) return;
+    if (!this.grade || !lutUpdateDue(this.lastGrade, weights)) return;
     this.lastGrade.copy(weights);
     blendLutData(
       this.grade.image.data,

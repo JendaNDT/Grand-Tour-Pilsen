@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { parseDay } from '../../src/game/clock.js';
+import { solarDirection } from '../../src/world/solar.js';
+import { lutWeights } from '../../src/world/color-luts.js';
 import { gameUrl } from './game-url.js';
 
 for (const quality of ['ultra', 'high', 'medium', 'low']) {
@@ -103,4 +106,46 @@ test('E17 – pohyb dveří tramvaje se propíše do obrazu pro TRAA', { tag: '@
     return { still, moving };
   });
   expect(result.moving).toBeGreaterThan(result.still + 15);
+});
+
+test('E130 – při svítání a západu zůstávají barvy do jednoho stupně od přesné tabulky', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 280 });
+  await page.goto(gameUrl('/?debug&quality=low&adapt=0&date=2026-10-19&hour=7'));
+  await page.waitForFunction(() => window.__ready);
+  const day = parseDay('2026-10-19');
+  for (const start of [7, 18.75]) {
+    const hours = [...Array.from({ length: 31 }, (_, i) => start + (i * 2) / 3600), 12, 0];
+    const samples = hours.map((hour) => ({ hour, weights: lutWeights(solarDirection(day, hour)[1]) }));
+    const result = await page.evaluate(
+      ({ samples, day }) => {
+        window.__freeze(true);
+        const g = window.__game,
+          fx = g.postfx,
+          tables = fx.luts.map((lut) => lut.data);
+        let changed = 0,
+          worst = 0,
+          endpointError = 0;
+        for (const [i, { hour, weights }] of samples.entries()) {
+          g.env.setHour(hour, day);
+          const before = fx.grade.version;
+          g.render();
+          const pure = weights.includes(1);
+          if (i > 0 && !pure && fx.grade.version !== before) changed++;
+          const actual = fx.grade.image.data;
+          for (let j = 0; j < actual.length; j++) {
+            const exact = Math.round(tables[0][j] * weights[0] + tables[1][j] * weights[1] + tables[2][j] * weights[2]);
+            const error = Math.abs(actual[j] - exact);
+            worst = Math.max(worst, error);
+            if (pure) endpointError = Math.max(endpointError, error);
+          }
+        }
+        return { changed, worst, endpointError };
+      },
+      { samples, day },
+    );
+    expect(result.changed).toBeGreaterThan(0);
+    expect(result.changed).toBeLessThan(10);
+    expect(result.worst).toBeLessThanOrEqual(1);
+    expect(result.endpointError).toBe(0);
+  }
 });
