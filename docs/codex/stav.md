@@ -26,9 +26,7 @@ Trsy mají podle výšky vlastní geometrii. Ve třech pohledech v Ultra zůstal
 
 ## Krok 2 · Atlas dopravních značek
 
-Všechny štíty v jedné dlaždici se vykreslí jedním voláním, včetně různých rychlostních omezení. Odlomený štít používá stejný symbol. Při odjezdu se uvolní data štítů, sloupků i světel dané dlaždice. Počet skutečných volání pro štíty na náměstí Republiky i na Klatovské klesl ze 16 na 4. V šesti pevných pohledech přibylo vinou společných prostorových mezí nejvýše 0,02 % trojúhelníků celé scény. Ve třech dvojicích měření ranní špičky čas přípravy i GPU dvakrát klesl a jednou vzrostl. V poslední dvojici bylo 57,1 → 57,2 FPS. [Měření a snímky značek](../E130/znacky/mereni.md)
-
-Místně prošlo všech 773 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo jedenáct cílených scénářů, osm referenčních pohledů a patnáct základních scénářů. Dvě kontroly značek prošly i na softwarovém WebGPU.
+Štíty v jedné dlaždici se vykreslí jedním voláním, odlomený štít si ponechá svůj symbol. Při odjezdu se uvolní data štítů, sloupků i světel. Na náměstí a na Klatovské klesl počet volání pro štíty z 16 na 4. V šesti pevných pohledech přibylo nejvýše 0,02 % trojúhelníků celé scény. Čas přípravy a GPU v ranní špičce ve dvou dvojicích klesl a v jedné vzrostl. [Měření, kontroly a snímky značek](../E130/znacky/mereni.md)
 
 ## Krok 2 · Stromy
 
@@ -86,4 +84,10 @@ Při řízení linky hra projde oba seznamy překážek přímo. Při porovnán�
 
 Prošlo 788 testů JavaScriptu, 20 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Následuje omezení dočasných objektů při čtení herního ovladače. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Herní ovladač
+
+Při 7 200 čteních dvou ovladačů využily páčky jedno pracovní pole místo 28 800 a vstup zařízení dva záznamy místo 14 400. Výstupy i výběr aktivního ovladače se vždy shodovaly. [Měření ovladače](../E130/ovladac.md)
+
+Prošlo 790 testů JavaScriptu, 28 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Následuje výběr nejbližších světlometů aut při noční jízdě. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
