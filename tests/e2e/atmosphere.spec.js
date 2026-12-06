@@ -94,3 +94,58 @@ test('E103 – kontaktní stíny, noční světelné kužely a stopy kol funguj�
   expect(off).toEqual({ contact: false, cones: false, skid: false });
   expect(errors).toEqual([]);
 });
+
+test('E130 – kontaktní stín je vidět u kola i na obrubníku a po vypnutí zmizí', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /GPUValidationError|THREE\.TSL:/i.test(m.text())) errors.push(m.text());
+  });
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto(gameUrl('/?debug&quality=high&adapt=0&ao=0&fog=0&paprsky=0&date=2026-07-15&hour=15'));
+  await waitForGame(page);
+  test.skip(!(await page.evaluate(() => !!window.__game.postfx.temporal)), 'Adaptér používá jiné vyhlazení.');
+  const result = await page.evaluate(async () => {
+    const g = window.__game,
+      fx = g.postfx;
+    window.__freeze(true);
+    // Výřez kolem spodku zadního kola a hrany chodníku, potom samostatný chodník ve Veleslavínově.
+    async function shaded(camera, target, region) {
+      window.__view(...camera, ...target);
+      const src = fx.scenePass.renderTarget,
+        dst = fx.temporal.beautyNode.renderTarget;
+      const rect = region.map((v, i) => Math.floor(v * (i % 2 ? src.height : src.width)));
+      async function pixels(t) {
+        const bytes = await g.renderer.readRenderTargetPixelsAsync(t, ...rect);
+        return new Float16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+      }
+      const [before, after] = await Promise.all([pixels(src), pixels(dst)]);
+      let count = 0;
+      for (let i = 0; i < before.length; i += 4) {
+        if (before[i] - after[i] > 0.003) count++;
+      }
+      return count;
+    }
+    const car = [
+      [-52, 1.52, 112.3],
+      [-49.25, 0.93, 115.7],
+      [0.48, 0.58, 0.13, 0.15],
+    ];
+    const curb = [
+      [48.2, 0.3, -159.2],
+      [26.5, -1.3, -163.1],
+      [0.02, 0.54, 0.26, 0.18],
+    ];
+    const wheel = await shaded(...car);
+    window.__setClock('2026-07-15', 10);
+    const edge = await shaded(...curb);
+    const toggle = document.getElementById('atmosphere-fx');
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    return { wheel, edge, off: await shaded(...curb) };
+  });
+  expect(result.wheel, 'ztmavené pixely pod zadním kolem').toBeGreaterThan(500);
+  expect(result.edge, 'ztmavené pixely u hrany chodníku').toBeGreaterThan(300);
+  expect(result.off).toBe(0);
+  expect(errors).toEqual([]);
+});

@@ -2,48 +2,9 @@
 
 Rozpracovaný krok 1 ze [zadání E130](E130.md). Výchozí hra je `721f1fe` po sloučení E128 a E129. Měření na MacBooku 5. 12. 2026 proběhlo nad produkčním sestavením.
 
-## Jak zopakovat výchozí měření
+## Výchozí měření
 
-- Apple M4 na napájecím adaptéru, Chromium 159, hardwarové WebGPU přes Metal, okno 1 920 × 1 080. Každý scénář pracuje s pevnou počáteční polohou, semínkem 1729, jasným počasím, vypnutou adaptivní kvalitou a pondělím 9. 11. v herních 7:30.
-- Pro jízdu nastav v adrese hry `?quality=high&weather=clear&date=2026-11-09&hour=7.5` a spusť `node tools/measure_map.mjs '<adresa hry>' --camera=car-behind --paced`. Stejnou jízdu zopakuj s `quality=ultra`.
-- Pro Klatovskou nahraď `--camera=car-behind` přepínačem `--rush`. Kamera zde stojí u silnice. Měření začne až při 40 autech se zapnutou plnou fyzikou. Výchozí kvalita pro tuto zkoušku je vysoká. Měřicí nástroj nyní respektuje také kvalitu uvedenou v adrese.
-- Každá zkouška trvá deset sekund a opakuje se třikrát. Časy jsou mediány ze tří hodnot P95, tedy doby, do níž se v každé jízdě vešlo 95 % vzorků. FPS jsou mediány průměrné snímkové frekvence. Čas GPU se měří přímo na grafickém čipu.
-
-## Výchozí práce snímku
-
-| Scéna | FPS | Fyzika | Logika | Příprava obrazu | GPU | Volání kreslení¹ |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Jízda, vysoká | 58,5 | 1,0 ms | 1,8 ms | 6,4 ms | 14,22 ms | 595 |
-| Jízda, Ultra | 58,4 | 1,0 ms | 1,7 ms | 7,4 ms | 20,97 ms | 768 |
-| Klatovská, vysoká | 59,8 | 2,5 ms | 0,9 ms | 8,2 ms | 14,42 ms | 1 089 |
-| Klatovská, Ultra | 59,7 | 2,5 ms | 1,0 ms | 10,1 ms | 23,40 ms | 1 430 |
-| Rozpočet | 60 | 4 ms | 2 ms | 6 ms | 12 ms | |
-
-¹ Medián počtu volání v posledním snímku tří běhů. Všech 12 běhů mělo dost vzorků pro vyhodnocení. V každém z nich překročila příprava obrazu i GPU rozpočet, proto měřicí nástroj vrátil kód 1. Fyzika a logika se vešly do limitů. První průjezd na vysokou kvalitu měl nejdelší snímek 417 ms a ujel 95 m, první v Ultra 767 ms a 81 m. Zbývající průjezdy ujely 101 m a nejdelší snímky měly 67–83 ms. Příčina delší prodlevy při prvním průjezdu nebyla izolována.
-
-## Start hry
-
-Nástroj `tools/measure_startup.mjs` dostal dvakrát stejný výchozí adresář, aby ukázal rozptyl mezi dvěma spuštěními. Okno 960 × 600, místní server, spojení bez umělého omezení. Čas zahrnuje načtení a přechod do ovladatelné hry.
-
-| Kvalita | Prázdná mezipaměť prohlížeče | Po opětovném načtení | Přeneseno za studena / při opakování |
-| --- | ---: | ---: | ---: |
-| Nízká | 6,13–6,32 s | 6,12 s | 42,2 / 10,5 MB |
-| Vysoká | 8,75–9,99 s | 8,71–8,74 s | 54,7 / 17,3 MB |
-
-## Který efekt prověřit jako první
-
-V Ultra jsme na stejné verzi vystřídali běžné nastavení a adresu s `?ssr=0`, která vyřadí výpočet odrazů vody z obrazu. Nástroj `tools/measure_views_gpu.mjs` použil dva pevné pohledy z `tools/reference-views.json` v rozlišení 1 280 × 720, tři kola se střídáním pořadí, pokaždé 10 zahřívacích a 50 měřených snímků. Čísla jsou průměry tří mediánů.
-
-| Pohled | Běžné Ultra | Bez výpočtu odrazů | Rozdíl |
-| --- | ---: | ---: | ---: |
-| [Náměstí Republiky ve dne](../E130/pred/namesti-den.jpg) | 12,45 ms | 9,63 ms | −22,6 % |
-| [Wilsonův most nad řekou](../E130/pred/wilson.jpg) | 13,28 ms | 13,02 ms | −2,0 % |
-
-Na náměstí tedy samotné vypnutí této cesty ušetřilo 2,82 ms GPU ve zkoušeném pohledu. Podle tohoto měření se jako první v kroku 1 řešily odrazy vody.
-
-Osm [výchozích snímků](../E130/pred/) pochází z `tools/reference_views.mjs`, s volbami Ultra a `--vzdy-jasno`. Místní podrobné záznamy jsou v `data-raw/E130/`. Zkoušky proběhly na jedné konfiguraci MacBooku. Telefon a další grafické čipy do této výchozí série nepatřily.
-
-Místně prošlo všech 764 testů JavaScriptu, lint, kontrola formátu i produkční sestavení. Z 66 testů Pythonu prošlo 65, jeden se automaticky přeskočil kvůli chybějícímu zdrojovému archivu města. Volba kvality měřicího nástroje je ověřena třemi skutečnými běhy špičky na každé předvolbě.
+Revize `9a250af` obsahuje [výchozí měření na MacBooku, postup opakování a snímky](../E130/vychozi-mereni.md). Při jízdě v Ultra vyšlo P95 práce GPU 20,97 ms a přípravy obrazu 7,4 ms. V ranní špičce na Klatovské se 40 fyzikálními auty to bylo 23,40 a 10,1 ms. Rozpočty jsou 12 ms pro GPU a 6 ms pro přípravu. Z jednotlivých efektů vyšly jako první na řadu odrazy vody.
 
 ## Krok 1 · Odrazy vody v Ultra
 
@@ -65,14 +26,12 @@ U mostu byl první původní běh pomalejší (16,25 ms), další dva vyšly 12,
 | Jízda autem | 7,4 → 7,1 ms | 20,97 → 14,61 ms | 58,4 → 58,4 |
 | Ranní Klatovská, 40 fyzikálních aut | 10,1 → 9,3 ms | 23,40 → 16,06 ms | 59,7 → 59,7 |
 
-Trasy, omezení obnovování displeje, počasí a výchozí podmínky odpovídají výchozímu měření nahoře. Přínos se projevil v době grafické práce. Obě zkoušky dál překračují rozpočet 12 ms GPU a 6 ms přípravy obrazu. V těchto dvou scénách byly fyzika a logika po úpravě v limitu.
+Podmínky odpovídají výchozímu měření. Přínos se projevil v době grafické práce. Obě zkoušky dál překračují rozpočet 12 ms GPU a 6 ms přípravy obrazu. V těchto dvou scénách byly fyzika a logika po úpravě v limitu.
 
 | Srovnání v Ultra | Před úpravou | Po úpravě |
 | --- | --- | --- |
 | Náměstí Republiky | [Původní náměstí](../E130/pred/namesti-den.jpg) | [Náměstí po úpravě](../E130/odrazy/namesti-den.jpg) |
 | Wilsonův most | [Původní hladina](../E130/pred/wilson.jpg) | [Hladina s odrazem mostu](../E130/odrazy/wilson.jpg) |
-
-Po odrazech vody pokračuje krok 1 slunečními paprsky.
 
 Místně prošlo všech 764 testů JavaScriptu, lint, kontrola formátu, kontrola velikosti kódu a produkční sestavení. V Chromiu prošlo 13 cílených scénářů (včetně čtyř předvoleb, osmi referenčních pohledů a fotorežimu) i všech 15 základních scénářů. Nová zkouška odrazů prošla také na softwarovém WebGPU. Porovná přímo vstupní a výstupní obraz při dvojím otočení od oblohy k řece. V prvním snímku po každém otočení musí najít skutečné odrazy na hladině, na suchých pixelech hlídá shodu obrazu a ověří vypnutí pomocí `?ssr=0`.
 
@@ -88,4 +47,21 @@ Ve Smetanových sadech se kamera během 45 snímků posunula o pět metrů s ply
 
 Prošlo 764 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo 22 cílených a všech 15 základních scénářů. Dvě zkoušky paprsků prošly i na softwarovém WebGPU. Nový test kontroluje skutečný příspěvek světla před vyhlazením, otočení, změnu velikosti okna a vypnutí. Zkouška odrazů má vypnuté paprsky, aby porovnávala výhradně světlo odražené z hladiny.
 
-Další částí kroku 1 jsou kontaktní stíny. Následují mraky a aktualizace barev.
+## Krok 1 · Kontaktní stíny
+
+Původní verze pro srovnání je `4f2e412`. Směr ke slunci teď hra převede do souřadnic obrazu jednou za snímek. Osm krátkých kroků pracuje přímo s hloubkou. Když paprsek opustí obraz nebo stín dosáhne plné síly, další vzorky se vynechají. Plné rozlišení zůstalo kvůli tenkým hranám obrubníků a pneumatik.
+
+| Pohled v Ultra (1 280 × 720) | GPU před | GPU po | Snímky |
+| --- | ---: | ---: | --- |
+| Kola zaparkované Fabie, 15:00 | 12,60 ms | 12,56 ms | [Před](../E130/kontakty/kola-pred.jpg) · [Po](../E130/kontakty/kola-po.jpg) |
+| Obrubník ve Veleslavínově, 10:00 | 12,23 ms | 12,26 ms | [Před](../E130/kontakty/obrubnik-pred.jpg) · [Po](../E130/kontakty/obrubnik-po.jpg) |
+
+Jasno, herní 15. 7., stejné GPU a měřicí nástroj jako u paprsků. Kamera u auta [−52, 1,52, 112,3] míří na [−49,25, 0,93, 115,7]. Pro chodník byl použit pohled `veleslavinova-zeme` z `tools/sidewalk-views.json`. Rozdíly mezi průměry tří mediánů jsou pod 0,4 % a v mezích kolísání. V těchto dvou pohledech se zrychlení celé scény neprokázalo.
+
+Kontrolní jízda na 101 m v Ultra (1 920 × 1 080, kamera za autem, jasno, 17. 11. v 11:30) měla při třech střídavých bězích každé verze medián P95 GPU 14,75 → 14,29 ms. Rozmezí jednotlivých jízd se překrývají (14,16–15,14 ms před a 13,83–15,20 ms po změně). Příprava obrazu vyšla 7,3 → 7,2 ms, frekvence 58,5 FPS v obou verzích. Rozpočty 12 ms GPU a 6 ms přípravy obrazu zůstávají překročené.
+
+Na vysoké kvalitě při 640 × 360 jsme izolovali příspěvek kontaktních stínů do obrazu před časovým vyhlazením. V obou verzích ztmavlo ve výřezu u kola 2 734 pixelů a kolem obrubníku 1 533 pixelů. Po vypnutí efektu v nastavení byl počet u obrubníku v obou verzích nula. Stejné pohledy hlídá nový prohlížečový test. Jednotkový test porovnává všech osm kroků proti plné projekci také při posunutém výřezu kamery.
+
+Místně prošlo všech 765 testů JavaScriptu, lint, formát, kontrola velikosti kódu a produkční sestavení. V Chromiu prošlo 24 cílených scénářů a všech 15 základních. Nová zkouška stínů prošla také na softwarovém WebGPU.
+
+Z kroku 1 zbývají objemové mraky a práh změny pro přepočet barev. Příští úprava ukončí výpočet paprsku uvnitř mraku, jakmile oblak propouští méně než jedno procento světla.
