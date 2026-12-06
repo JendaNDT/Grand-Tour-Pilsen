@@ -171,6 +171,13 @@ export class PlayerVehicle {
     this.teleport();
   }
 
+  // Čtení kol probíhá v každém kroku fyziky, proto se obejde bez dočasných polí.
+  contactCount() {
+    let count = 0;
+    for (let i = 0; i < this.wheels.length; i++) if (this.wheels[i].HasContact()) count++;
+    return count;
+  }
+
   teleport() {
     const { car, physics } = this;
     const pitch = (car.gPitch || 0) + (car.pitch || 0);
@@ -287,13 +294,14 @@ export class PlayerVehicle {
       slope >= 0.05 &&
       Math.abs(speed) < (this.holdingSlope ? 0.4 : 0.23) &&
       Math.hypot(car.vx, car.vy, car.vz) < 0.4 &&
-      this.wheels.filter((wheel) => wheel.HasContact()).length >= 2;
+      this.contactCount() >= 2;
     this.brakeGrip = braking ? (arcade ? 1.65 : REALISTIC_BRAKE_GRIP) : 1;
     car.brakeLights = braking || handbrake || this.holdingSlope;
-    const slip = this.wheels.reduce(
-      (max, w) => (w.HasContact() ? Math.max(max, Math.abs(w.mLongitudinalSlip)) : max),
-      0,
-    );
+    let slip = 0;
+    for (let i = 0; i < this.wheels.length; i++) {
+      const wheel = this.wheels[i];
+      if (wheel.HasContact()) slip = Math.max(slip, Math.abs(wheel.mLongitudinalSlip));
+    }
     const abs = arcade && Math.abs(speed) > 3 && slip > 0.18;
     const traction = arcade && Math.abs(speed) > 1 && slip > 0.22 ? 0.83 : 1;
     const steeringRange = arcade ? 60 : 32;
@@ -331,13 +339,7 @@ export class PlayerVehicle {
     if (input.throttle) this.physics.bodies.ActivateBody(this.body.GetID());
     // Na příčném svahu zabrzděné pneumatiky v klidu drží. Náraz nebo rozjezd
     // spící dynamické auto opět probudí stejně jako zaparkovaný vůz.
-    if (
-      holding &&
-      this.body.IsActive() &&
-      !this.touchedVehicle &&
-      Math.abs(c.roll) < 0.45 &&
-      this.wheels.filter((wheel) => wheel.HasContact()).length >= 3
-    )
+    if (holding && this.body.IsActive() && !this.touchedVehicle && Math.abs(c.roll) < 0.45 && this.contactCount() >= 3)
       this.physics.bodies.DeactivateBody(this.body.GetID());
   }
 
@@ -363,8 +365,16 @@ export class PlayerVehicle {
     this.previousWheelOffset.set(this.wheelOffset);
     for (let i = 0; i < this.wheels.length; i++)
       this.wheelOffset[i] = SUSPENSION.rest - this.wheels[i].GetSuspensionLength();
-    car.air = this.wheels.every((w) => !w.HasContact());
-    car.skid = Math.min(1, Math.max(...this.wheels.map((w) => (w.HasContact() ? Math.abs(w.mLateralSlip) : 0))));
+    let skid = 0,
+      touching = false;
+    for (let i = 0; i < this.wheels.length; i++) {
+      const wheel = this.wheels[i];
+      if (!wheel.HasContact()) continue;
+      touching = true;
+      skid = Math.max(skid, Math.abs(wheel.mLateralSlip));
+    }
+    car.air = !touching;
+    car.skid = Math.min(1, skid);
     car.rpm = this.controller.GetEngine().GetCurrentRPM();
     car.gear = this.controller.GetTransmission().GetCurrentGear();
   }
