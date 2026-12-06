@@ -64,4 +64,12 @@ Na vysoké kvalitě při 640 × 360 jsme izolovali příspěvek kontaktních st�
 
 Místně prošlo všech 765 testů JavaScriptu, lint, formát, kontrola velikosti kódu a produkční sestavení. V Chromiu prošlo 24 cílených scénářů a všech 15 základních. Nová zkouška stínů prošla také na softwarovém WebGPU.
 
-Z kroku 1 zbývají objemové mraky a práh změny pro přepočet barev. Příští úprava ukončí výpočet paprsku uvnitř mraku, jakmile oblak propouští méně než jedno procento světla.
+## Krok 1 · Husté mraky
+
+Při propustnosti pod 1 % končí výpočet oblačnosti po započtení poslední vrstvy. V pohledu proti slunci klesla na M4 doba vykreslení samotných mraků z 0,253 na 0,217 ms. Ve dvou záběrech se krytí změnilo nejvýše o 0,93 procentního bodu. Na měřeném světlém okraji zůstaly barva i krytí shodné. [Snímky, podmínky a podrobné měření](../E130/mraky/mereni.md)
+
+Při 101m jízdě v zataženém počasí vyšel ve třech střídavých bězích každé verze medián P95 GPU 15,53 → 15,47 ms. Průměrná frekvence zůstala 58,5 FPS. Cíle 12 ms GPU a 6 ms přípravy obrazu při jízdě zůstávají otevřené.
+
+Místně prošlo všech 765 testů JavaScriptu, lint, kontrola formátu i velikosti kódu a produkční sestavení. V Chromiu prošlo 14 cílených a všech 15 základních scénářů. Nová zkouška čte z vrstvy oblaků jas a krytí ve středu i na okraji mraku proti slunci. Prošla na hardwarovém i softwarovém WebGPU.
+
+Z kroku 1 zbývá omezit přepočet barevné tabulky při drobných změnách výšky slunce a ověřit plynulý přechod při svítání a západu.

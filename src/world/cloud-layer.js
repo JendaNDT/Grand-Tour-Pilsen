@@ -1,5 +1,6 @@
 import { Color, HalfFloatType, Matrix4, NodeMaterial, QuadMesh, RenderTarget, Vector2, Vector3 } from 'three/webgpu';
 import {
+  Break,
   Fn,
   If,
   Loop,
@@ -147,6 +148,10 @@ export class CloudLayer {
             const direct = sunColor.mul(sunTransmit.mul(powder, phase.mul(0.56).add(0.36), dayFactor));
             lit.addAssign(visible.mul(ambient.add(direct)));
             transmittance.mulAssign(opacity.oneMinus());
+            // Další vrstvy mohou zakrýt už jen méně než jedno procento pozadí.
+            If(transmittance.lessThan(0.01), () => {
+              Break();
+            });
           });
         });
         const alpha = transmittance.oneMinus().toVar();

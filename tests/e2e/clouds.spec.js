@@ -171,3 +171,49 @@ test('E130 – paprsky se v polovičním rozlišení promítnou do aktuálního 
   expect((await measure(1)).brighter).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('E130 – hustý mrak zakryje oblohu a jeho světlý okraj dál propouští světlo', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto(gameUrl('/?debug&quality=ultra&adapt=0&weather=cloudy&seed=1729&date=2026-07-15&hour=17.5'));
+  await waitForGame(page);
+  const { core, edge } = await page.evaluate(async () => {
+    window.__freeze(true);
+    const g = window.__game,
+      cloud = g.env.clouds,
+      sun = g.env.sunDir;
+    window.__view(45, 150, 55, 45 + sun.x * 100, 150 + sun.y * 100, 55 + sun.z * 100);
+    // Stejná posloupnost vzorků i historie jako v referenčním pohledu proti slunci.
+    cloud.valid = false;
+    cloud.frame = 0;
+    for (let i = 0; i < 8; i++) cloud.render(g.camera);
+    const t = cloud.targets.find((target) => target.texture === cloud.image.value);
+    async function patch(x) {
+      // Souřadnice výřezů v referenční vrstvě oblaků 320 × 180.
+      const bytes = await g.renderer.readRenderTargetPixelsAsync(
+        t,
+        Math.floor((x * t.width) / 320),
+        Math.floor((120 * t.height) / 180),
+        Math.max(1, Math.round((12 * t.width) / 320)),
+        Math.max(1, Math.round((12 * t.height) / 180)),
+      );
+      const pixels = new Float16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+      let light = 0,
+        opacity = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        light += (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+        opacity += pixels[i + 3];
+      }
+      const count = pixels.length / 4;
+      return { light: light / count, opacity: opacity / count };
+    }
+    return { core: await patch(152), edge: await patch(244) };
+  });
+  // Původní úplný výpočet v těchto výřezech pokryl 99,95 % a 82,2 % pozadí.
+  expect(core.opacity).toBeGreaterThan(0.988);
+  // Po posledním započteném kroku v tomto místě ještě prosvítá zlomek procenta pozadí.
+  expect(core.opacity).toBeLessThan(0.999);
+  expect(edge.opacity).toBeGreaterThan(0.7);
+  expect(edge.opacity).toBeLessThan(0.95);
+  expect(core.light).toBeGreaterThan(0.25);
+  expect(edge.light).toBeGreaterThan(core.light * 1.4);
+});
