@@ -74,4 +74,10 @@ Při pohledu shora si kamera ponechává seznam překážek a body průniku s mo
 
 V obou dvojicích jízd se frekvence shodla na 59,7 a 59,3 snímku/s. Kratší pauzy úklidu paměti se neprokázaly. Prošlo 786 testů JavaScriptu, 22 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Z kroku 3 následuje společný výpočet zorného pole při kontrole úlomků po nehodě. Zbývají také dočasné objekty v dalších částech herní smyčky, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Úklid úlomků
+
+Při úklidu 200 těles po dvaceti klesl počet výpočtů zorného pole z 1 100 na 10. U všech 340 zkušebních úlomků se při otáčení kamery shodovalo pořadí odebrání. [Měření úklidu](../E130/ulomky.md)
+
+Místně prošlo 787 testů JavaScriptu, 23 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Následuje příprava značek a zastávek pouze při překreslení minimapy. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
