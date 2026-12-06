@@ -30,9 +30,7 @@ Trsy mají podle výšky vlastní geometrii. Ve třech pohledech v Ultra zůstal
 
 ## Krok 2 · Stromy
 
-Blízké modely opadavých stromů, keřů a ovocných stromů používají test průhlednosti jen od prosince do února. Kresba listoví a kůry se počítá pouze tam, kde ji ovlivní příslušný druh povrchu, vzdálenost a nastavení efektů. Při stavbě vzdálených stromů odpadá kopírování geometrie čtyřúhelníku. V obou obdobích se shodují počty vykreslených trojúhelníků a volání ve stejných pohledech v Lochotínském parku a nad sídlištěm. [Měření a snímky stromů](../E130/stromy/mereni.md)
-
-V letním parku se samotné blízké stromy na M4 vykreslily za 0,328 místo 0,389 ms (−15,8 %). Při jízdě městem zůstalo 58,5 FPS. Počáteční nárůst času celého zimního pohledu z vrtulníku o 11,2 % se při střídání obou načtených verzí nepotvrdil (+0,1 %). Místně prošlo všech 775 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo osm cílených a všech patnáct základních scénářů. Ověření opadu a návratu listí prošlo také na softwarovém WebGPU.
+U blízkých opadavých stromů, keřů a ovocných stromů se test průhlednosti používá v zimě. Výpočet listoví a kůry respektuje povrch a vzdálenost. Při stavbě vzdálených stromů odpadá kopírování geometrie. V letním parku klesl čas GPU blízkých stromů z 0,389 na 0,328 ms, při jízdě městem zůstalo 58,5 FPS. Počáteční nárůst času celého zimního pohledu z vrtulníku o 11,2 % se při střídání verzí nepotvrdil (+0,1 %). [Měření, kontroly a snímky stromů](../E130/stromy/mereni.md)
 
 ## Krok 2 · Pouliční lampy
 
@@ -90,4 +88,10 @@ Při 7 200 čteních dvou ovladačů využily páčky jedno pracovní pole míst
 
 Prošlo 790 testů JavaScriptu, 28 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Následuje výběr nejbližších světlometů aut při noční jízdě. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Světlomety okolních aut
+
+Hra udržuje průběžný výběr nejvýše osmi vozů. V 1 200 polohách kamery se shodoval výběr, směry světel i vykreslované kužely. Při výběru ze 145 modelových aut klesl čas z 4,79–4,89 na 0,52–0,56 µs. [Měření a snímky světlometů](../E130/svetlomety/mereni.md)
+
+Prošlo 792 testů JavaScriptu, 17 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Následuje výběr pouličních lamp přímo z načtených dlaždic. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.

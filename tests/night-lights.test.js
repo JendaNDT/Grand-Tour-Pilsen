@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLUSTER_CONFIG, lightEdgeFade, nearestLights, windowSchedule } from '../src/world/night-lights.js';
+import { Group } from 'three/webgpu';
+import {
+  CLUSTER_CONFIG,
+  NightLights,
+  lightEdgeFade,
+  nearestLights,
+  windowSchedule,
+} from '../src/world/night-lights.js';
 
 test('večer svítí domácnosti, pracovní doba a zavření obchodu ve 20 hodin mají vlastní průběh', () => {
   const noon = windowSchedule(12),
@@ -43,4 +50,54 @@ test('mřížka ClusteredLighting má kapacitu pro husté osvětlení centra', (
   assert.ok(CLUSTER_CONFIG.tileSize <= 48);
   assert.ok(CLUSTER_CONFIG.zSlices >= 20);
   assert.ok(CLUSTER_CONFIG.maxLightsPerCluster >= 48);
+});
+
+test('světlomety obsadí nejbližší způsobilá auta a při shodě zůstane první v pořadí', () => {
+  const rig = new NightLights({}, new Group(), 0, 3);
+  try {
+    const car = (x, extra = {}) => ({ x, z: 0, mesh: { visible: true }, ...extra });
+    const camera = { x: 0, y: 0, z: 0 };
+    const a = car(-8),
+      b = car(8),
+      later = car(0, { y: 8 }),
+      close = car(2);
+    const player = car(0);
+    const traffic = [
+      car(60),
+      a,
+      b,
+      later,
+      close,
+      player,
+      car(0, { mode: 'parked' }),
+      car(1, { noLights: true }),
+      car(0, { mesh: { visible: false } }),
+      car(0, { intact: false }),
+    ];
+    const selected = rig.selectCars(traffic, camera, player);
+    assert.deepEqual(selected, [close, a, b]);
+    assert.deepEqual(rig.selectCars([later, b, a, close], camera, player), [close, later, b]);
+    const edge = car(144.999),
+      outside = car(145),
+      above = car(100, { y: 110 });
+    assert.equal(rig.selectCars([outside, above, edge], camera, player), selected);
+    assert.deepEqual(selected, [edge]);
+    assert.deepEqual(rig.selectCars([], camera, player), []);
+  } finally {
+    rig.dispose();
+  }
+});
+
+test('předvolba bez světlometů okolní auta vůbec neprochází', () => {
+  const rig = new NightLights({}, new Group(), 0, 0);
+  try {
+    const traffic = {
+      [Symbol.iterator]() {
+        throw Error('Seznam se neměl číst.');
+      },
+    };
+    assert.deepEqual(rig.selectCars(traffic, { x: 0, z: 0 }, null), []);
+  } finally {
+    rig.dispose();
+  }
 });

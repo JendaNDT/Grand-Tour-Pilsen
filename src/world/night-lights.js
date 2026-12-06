@@ -29,13 +29,17 @@ export function lightEdgeFade(dist, cutoff) {
   return 1 - t * t * (3 - 2 * t);
 }
 
+function lightDistanceSq(item, point) {
+  const x = item.lightX ?? item.x;
+  const z = item.lightZ ?? item.z;
+  return (x - point.x) ** 2 + (z - point.z) ** 2 + ((item.y ?? 0) - (point.y ?? 0)) ** 2;
+}
+
 export function nearestLights(entries, point, limit, range = Infinity) {
   const candidates = [];
   for (const item of entries) {
     if (item.intact === false) continue;
-    const x = item.lightX ?? item.x;
-    const z = item.lightZ ?? item.z;
-    const d = (x - point.x) ** 2 + (z - point.z) ** 2 + ((item.y ?? 0) - (point.y ?? 0)) ** 2;
+    const d = lightDistanceSq(item, point);
     if (d < range * range) candidates.push({ item, d });
   }
   candidates.sort((a, b) => a.d - b.d);
@@ -68,6 +72,8 @@ export class NightLights {
       this.group.add(light, light.target);
       return light;
     });
+    this.selectedCars = [];
+    this.carDistances = new Float64Array(this.cars.length);
     this.playerBeams = Array.from({ length: 2 }, () => {
       const light = new SpotLight(0xfff2d6, 0, 55, 0.4, 0.65, 2);
       light.visible = false;
@@ -81,8 +87,36 @@ export class NightLights {
     this.lastX = Infinity;
     this.lastZ = Infinity;
   }
+  selectCars(cars, point, playerCar) {
+    const selected = this.selectedCars;
+    const distances = this.carDistances;
+    const limit = distances.length;
+    if (!limit) return selected;
+    let count = 0;
+    let cutoff = 145 ** 2;
+    for (const car of cars) {
+      if (car === playerCar || car.mode === 'parked' || car.noLights || !car.mesh.visible || car.intact === false)
+        continue;
+      const d = lightDistanceSq(car, point);
+      if (!(d < cutoff)) continue;
+      // Do obsazeného pořadí posuneme jen vzdálenější vozy. Při shodě má přednost dřívější vůz.
+      let i = Math.min(count, limit - 1);
+      while (i > 0 && d < distances[i - 1]) {
+        selected[i] = selected[i - 1];
+        distances[i] = distances[i - 1];
+        i--;
+      }
+      selected[i] = car;
+      distances[i] = d;
+      if (count < limit) count++;
+      if (count === limit) cutoff = distances[limit - 1];
+    }
+    selected.length = count;
+    return selected;
+  }
   update(camera, chunks, cars, night, playerCar = null, fog = 0, rain = 0) {
     if (night < 0.035) {
+      this.selectedCars.length = 0;
       this.group.visible = false;
       this.cones?.hide();
       this.renderer.lighting = this.standard;
@@ -122,14 +156,7 @@ export class NightLights {
       light.position.set(lamp.lightX, lamp.y + lamp.height - 0.15, lamp.lightZ);
       light.intensity = night * (lamp.height > 7 ? 115 : 75) * lightEdgeFade(dist, this.poolCutoff);
     }
-    const nearest = this.cars.length
-      ? nearestLights(
-          cars.filter((c) => c !== playerCar && c.mode !== 'parked' && !c.noLights && c.mesh.visible),
-          point,
-          this.cars.length,
-          145,
-        )
-      : [];
+    const nearest = this.selectCars(cars, point, playerCar);
     for (let i = 0; i < this.cars.length; i++) {
       const light = this.cars[i],
         car = nearest[i];
@@ -161,6 +188,7 @@ export class NightLights {
     this.renderer.lighting = this.selected.length || nearest.length || playerLights ? this.clustered : this.standard;
   }
   dispose() {
+    this.selectedCars.length = 0;
     this.cones?.dispose();
     this.renderer.lighting = this.standard;
     this.group.removeFromParent();
