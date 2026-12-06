@@ -64,4 +64,10 @@ Auta, MHD a chodci vybírají okolní vozidla z buněk o straně 32 metrů. Při
 
 Při 40 fyzikálních autech klesl průměrný počet prověřených překážek na dotaz ze 122 na 7 a čas hledání o 33–35 %. Celková snímková frekvence kolísala. Prošlo všech 780 testů JavaScriptu a 25 prohlížečových scénářů včetně celé základní sady. Prošlo také sestavení, lint, formát, kontrola velikosti kódu a 65 testů Pythonu (jeden další vyžaduje úplný archiv).
 
-Z kroku 3 následuje úprava ukládání geometrie výjezdů z křižovatek v `exitSegments`. Současná paměť vytváří klíč i z průběžně proměnlivých vzdáleností a po zaplnění se celá vyprázdní. Pak zbývají dočasné objekty při letu a ve smyčce hry, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Geometrie výjezdů
+
+Při zaplnění paměti geometrie se přepíše jediný starší výjezd ve stejné skupině. Při dotazu se nevytváří textový klíč a rozměry pruhu i mezery zůstávají přesné. V minutě provozu na Klatovské připadlo v obou verzích na 24 413 dotazů 74 výpočtů geometrie. V zátěžové zkoušce s 2 200 různými výjezdy se současně používaný výjezd počítal jednou místo třikrát. [Měření a snímky výjezdů](../E130/vyjezdy/mereni.md)
+
+V obou měřeních špičky po úpravě bylo 59,8 snímku/s, původní verze dosáhla 59,8 a 50,6. Přínos pro celkovou plynulost se spolehlivě vyčíslit nepodařilo. Místně prošlo všech 784 testů JavaScriptu a 22 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Z kroku 3 následuje využití společné kreslicí plochy při načítání leteckých snímků terénu a ošetření již uvolněných snímků dlaždic. Cílem je omezit škubnutí při přeletu do nové oblasti. Zbývají také dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.

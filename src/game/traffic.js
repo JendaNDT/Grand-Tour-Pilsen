@@ -1,3 +1,4 @@
+import { ExitPathCache } from './exit-path-cache.js';
 import { junctionTraffic, nearbyTraffic, trafficInBounds } from './traffic-grid.js';
 import { sectionPose, TRANSIT_STOP_DECELERATION } from './transit-path.js';
 import { AI_STOP_DECELERATION } from './ai-driver.js';
@@ -13,9 +14,7 @@ const stopDistance = (distance, dt) => {
   const remaining = Math.max(0, distance);
   return Math.min(Math.sqrt(2 * STOP_DECELERATION * remaining), dt > 0 ? remaining / dt : Infinity);
 };
-const exitStart = {},
-  exitEnd = {},
-  crossingStart = {},
+const crossingStart = {},
   crossingEnd = {};
 const transitExitStart = {};
 const transitExitPath = Array.from({ length: 10 }, () => ({}));
@@ -981,32 +980,8 @@ export class Traffic {
   }
 
   exitSegments(edge, lane, start, end) {
-    const cache = (this.exitGeometry ??= new Map());
-    const key = [edge, lane, start, end].join(',');
-    if (cache.has(key)) return cache.get(key);
-    const path = { segments: [], minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
-    this.world.edgePoint(edge, start, lane, exitStart);
-    for (let s = start; s < end; s += 4) {
-      this.world.edgePoint(edge, Math.min(s + 4, end), lane, exitEnd);
-      const x = exitStart.x,
-        z = exitStart.z;
-      const dx = exitEnd.x - x,
-        dz = exitEnd.z - z,
-        length = Math.hypot(dx, dz);
-      if (length > 0.01) {
-        path.segments.push({ x, z, length, tx: dx / length, tz: dz / length });
-        path.minX = Math.min(path.minX, x - length);
-        path.maxX = Math.max(path.maxX, x + length);
-        path.minZ = Math.min(path.minZ, z - length);
-        path.maxZ = Math.max(path.maxZ, z + length);
-      }
-      exitStart.x = exitEnd.x;
-      exitStart.z = exitEnd.z;
-    }
-    // Geometrie silnice je stálá. Polohu a pohyb vozidel posuzujeme při každém dotazu.
-    if (cache.size >= 1024) cache.clear();
-    cache.set(key, path);
-    return path;
+    this.exitGeometry ??= new ExitPathCache();
+    return this.exitGeometry.get(this.world, edge, lane, start, end);
   }
 
   laneOccupied(car, edge, lane, start, end, others, extra) {
