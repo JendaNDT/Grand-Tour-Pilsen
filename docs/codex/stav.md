@@ -56,60 +56,54 @@ Při letu mezi náměstím a Bolevákem stačila pro čtení bloků jedna plocha
 
 Při pohledu shora si kamera ponechává seznam překážek a body průniku s mostovkami pro další snímek. Ve čtyřech místech se při 360 aktualizacích shodovaly překážky i přesné souřadnice zásahů. U neprázdných výsledků stačil jeden seznam místo 270 a tři body místo 360. [Měření a snímky kamery](../E130/kamera/mereni.md)
 
-V obou dvojicích jízd se frekvence shodla na 59,7 a 59,3 snímku/s. Kratší pauzy úklidu paměti se neprokázaly. Prošlo 786 testů JavaScriptu, 22 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+V obou dvojicích jízd se frekvence shodla na 59,7 a 59,3 snímku/s. Kratší pauzy úklidu paměti se neprokázaly.
 
 ## Krok 3 · Úklid úlomků
 
 Při úklidu 200 těles po dvaceti klesl počet výpočtů zorného pole z 1 100 na 10. U všech 340 zkušebních úlomků se při otáčení kamery shodovalo pořadí odebrání. [Měření úklidu](../E130/ulomky.md)
 
-Místně prošlo 787 testů JavaScriptu, 23 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
-
 ## Krok 3 · Minimapa
 
 Ve 180 aktualizacích při chůzi, jízdě autem a v tramvaji klesl počet příprav značek ze 180 na 90 a hledání zastávek ze 120 na 60. Všech 90 překreslení se shodovalo v obraze, značkách i bodech tras. [Měření minimapy](../E130/minimapa.md)
-
-Prošlo 787 testů JavaScriptu, 20 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
 ## Krok 3 · Směny MHD
 
 Při řízení linky hra projde oba seznamy překážek přímo. Při porovnání autobusu a tramvaje se ve všech 7 200 krocích shodovala rychlost, poloha i zásahy ochranné brzdy. Odpadlo 7 200 dočasných seznamů. [Měření směn](../E130/smeny.md)
 
-Prošlo 788 testů JavaScriptu, 20 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
-
 ## Krok 3 · Herní ovladač
 
 Při 7 200 čteních dvou ovladačů využily páčky jedno pracovní pole místo 28 800 a vstup zařízení dva záznamy místo 14 400. Výstupy i výběr aktivního ovladače se vždy shodovaly. [Měření ovladače](../E130/ovladac.md)
-
-Prošlo 790 testů JavaScriptu, 28 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
 ## Krok 3 · Světlomety okolních aut
 
 Hra udržuje průběžný výběr nejvýše osmi vozů. V 1 200 polohách kamery se shodoval výběr, směry světel i vykreslované kužely. Při výběru ze 145 modelových aut klesl čas z 4,79–4,89 na 0,52–0,56 µs. [Měření a snímky světlometů](../E130/svetlomety/mereni.md)
 
-Prošlo 792 testů JavaScriptu, 17 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
-
 ## Krok 3 · Pouliční lampy
 
 Při výběru přímo z dlaždic stačil pro 384 přepočtů jeden seznam. V každé poloze se v Ultra shodovalo pořadí všech 256 lamp, jas i kužely. [Měření a snímky náměstí](../E130/lampy-vyber/mereni.md)
 
-V Ultra klesl čas výběru z 61–62 na 29 µs. Prošlo 794 testů JavaScriptu, 17 scénářů v Chromiu, lint, formát a sestavení.
+V Ultra klesl čas výběru z 61–62 na 29 µs.
 
 ## Krok 3 · Barvy oblohy a mlhy
 
 Ve 4 320 přepočtech za jasna, v dešti a mlze se shodly všechny barvy. Počet nových objektů barvy klesl ze 43 200 na nulu. [Měření a snímky svítání](../E130/barvy-oblohy/mereni.md)
 
-Za ranní mlhy dosáhla nová verze 59,2 snímku/s, původní 59,5–59,6. Prošlo 794 testů JavaScriptu, 19 scénářů v Chromiu, lint, formát a sestavení.
+Za ranní mlhy dosáhla nová verze 59,2 snímku/s, původní 59,5–59,6.
 
 ## Krok 3 · Výška země při vystupování
 
 Na Wilsonově mostě, v tunelu a na střeše se shodlo všech 1 800 výsledných výšek. Stačilo sedm objektů Joltu místo 12 600. [Měření výstupu](../E130/vystup.md)
 
-Dotaz v modelu dvou podlaží zrychlil z 1,41–1,42 na 0,30–0,31 µs. Prošlo 795 testů JavaScriptu, 21 scénářů v Chromiu, lint, formát a sestavení.
+Dotaz v modelu dvou podlaží zrychlil z 1,41–1,42 na 0,30–0,31 µs.
 
 ## Krok 3 · Ukončení fyziky okolního provozu
 
 Hra po uložení postupu uvolní kolizní těla ve správě okolního provozu. Auto předané hráči má vlastního správce. [Měření při odchodu ze hry](../E130/konec-provozu.md)
 
-V zátěžové scéně klesl při odchodu počet těl okolního provozu ze 46 na nulu. Prošlo 797 testů JavaScriptu, 26 scénářů v Chromiu, lint, formát a sestavení.
+## Krok 3 · Ukončení fyziky MHD, dlaždic a vybavení ulic
 
-Následuje úklid fyzikálních těl vozů MHD včetně všech článků souprav. Zbývají správci vybavení ulic a dlaždic a ověření paměti.
+Hra při odchodu uvolní také těla všech článků MHD, kolizní sítě dlaždic, zábradlí, zátarasů, lamp a značek. Po odchodu zbyla místo 1 307 těles dvě, žádné nepatří těmto správcům. [Měření a kontroly](../E130/konec-fyziky.md)
+
+Prošlo 804 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošla paměťová zkouška E93 (s limitem 300 s jako na GitHubu), minutový otisk simulace, zastavení po chybě, šest zkoušek ukládání a všech 15 základních scénářů. Tři zkoušky ukládání (obnovení a předání mezi kartami) vypršely na limitu 90 s stejně i na revizi `b1312e7`.
+
+Zbývá z kroku 3 podle zadání ověřit alokace za snímek ve `vehicle.js` (tři místa s `filter` a `map`) a `ai-driver.js`. Pak následují kroky 4 a 5.
