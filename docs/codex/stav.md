@@ -50,4 +50,10 @@ Blízké modely opadavých stromů, keřů a ovocných stromů používají test
 
 V letním parku se samotné blízké stromy na M4 vykreslily za 0,328 místo 0,389 ms (−15,8 %). Při jízdě městem zůstalo 58,5 FPS. Počáteční nárůst času celého zimního pohledu z vrtulníku o 11,2 % se při střídání obou načtených verzí nepotvrdil (+0,1 %). Místně prošlo všech 775 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo osm cílených a všech patnáct základních scénářů. Ověření opadu a návratu listí prošlo také na softwarovém WebGPU.
 
-Z kroku 2 zbývají lampy. Následuje vypnutí automatického přepočtu polohy u nepohyblivých částí veřejného osvětlení se zkouškou ulomení a opravy. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.
+## Krok 2 · Pouliční lampy
+
+Na náměstí Republiky se u 4 504 lamp ve 128 načtených dlaždicích snížil počet přepočtů polohy pevných skupin a modelů z 256 na nulu za snímek. Výsledek platí pro den i noc. Po nárazu autem sloup zmizí i se světlem, po návratu zůstane poškozený a ve čtyři ráno se opraví. [Měření a snímky lamp](../E130/lampy/mereni.md)
+
+Při noční jízdě se příprava vešla do 6 ms v každém běhu, čas GPU kolísal nad 12 ms. V pevném nočním pohledu vyšlo GPU 6,20 → 6,27 ms. Prošlo všech 775 testů JavaScriptu, lint, formát, kontrola velikosti kódu, sestavení, devět cílených a patnáct základních scénářů. Náraz a oprava prošly i na softwarovém WebGPU.
+
+Krok 2 je hotový. Další je krok 3, který začíná prostorovým vyhledáváním okolních aut a vozů MHD. Při shodné vzdálenosti musí zůstat pořadí vozidel stejné, aby se nezměnil průběh simulace ve špičce.

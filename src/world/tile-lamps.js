@@ -238,6 +238,7 @@ export function buildLamps(world, ci) {
   const entries = world.lampsInTile(ci);
   if (!entries.length) return null;
   const poles = new THREE.Group();
+  poles.matrixAutoUpdate = false;
   const base = getLampGeometry();
   const geometry = new THREE.BufferGeometry();
   const sharedKeys = Object.keys(base.attributes);
@@ -258,6 +259,8 @@ export function buildLamps(world, ci) {
   geometry.setAttribute('aSpan', spanAttr);
   // Stožáry, nástěnné konzoly, podhledy i převěsná lanka v dlaždici sdílejí jediné vykreslovací volání.
   const batch = new THREE.InstancedMesh(geometry, getLampMaterial(), entries.length);
+  // Poloha i ulomení jednotlivé lampy se zapisují do matice instance.
+  batch.matrixAutoUpdate = false;
   const bounds = new THREE.Box3();
   const corner = new THREE.Vector3();
   for (let i = 0; i < entries.length; i++) {
