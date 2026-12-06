@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NEAR_TREE, nearTree, TREE_LOD_HEIGHT } from '../src/world/vegetation.js';
+import { PlaneGeometry } from 'three/webgpu';
+import { NEAR_TREE, nearTree, TREE_LOD_HEIGHT, updateTreeSeason, vegetationBatch } from '../src/world/vegetation.js';
 
 test('plný model stromu podle prostorové vzdálenosti od kamery (E114)', () => {
   assert.equal(NEAR_TREE, 150);
@@ -21,4 +22,54 @@ test('bez výšky kamery nebo s ?lodStromu=0 platí vodorovná vzdálenost (E114
   assert.ok(nearTree(149, 0));
   assert.ok(nearTree(10, 0, 300, false), 'výška se nezapočítá');
   assert.ok(!nearTree(151, 0, 0, false));
+});
+
+const trees = [0, 1, 2, 3].map((type) => ({ type, x: type * 3, y: 1, z: 0, rotation: 0.3, size: 1 }));
+const day = (date) => Date.parse(date) / 86400000;
+
+test('zimní opad funguje při startu i při změně data na načtených stromech', () => {
+  updateTreeSeason(day('2026-12-01'));
+  const tile = vegetationBatch(trees);
+  const [broadleaf, conifer, bush, fruit, far] = tile.meshes.map((mesh) => mesh.material);
+  assert.equal(broadleaf, bush);
+  assert.equal(broadleaf, fruit);
+  assert.notEqual(broadleaf, conifer);
+  const winterOpacity = broadleaf.opacityNode;
+  assert.ok(winterOpacity);
+  const start = broadleaf.version;
+  for (const [date, winter, transitions] of [
+    ['2027-02-28', true, 0],
+    ['2027-03-01', false, 1],
+    ['2027-06-17', false, 1],
+    ['2027-11-30', false, 1],
+    ['2027-12-01', true, 2],
+  ]) {
+    updateTreeSeason(day(date));
+    assert.equal(broadleaf.alphaTest, winter ? 0.5 : 0);
+    assert.equal(broadleaf.opacityNode, winter ? winterOpacity : null);
+    assert.equal(broadleaf.version, start + transitions);
+    assert.equal(conifer.alphaTest, 0);
+    assert.equal(far.alphaTest, 0.4);
+  }
+  tile.dispose();
+});
+
+test('vzdálené stromy převezmou čtyři vrcholy a dvě plošky a dlaždice je uvolní samostatně', (t) => {
+  const dispose = t.mock.method(PlaneGeometry.prototype, 'dispose');
+  const first = vegetationBatch(trees),
+    second = vegetationBatch(trees);
+  assert.equal(dispose.mock.callCount(), 2);
+  const a = first.meshes.at(-1).geometry,
+    b = second.meshes.at(-1).geometry;
+  assert.equal(a.index.count, 6);
+  assert.equal(a.attributes.position.count, 4);
+  assert.equal(a.attributes.uv, dispose.mock.calls[0].this.attributes.uv);
+  assert.notEqual(a.attributes.position, b.attributes.position);
+  const released = [];
+  a.addEventListener('dispose', () => released.push('první'));
+  b.addEventListener('dispose', () => released.push('druhá'));
+  first.dispose();
+  assert.deepEqual(released, ['první']);
+  second.dispose();
+  assert.deepEqual(released, ['první', 'druhá']);
 });

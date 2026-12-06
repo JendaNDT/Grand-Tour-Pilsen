@@ -44,4 +44,10 @@ Všechny štíty v jedné dlaždici se vykreslí jedním voláním, včetně rů
 
 Místně prošlo všech 773 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo jedenáct cílených scénářů, osm referenčních pohledů a patnáct základních scénářů. Dvě kontroly značek prošly i na softwarovém WebGPU.
 
-Z kroku 2 zbývají stromy a lampy. Následují listnaté stromy, u kterých zadání předepisuje omezit test průhlednosti na zimu a výpočty šumu podle podmínek materiálu. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.
+## Krok 2 · Stromy
+
+Blízké modely opadavých stromů, keřů a ovocných stromů používají test průhlednosti jen od prosince do února. Kresba listoví a kůry se počítá pouze tam, kde ji ovlivní příslušný druh povrchu, vzdálenost a nastavení efektů. Při stavbě vzdálených stromů odpadá kopírování geometrie čtyřúhelníku. V obou obdobích se shodují počty vykreslených trojúhelníků a volání ve stejných pohledech v Lochotínském parku a nad sídlištěm. [Měření a snímky stromů](../E130/stromy/mereni.md)
+
+V letním parku se samotné blízké stromy na M4 vykreslily za 0,328 místo 0,389 ms (−15,8 %). Při jízdě městem zůstalo 58,5 FPS. Počáteční nárůst času celého zimního pohledu z vrtulníku o 11,2 % se při střídání obou načtených verzí nepotvrdil (+0,1 %). Místně prošlo všech 775 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo osm cílených a všech patnáct základních scénářů. Ověření opadu a návratu listí prošlo také na softwarovém WebGPU.
+
+Z kroku 2 zbývají lampy. Následuje vypnutí automatického přepočtu polohy u nepohyblivých částí veřejného osvětlení se zkouškou ulomení a opravy. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.

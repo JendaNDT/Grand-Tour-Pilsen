@@ -89,3 +89,69 @@ test('E101 – efekty listoví reagují na přepínač v nastavení i parametr a
   });
   expect(errors).toEqual([]);
 });
+
+test('E130 – na stejném modelu listí v zimě opadne a na jaře znovu zakryje větve @webgpu', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 320 });
+  await page.goto(gameUrl('/?debug&quality=medium&view=350&adapt=0&date=2027-01-15&hour=10'));
+  await page.waitForFunction(() => window.__ready);
+  const result = await page.evaluate(async () => {
+    __freeze(true);
+    const g = __game;
+    const { renderer } = g;
+    // Oba typy pocházejí ze skutečných dávek načteného parku.
+    for (let i = 0; i < 30; i++) g.chunks.update(-865, -1496, 350, 40);
+    const trees = [...g.chunks.chunks.values()].flatMap((t) =>
+      (t.vegetation?.meshes ?? []).filter((m) => m.isInstancedMesh),
+    );
+    const single = (model) => new model.constructor(model.geometry, model.material, 1);
+    const deciduous = single(trees.find((m) => m.material.alphaTest === 0.5));
+    const evergreen = single(trees.find((m) => m.material.alphaTest === 0));
+    const scene = new g.scene.constructor();
+    scene.background = g.env.tint.clone().setRGB(1, 0, 1);
+    const camera = g.camera.clone();
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    const Target = g.postfx.scenePass.renderTarget.constructor;
+    const target = new Target(128, 128);
+    const previous = renderer.getRenderTarget();
+    const coverage = async (mesh) => {
+      mesh.geometry.computeBoundingSphere();
+      const { center, radius } = mesh.geometry.boundingSphere;
+      camera.position.copy(center);
+      camera.position.z += radius * 2.5;
+      camera.lookAt(center);
+      scene.add(mesh);
+      try {
+        renderer.render(scene, camera);
+        const data = await renderer.readRenderTargetPixelsAsync(target, 0, 0, 128, 128);
+        let covered = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) covered++;
+        return covered;
+      } finally {
+        scene.remove(mesh);
+      }
+    };
+    try {
+      renderer.setRenderTarget(target);
+      const samples = [];
+      for (const date of ['2027-01-15', '2027-06-17', '2027-12-01', '2028-03-01']) {
+        __setClock(date, 10);
+        samples.push([await coverage(deciduous), await coverage(evergreen)]);
+      }
+      return samples;
+    } finally {
+      renderer.setRenderTarget(previous);
+      target.dispose();
+      deciduous.dispose();
+      evergreen.dispose();
+    }
+  });
+  const [winter, summer, back, spring] = result;
+  expect(winter[0]).toBeGreaterThan(0);
+  expect(summer[0]).toBeGreaterThan(winter[0] * 2);
+  expect(back[0]).toBe(winter[0]);
+  expect(spring[0]).toBe(summer[0]);
+  expect(winter[1]).toBeGreaterThan(0);
+  expect(result.every(([, conifer]) => conifer === winter[1])).toBe(true);
+});
