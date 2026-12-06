@@ -129,3 +129,23 @@ test('atlasy terénu a fasád přebírají anizotropní filtrování předvolby'
   assert.equal(maps.barva.anisotropy, 2);
   setAtlasAnisotropy(1);
 });
+
+test('limit filtrování atlasu platí při načtení i po změně předvolby bez zbytečného nahrání', async () => {
+  const { layerAtlas, setAtlasAnisotropy } = await import('../src/world/layer-atlas.js');
+  const spec = { directory: 'terrain', columns: 1, rows: 1, layers: 1, sourceSide: 4, maxAnisotropy: 8 };
+  setAtlasAnisotropy(16);
+  try {
+    const { barva, normaly } = layerAtlas(spec, { barva: [128, 128, 128], normaly: [128, 128, 255] });
+    assert.deepEqual([barva.anisotropy, normaly.anisotropy], [8, 8]);
+    const version = normaly.version;
+    setAtlasAnisotropy(8);
+    assert.equal(normaly.version, version);
+    setAtlasAnisotropy(2);
+    assert.deepEqual([barva.anisotropy, normaly.anisotropy], [2, 2]);
+    assert.ok(normaly.version > version);
+    setAtlasAnisotropy(16);
+    assert.deepEqual([barva.anisotropy, normaly.anisotropy], [8, 8]);
+  } finally {
+    setAtlasAnisotropy(1);
+  }
+});

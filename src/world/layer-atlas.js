@@ -4,20 +4,24 @@ import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrappin
 
 // Anizotropní filtrování všech atlasů (šikmý pohled na zem a fasády). Nastavuje ho správce dlaždic
 // podle předvolby; atlasy vzniklé později převezmou poslední hodnotu.
-const atlasTextures = new Set();
+const atlasTextures = new Map();
 let atlasAnisotropy = 1;
 
 /** Nastaví anizotropní filtrování všem atlasům. Změna znovu nahraje data vrstev do grafické karty. */
 export function setAtlasAnisotropy(value) {
   atlasAnisotropy = Math.max(1, value || 1);
-  for (const tex of atlasTextures) {
-    if (tex.anisotropy === atlasAnisotropy) continue;
-    tex.anisotropy = atlasAnisotropy;
+  for (const [tex, limit] of atlasTextures) {
+    const effective = Math.min(atlasAnisotropy, limit);
+    if (tex.anisotropy === effective) continue;
+    tex.anisotropy = effective;
     tex.needsUpdate = true;
   }
 }
 
-export function layerAtlas({ directory, columns, rows, layers, sourceSide, side = sourceSide }, channels) {
+export function layerAtlas(
+  { directory, columns, rows, layers, sourceSide, side = sourceSide, maxAnisotropy = Infinity },
+  channels,
+) {
   const maps = {};
   for (const [name, neutral] of Object.entries(channels)) {
     const bytes = new Uint8Array(4 * layers);
@@ -27,9 +31,9 @@ export function layerAtlas({ directory, columns, rows, layers, sourceSide, side 
     tex.magFilter = LinearFilter;
     tex.minFilter = LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
-    tex.anisotropy = atlasAnisotropy;
+    tex.anisotropy = Math.min(atlasAnisotropy, maxAnisotropy);
     tex.needsUpdate = true;
-    atlasTextures.add(tex);
+    atlasTextures.set(tex, maxAnisotropy);
     maps[name] = tex;
   }
   async function read(name) {
