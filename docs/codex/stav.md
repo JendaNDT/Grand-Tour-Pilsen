@@ -70,4 +70,10 @@ Při zaplnění paměti geometrie se přepíše jediný starší výjezd ve stej
 
 V obou měřeních špičky po úpravě bylo 59,8 snímku/s, původní verze dosáhla 59,8 a 50,6. Přínos pro celkovou plynulost se spolehlivě vyčíslit nepodařilo. Místně prošlo všech 784 testů JavaScriptu a 22 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Z kroku 3 následuje využití společné kreslicí plochy při načítání leteckých snímků terénu a ošetření již uvolněných snímků dlaždic. Cílem je omezit škubnutí při přeletu do nové oblasti. Zbývají také dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Letecké snímky terénu
+
+Na pěti místech mezi náměstím a Bolevákem a při návratu se shodovaly masky zeleně i počty dlaždic se snímkem. Pro čtení bloků stačila jedna plocha místo 33. Pozdě načtený detail ulice vždy použije aktuální podklad. Po uvolnění snímku se ulice překreslí i bez něj. [Měření a fotografie](../E130/ortofoto/mereni.md)
+
+Za minutu letu dlouhého 3,85 km přečetly obě verze 19 bloků. Po úpravě bylo 59,1 snímku/s v obou letech, kratší pauzy úklidu paměti se neprokázaly. Prošlo 784 testů JavaScriptu, 25 scénářů v Chromiu, tři na softwarovém WebGPU, lint, formát, kontrola velikosti kódu a sestavení.
+
+Z kroku 3 následuje omezení dočasných objektů při hledání budov a mostů mezi hráčem a kamerou. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.

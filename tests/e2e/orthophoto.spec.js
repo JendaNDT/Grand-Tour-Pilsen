@@ -160,3 +160,78 @@ test('bez ortofota ani s ?zelen=0 se zeleň nekreslí (E112)', async ({ page }) 
   await page.waitForFunction(() => window.__ready);
   expect(await page.evaluate(() => window.__game.chunks.greenery)).toBe(false);
 });
+
+test('bloky ortofota sdílejí čtecí plochu a nepřebírají barvy přes průhledné body', async ({ page }) => {
+  await openPilot(page);
+  const result = await page.evaluate(async () => {
+    const source = new OffscreenCanvas(2, 1);
+    const ctx = source.getContext('2d');
+    ctx.fillStyle = '#00ff00';
+    ctx.fillRect(0, 0, 2, 1);
+    const first = source.transferToImageBitmap();
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(1, 0, 1, 1);
+    const second = source.transferToImageBitmap();
+    source.width = 1;
+    const small = source.transferToImageBitmap();
+    const seen = new Set();
+    const proto = OffscreenCanvasRenderingContext2D.prototype;
+    const original = proto.getImageData;
+    proto.getImageData = function (...args) {
+      seen.add(this.canvas);
+      return original.apply(this, args);
+    };
+    try {
+      const ortho = window.__game.chunks.orthophoto;
+      const green = ortho.readPixels(first);
+      const red = ortho.readPixels(second);
+      const empty = ortho.readPixels(small);
+      return { green: [...green], red: [...red], empty: [...empty], surfaces: seen.size };
+    } finally {
+      proto.getImageData = original;
+      for (const bitmap of [first, second, small]) bitmap.close();
+    }
+  });
+  expect(result).toEqual({
+    green: [0, 255, 0, 255, 0, 255, 0, 255],
+    red: [0, 0, 0, 0, 255, 0, 0, 255],
+    empty: [0, 0, 0, 0],
+    surfaces: 1,
+  });
+});
+
+test('překreslení ulice po uvolnění snímku použije základní podklad a pak nový snímek', async ({ page }) => {
+  await openPilot(page);
+  await expect.poll(async () => (await bakePilot(page)).applied, { timeout: 30000 }).toBeGreaterThan(0);
+  const result = await page.evaluate(() => {
+    const { world, chunks } = window.__game;
+    const ch = [...chunks.chunks.values()].find((c) => c.tex && c.orthoBitmap && chunks.landIndex.polys[c.ci]?.length);
+    const previous = ch.orthoBitmap,
+      version = ch.tex.version;
+    chunks.setOrthophotoEnabled(false);
+    // Detail ulice dorazí ještě před pravidelným překreslením dlaždice.
+    world.refreshStreetGround(ch.ci);
+    const state = {
+      ci: ch.ci,
+      closed: previous.width === 0,
+      fallback: ch.orthoBitmap === null,
+      uploaded: ch.tex.version > version,
+    };
+    chunks.setOrthophotoEnabled(true);
+    return state;
+  });
+  expect(result).toMatchObject({ closed: true, fallback: true, uploaded: true });
+  await expect
+    .poll(
+      async () => {
+        await bakePilot(page);
+        return page.evaluate((ci) => {
+          const { chunks } = window.__game,
+            ch = chunks.chunks.get(ci);
+          return !!ch?.orthoBitmap && ch.orthoBitmap === chunks.orthophoto.cache.get(ch.orthoTile.key);
+        }, result.ci);
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+});

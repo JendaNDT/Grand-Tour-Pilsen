@@ -212,10 +212,17 @@ export class Orthophoto {
   }
 }
 
-/** Body bloku ortofota jako RGBA (v prohlížeči přes plátno). */
+let pixelContext;
+
+/** Čtení probíhá synchronně, takže další blok může stejnou plochu hned přepsat. */
 function readBitmapPixels(bitmap) {
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  context.drawImage(bitmap, 0, 0);
-  return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  const { width, height } = bitmap;
+  pixelContext ??= new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
+  const canvas = pixelContext.canvas;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  // Přepsat i průhledné body předchozího snímku.
+  pixelContext.globalCompositeOperation = 'copy';
+  pixelContext.drawImage(bitmap, 0, 0);
+  return pixelContext.getImageData(0, 0, width, height).data;
 }
