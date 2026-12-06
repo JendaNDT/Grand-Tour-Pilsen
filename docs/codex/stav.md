@@ -94,4 +94,10 @@ Hra udržuje průběžný výběr nejvýše osmi vozů. V 1 200 polohách kamery
 
 Prošlo 792 testů JavaScriptu, 17 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Následuje výběr pouličních lamp přímo z načtených dlaždic. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Pouliční lampy
+
+Při výběru přímo z dlaždic stačil pro 384 přepočtů jeden seznam. V každé poloze se v Ultra shodovalo pořadí všech 256 lamp, jas i kužely. [Měření a snímky náměstí](../E130/lampy-vyber/mereni.md)
+
+V Ultra klesl čas výběru z 61–62 na 29 µs. Prošlo 794 testů JavaScriptu, 17 scénářů v Chromiu, lint, formát a sestavení.
+
+Následuje opakované využití barev při přepočtu denního osvětlení. Zbývá uvolňování fyzikálních prostředků a ověření paměti.

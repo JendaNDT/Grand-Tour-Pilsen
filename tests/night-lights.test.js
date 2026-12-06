@@ -101,3 +101,57 @@ test('předvolba bez světlometů okolní auta vůbec neprochází', () => {
     rig.dispose();
   }
 });
+
+test('lampy se vybírají napříč dlaždicemi podle polohy svítidla a při shodě podle pořadí', () => {
+  const rig = new NightLights({}, new Group(), 2, 0);
+  try {
+    const lamp = (x, extra = {}) => ({ x, z: 0, ...extra });
+    const first = lamp(-8),
+      second = lamp(8),
+      third = lamp(0, { y: 8 });
+    const span = lamp(900, { lightX: 2, lightZ: 0 });
+    const tile = (cx, entries) => ({ cx, cz: 0, lamps: { entries } });
+    const chunks = new Map([
+      [1, tile(-128, [first, second])],
+      [2, tile(128, [third, span, lamp(0, { intact: false })])],
+      [3, tile(600, [lamp(0)])],
+      [4, { cx: 0, cz: 0 }],
+    ]);
+    const point = { x: 0, y: 0, z: 0 };
+    const list = rig.selected;
+    rig.selectLamps(chunks, point);
+    assert.deepEqual(list, [span, first]);
+    chunks.delete(1);
+    rig.selectLamps(chunks, point);
+    assert.deepEqual(list, [span, third]);
+    span.intact = false;
+    const edge = lamp(439.99);
+    chunks.get(2).lamps.entries = [span, edge, lamp(440), lamp(0, { y: 440 })];
+    rig.selectLamps(chunks, point);
+    assert.deepEqual(list, [edge]);
+    chunks.clear();
+    rig.selectLamps(chunks, point);
+    assert.deepEqual(list, []);
+  } finally {
+    rig.dispose();
+  }
+});
+
+test('pořadí lamp odpovídá stabilnímu seřazení při plném i částečném výběru', () => {
+  const lamps = Array.from({ length: 112 }, (_, id) => ({ id, x: (id * 17) % 31, z: (id * 7) % 9 }));
+  const chunks = new Map(
+    [0, 1, 2, 3].map((i) => [i, { cx: 0, cz: 0, lamps: { entries: lamps.slice(i * 28, (i + 1) * 28) } }]),
+  );
+  for (const limit of [0, 1, 48, 128]) {
+    const rig = new NightLights({}, new Group(), limit, 0);
+    try {
+      for (const x of [0, 15, 450, -800, 4]) {
+        const point = { x, z: 0 };
+        rig.selectLamps(chunks, point);
+        assert.deepEqual(rig.selected, nearestLights(lamps, point, limit, 440));
+      }
+    } finally {
+      rig.dispose();
+    }
+  }
+});

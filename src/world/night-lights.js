@@ -35,6 +35,26 @@ function lightDistanceSq(item, point) {
   return (x - point.x) ** 2 + (z - point.z) ** 2 + ((item.y ?? 0) - (point.y ?? 0)) ** 2;
 }
 
+function fartherLamp(a, b) {
+  return a.d > b.d || (a.d === b.d && a.order > b.order);
+}
+
+// Nejdále ležící lampa je v kořeni haldy. Při shodě vyřazujeme později nalezenou.
+function siftLampDown(heap, index, length) {
+  const entry = heap[index];
+  for (let child = index * 2 + 1; child < length; child = index * 2 + 1) {
+    if (child + 1 < length && fartherLamp(heap[child + 1], heap[child])) child++;
+    if (!fartherLamp(heap[child], entry)) break;
+    heap[index] = heap[child];
+    index = child;
+  }
+  heap[index] = entry;
+}
+
+function buildLampHeap(heap, count) {
+  for (let i = Math.floor(count / 2) - 1; i >= 0; i--) siftLampDown(heap, i, count);
+}
+
 export function nearestLights(entries, point, limit, range = Infinity) {
   const candidates = [];
   for (const item of entries) {
@@ -83,9 +103,48 @@ export class NightLights {
     this.cones = lightConesAllowed(PARAMS) ? new LightCones(scene) : null;
     this.last = -Infinity;
     this.selected = [];
+    this.lampHeap = Array.from({ length: capacity }, () => ({ lamp: null, d: 0, order: 0 }));
     this.poolCutoff = 440;
     this.lastX = Infinity;
     this.lastZ = Infinity;
+  }
+  selectLamps(chunks, point) {
+    const heap = this.lampHeap;
+    const limit = heap.length;
+    if (!limit) return;
+    let count = 0;
+    let order = 0;
+    let cutoff = 440 ** 2;
+    for (const tile of chunks.values()) {
+      if (!tile.lamps || !(Math.hypot(tile.cx - point.x, tile.cz - point.z) < 600)) continue;
+      for (const lamp of tile.lamps.entries) {
+        if (lamp.intact === false) continue;
+        const d = lightDistanceSq(lamp, point);
+        if (!(d < cutoff)) continue;
+        const entry = count < limit ? heap[count] : heap[0];
+        entry.lamp = lamp;
+        entry.d = d;
+        entry.order = order++;
+        if (count < limit) {
+          count++;
+          if (count < limit) continue;
+          buildLampHeap(heap, count);
+        } else {
+          siftLampDown(heap, 0, count);
+        }
+        cutoff = heap[0].d;
+      }
+    }
+    if (count < limit) buildLampHeap(heap, count);
+    this.selected.length = count;
+    for (let i = count - 1; i >= 0; i--) {
+      const entry = heap[0];
+      this.selected[i] = entry.lamp;
+      entry.lamp = null;
+      heap[0] = heap[i];
+      heap[i] = entry;
+      siftLampDown(heap, 0, i);
+    }
   }
   selectCars(cars, point, playerCar) {
     const selected = this.selectedCars;
@@ -127,11 +186,7 @@ export class NightLights {
     const point = camera.position,
       now = performance.now();
     if (now - this.last >= 100 || Math.hypot(point.x - this.lastX, point.z - this.lastZ) > 3) {
-      const candidates = [];
-      for (const ch of chunks.values()) {
-        if (ch.lamps && Math.hypot(ch.cx - point.x, ch.cz - point.z) < 600) candidates.push(...ch.lamps.entries);
-      }
-      this.selected = nearestLights(candidates, point, this.lamps.length, 440);
+      this.selectLamps(chunks, point);
       if (this.selected.length >= this.lamps.length && this.selected.length > 0) {
         const edge = this.selected[this.selected.length - 1];
         const edgeDist = Math.hypot(
@@ -188,6 +243,7 @@ export class NightLights {
     this.renderer.lighting = this.selected.length || nearest.length || playerLights ? this.clustered : this.standard;
   }
   dispose() {
+    this.selected.length = 0;
     this.selectedCars.length = 0;
     this.cones?.dispose();
     this.renderer.lighting = this.standard;
