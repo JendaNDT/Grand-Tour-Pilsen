@@ -46,9 +46,7 @@ V mřížce o straně buňky 32 m klesl při 40 fyzikálních autech počet prov
 
 ## Krok 3 · Geometrie výjezdů
 
-Při zaplnění paměti geometrie se přepíše jediný starší výjezd ve stejné skupině. Při dotazu se nevytváří textový klíč a rozměry pruhu i mezery zůstávají přesné. V minutě provozu na Klatovské připadlo v obou verzích na 24 413 dotazů 74 výpočtů geometrie. V zátěžové zkoušce s 2 200 různými výjezdy se současně používaný výjezd počítal jednou místo třikrát. [Měření a snímky výjezdů](../E130/vyjezdy/mereni.md)
-
-V obou měřeních špičky po úpravě bylo 59,8 snímku/s, původní verze dosáhla 59,8 a 50,6. Přínos pro celkovou plynulost se spolehlivě vyčíslit nepodařilo. Místně prošlo všech 784 testů JavaScriptu a 22 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+Při 24 413 dotazech v minutě špičky se v obou verzích geometrie počítala 74krát. Mezi 2 200 různými výjezdy se současně používaný výjezd spočítal jednou místo třikrát. Přínos pro celkovou plynulost se spolehlivě vyčíslit nepodařilo. [Měření, snímky a kontroly výjezdů](../E130/vyjezdy/mereni.md)
 
 ## Krok 3 · Letecké snímky terénu
 
@@ -104,4 +102,10 @@ Ve 4 320 přepočtech za jasna, v dešti a mlze se shodly všechny barvy. Počet
 
 Za ranní mlhy dosáhla nová verze 59,2 snímku/s, původní 59,5–59,6. Prošlo 794 testů JavaScriptu, 19 scénářů v Chromiu, lint, formát a sestavení.
 
-Následuje opakované využití fyzikálního dotazu na výšku země při vystupování. Zbývá uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Výška země při vystupování
+
+Na Wilsonově mostě, v tunelu a na střeše se shodlo všech 1 800 výsledných výšek. Stačilo sedm objektů Joltu místo 12 600. [Měření výstupu](../E130/vystup.md)
+
+Dotaz v modelu dvou podlaží zrychlil z 1,41–1,42 na 0,30–0,31 µs. Prošlo 795 testů JavaScriptu, 21 scénářů v Chromiu, lint, formát a sestavení.
+
+Následuje uvolňování fyzikálních prostředků okolních vozidel při ukončení simulace. Zbývají další správci fyziky a ověření paměti.

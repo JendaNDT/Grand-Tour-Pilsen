@@ -10,6 +10,8 @@ import { layers } from './world.js';
 import { modernTheatreCollision } from '../world/modern-theatre.js';
 import { forgeRoofFaces } from '../world/mill.js';
 
+const EXIT_RAY_LENGTH = 1.7;
+
 function roof(emit, a, b, c) {
   if ((b[2] - a[2]) * (c[0] - a[0]) > (b[0] - a[0]) * (c[2] - a[2])) emit(a, b, c);
   else emit(a, c, b);
@@ -85,6 +87,8 @@ export function staticMeshBody(physics, triangles, layer = layers.STATIC, triang
 export class TileColliders {
   constructor(physics, world, data, debug, lamps, trafficFurniture) {
     this.physics = physics;
+    this.exitHeightQuery = physics.prepareExitHeightQuery();
+    this.exitHeightQuery.ray.mDirection.Set(0, -EXIT_RAY_LENGTH, 0);
     this.world = world;
     this.debug = debug;
     this.lamps = lamps;
@@ -167,24 +171,11 @@ export class TileColliders {
   // U dveří vozidla hledáme jen blízkou oporu, aby výstup nepřeskočil na jiné patro.
   exitHeight(x, z, y) {
     this.update(x, z);
-    const { Jolt, system } = this.physics;
-    const ray = new Jolt.RRayCast();
+    const { ray, hit, settings, filters } = this.exitHeightQuery;
     ray.mOrigin.Set(x, y + 0.7, z);
-    ray.mDirection.Set(0, -1.7, 0);
-    const hit = new Jolt.CastRayClosestHitCollisionCollector();
-    const settings = new Jolt.RayCastSettings();
-    const filters = [
-      new Jolt.BroadPhaseLayerFilter(),
-      new Jolt.SpecifiedObjectLayerFilter(layers.STATIC),
-      new Jolt.BodyFilter(),
-      new Jolt.ShapeFilter(),
-    ];
-    try {
-      system.GetNarrowPhaseQuery().CastRay(ray, settings, hit, ...filters);
-      return hit.HadHit() ? y + 0.7 - 1.7 * hit.mHit.mFraction : y;
-    } finally {
-      for (const object of [ray, hit, settings, ...filters]) Jolt.destroy(object);
-    }
+    hit.Reset();
+    this.physics.system.GetNarrowPhaseQuery().CastRay(ray, settings, hit, ...filters);
+    return hit.HadHit() ? y + 0.7 - EXIT_RAY_LENGTH * hit.mHit.mFraction : y;
   }
 
   update(x, z) {

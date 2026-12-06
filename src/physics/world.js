@@ -204,6 +204,24 @@ export class PhysicsWorld {
     this.system.SetContactListener(this.listener);
   }
 
+  // Dlaždice používají stejný dotaz po celou dobu života světa. Samostatné minihry ho nepotřebují.
+  prepareExitHeightQuery() {
+    if (this.exitHeightQuery) return this.exitHeightQuery;
+    const { Jolt } = this;
+    this.exitHeightQuery = {
+      ray: new Jolt.RRayCast(),
+      hit: new Jolt.CastRayClosestHitCollisionCollector(),
+      settings: new Jolt.RayCastSettings(),
+      filters: [
+        new Jolt.BroadPhaseLayerFilter(),
+        new Jolt.SpecifiedObjectLayerFilter(STATIC),
+        new Jolt.BodyFilter(),
+        new Jolt.ShapeFilter(),
+      ],
+    };
+    return this.exitHeightQuery;
+  }
+
   update(elapsed) {
     this.clock.advance(elapsed, this.step);
   }
@@ -232,6 +250,11 @@ export class PhysicsWorld {
   }
 
   dispose() {
+    if (this.exitHeightQuery) {
+      const { ray, hit, settings, filters } = this.exitHeightQuery;
+      for (const value of [ray, hit, settings, ...filters]) this.Jolt.destroy(value);
+      this.exitHeightQuery = null;
+    }
     for (const value of [this.furnitureImpulse, this.kinematicPosition, this.kinematicRotation])
       this.Jolt.destroy(value);
     this.Jolt.destroy(this.engine);
