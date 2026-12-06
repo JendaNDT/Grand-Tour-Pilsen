@@ -27,6 +27,12 @@ Po odchodu zůstala v nové verzi dvě tělesa, která nepatří žádnému z t�
 
 - Nové zkoušky v Node ověřují odstranění těles, vyprázdnění evidence a uvolnění každého pomocného objektu právě jednou při opakovaném volání i při zrušení celého světa. Pokrývají MHD, zábradlí se zátarasem, dlaždice, lampy a ohnutou značku.
 - Zkouška v prohlížeči po odchodu ověří všech šest skupin najednou a že uložená částka zůstala.
-- Prošlo všech 804 testů JavaScriptu, lint, formát, kontrola velikosti kódu a produkční sestavení.
-- V Chromiu s WebGPU na Linuxu prošla paměťová zkouška E93 (trojí cesta do Dobříva a zpět) s limitem 300 s jako na GitHubu, minutový otisk simulace, zastavení po chybě, šest zkoušek ukládání včetně nové a všech 15 základních scénářů. Při výchozím limitu 90 s paměťová zkouška vypršela v druhém kole, protože softwarové vykreslování je pomalé.
-- Tři zkoušky ukládání (obnovení stránky a dvě předání mezi kartami) vypršely na limitu 90 s stejně i na revizi `b1312e7` bez těchto úprav.
+- Prošlo všech 805 testů JavaScriptu, lint, formát, kontrola velikosti kódu a produkční sestavení.
+- V Chromiu s WebGPU na Linuxu prošla paměťová zkouška E93 (trojí cesta do Dobříva a zpět), minutový otisk simulace, zastavení po chybě, všech devět zkoušek ukládání včetně nové a 15 základních scénářů. Spouštěli jsme je s limitem 300 s jako na GitHubu. Při výchozím limitu 90 s paměťová zkouška vypršela v druhém kole, protože softwarové vykreslování je pomalé.
+- Tři zkoušky ukládání (obnovení stránky a dvě předání mezi kartami) vypršely na limitu 90 s stejně i na revizi `b1312e7` bez těchto úprav. S limitem 300 s prošly.
+
+## Čtení kol ve fyzice aut
+
+Ve `vehicle.js` se smyk, vzduch a počet dotyků kol počítají smyčkou místo `filter`, `map` a `reduce`. Auto tak v každém kroku fyziky nevytváří dočasná pole. Nová zkouška projede 300 kroků jízdy včetně zatáčení na plný plyn a v každém kroku porovná všechny tři hodnoty s původním zápisem. Zároveň ověří, že se nad poli kol už nevolají `filter`, `map`, `reduce` ani `every`. Otisk simulace po minutě jízdy zůstal beze změny.
+
+`ai-driver.js` jsme neupravili. Funkce `driveRoute` vrací malý objekt, který volající ukládá do `physical.input` a příště předává zpět. Jeho opětovné použití by mohlo přepsat vstup, který hra sdílí s hráčem při předání auta. Přínos by byl nepatrný, proto navrhujeme ponechat stávající stav.

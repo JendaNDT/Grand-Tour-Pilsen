@@ -104,6 +104,12 @@ Hra po uložení postupu uvolní kolizní těla ve správě okolního provozu. A
 
 Hra při odchodu uvolní také těla všech článků MHD, kolizní sítě dlaždic, zábradlí, zátarasů, lamp a značek. Po odchodu zbyla místo 1 307 těles dvě, žádné nepatří těmto správcům. [Měření a kontroly](../E130/konec-fyziky.md)
 
-Prošlo 804 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošla paměťová zkouška E93 (s limitem 300 s jako na GitHubu), minutový otisk simulace, zastavení po chybě, šest zkoušek ukládání a všech 15 základních scénářů. Tři zkoušky ukládání (obnovení a předání mezi kartami) vypršely na limitu 90 s stejně i na revizi `b1312e7`.
+Prošlo 805 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošla s limitem 300 s jako na GitHubu paměťová zkouška E93, minutový otisk simulace, zastavení po chybě, všech devět zkoušek ukládání a 15 základních scénářů. Při výchozím limitu 90 s vypršely tři zkoušky ukládání (obnovení a předání mezi kartami), stejně i na revizi `b1312e7`.
 
-Zbývá z kroku 3 podle zadání ověřit alokace za snímek ve `vehicle.js` (tři místa s `filter` a `map`) a `ai-driver.js`. Pak následují kroky 4 a 5.
+## Krok 3 · Čtení kol ve fyzice aut
+
+Smyk, vzduch a dotyky kol se ve fyzice auta počítají smyčkou, takže krok fyziky nevytváří dočasná pole. V 300 krocích jízdy se všechny tři hodnoty shodovaly s původním výpočtem a otisk simulace zůstal stejný. [Zkouška v `tests/physics-vehicle.test.js`](../../tests/physics-vehicle.test.js)
+
+`ai-driver.js` zůstal beze změny. Vrací malý objekt, který volající ukládá jako předchozí vstup řízení. Jeho opětovné použití by mohlo přepsat vstup sdílený s hráčem, přínos je přitom nepatrný. Navrhuji ho ponechat.
+
+Krok 3 je hotový. Následuje krok 4 (start, velikost hry a 2D mapa).
