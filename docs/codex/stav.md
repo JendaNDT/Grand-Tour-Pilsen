@@ -42,9 +42,7 @@ Krok 2 je hotový.
 
 ## Krok 3 · Vyhledávání okolního provozu
 
-Auta, MHD a chodci vybírají okolní vozidla z buněk o straně 32 metrů. Při shodě rozhoduje původní pořadí aut a článků souprav. Vyjíždějící autobus i vzdálený vůz dokončující odbočení mají nadále přednost za stejných podmínek. Při dvanácti porovnáních během minuty na Klatovské se do milimetru shodovaly polohy aut, MHD i chodců. Po minutě bylo ve hře 99 aut, 17 viditelných spojů a 25 chodců. [Měření a snímky provozu](../E130/provoz/mereni.md)
-
-Při 40 fyzikálních autech klesl průměrný počet prověřených překážek na dotaz ze 122 na 7 a čas hledání o 33–35 %. Celková snímková frekvence kolísala. Prošlo všech 780 testů JavaScriptu a 25 prohlížečových scénářů včetně celé základní sady. Prošlo také sestavení, lint, formát, kontrola velikosti kódu a 65 testů Pythonu (jeden další vyžaduje úplný archiv).
+V mřížce o straně buňky 32 m klesl při 40 fyzikálních autech počet prověřených překážek na dotaz ze 122 na 7 a čas hledání o 33–35 %. Polohy aut, MHD a chodců se ve 12 porovnáních na Klatovské shodly do milimetru. [Měření provozu, snímky a kontroly](../E130/provoz/mereni.md)
 
 ## Krok 3 · Geometrie výjezdů
 
@@ -100,4 +98,10 @@ Při výběru přímo z dlaždic stačil pro 384 přepočtů jeden seznam. V ka�
 
 V Ultra klesl čas výběru z 61–62 na 29 µs. Prošlo 794 testů JavaScriptu, 17 scénářů v Chromiu, lint, formát a sestavení.
 
-Následuje opakované využití barev při přepočtu denního osvětlení. Zbývá uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Barvy oblohy a mlhy
+
+Ve 4 320 přepočtech za jasna, v dešti a mlze se shodly všechny barvy. Počet nových objektů barvy klesl ze 43 200 na nulu. [Měření a snímky svítání](../E130/barvy-oblohy/mereni.md)
+
+Za ranní mlhy dosáhla nová verze 59,2 snímku/s, původní 59,5–59,6. Prošlo 794 testů JavaScriptu, 19 scénářů v Chromiu, lint, formát a sestavení.
+
+Následuje opakované využití fyzikálního dotazu na výšku země při vystupování. Zbývá uvolňování fyzikálních prostředků a ověření paměti.

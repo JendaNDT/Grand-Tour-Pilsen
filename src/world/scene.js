@@ -34,6 +34,25 @@ import { daylight, pageLook } from './daylight.js';
 const LOOK = pageLook();
 const stopColor = new THREE.Color();
 
+// Vstupní barvy palety se nemění. Mícháme až do barev, které čte vykreslovač.
+const skyPalette = {
+  horizonDay: new THREE.Color(0xc3dcee),
+  horizonDusk: new THREE.Color(0xf0a060),
+  horizonNight: new THREE.Color(0x121a2c),
+  overcastDay: new THREE.Color(0x9babb3),
+  overcastNight: new THREE.Color(0x202733),
+  topDay: new THREE.Color(0x3a7fd0),
+  topNight: new THREE.Color(0x050915),
+  sunDay: new THREE.Color(0xfff4e0),
+  sunDusk: new THREE.Color(0xff9a4a),
+  cloudDay: new THREE.Color(0xffffff),
+  cloudDusk: new THREE.Color(0xffc089),
+  cloudNight: new THREE.Color(0x1b2338),
+  shadeDay: new THREE.Color(0xaab6c6),
+  shadeDusk: new THREE.Color(0x8f6f6a),
+  shadeNight: new THREE.Color(0x0c1120),
+};
+
 // Přechod barev z daylight(): první barva a dvojice [barva, podíl] míchané jako Color.lerp.
 function blendStops(target, [first, ...stops]) {
   target.setHex(first);
@@ -188,34 +207,34 @@ export class Environment {
     env.colorGrade.value.fromArray(lutWeights(elev));
     env.morningFog.value = THREE.MathUtils.smoothstep(h, 4, 7) * (1 - THREE.MathUtils.smoothstep(h, 8, 10.5));
 
-    const hor = new THREE.Color(0xc3dcee)
-      .lerp(new THREE.Color(0xf0a060), dusk * 0.85)
-      .lerp(new THREE.Color(0x121a2c), 1 - day);
+    const overcast = Math.max(0, cloudCover.value - 0.41);
+    const horizon = env.sky.value
+      .copy(skyPalette.horizonDay)
+      .lerp(skyPalette.horizonDusk, dusk * 0.85)
+      .lerp(skyPalette.horizonNight, 1 - day)
+      .lerp(day > 0.5 ? skyPalette.overcastDay : skyPalette.overcastNight, overcast * 0.72);
     const { top, sun, cloud, shade } = this.skyColors;
     this.sky.sunPosition.value.copy(dir).multiplyScalar(450000);
     this.sky.showSunDisc.value = elev > -0.015 ? 1 : 0;
     this.skyColors.atmosphere.value = THREE.MathUtils.smoothstep(elev, -0.13, 0.02) * 0.58;
-    top.value.setHex(0x3a7fd0).lerp(new THREE.Color(0x050915), 1 - day);
+    top.value.copy(skyPalette.topDay).lerp(skyPalette.topNight, 1 - day);
     sun.value
-      .setHex(0xfff4e0)
-      .lerp(new THREE.Color(0xff9a4a), dusk)
+      .copy(skyPalette.sunDay)
+      .lerp(skyPalette.sunDusk, dusk)
       .multiplyScalar(elev > -0.05 ? 1 : 0.22);
     cloud.value
-      .setHex(0xffffff)
-      .lerp(new THREE.Color(0xffc089), dusk * 0.8)
-      .lerp(new THREE.Color(0x1b2338), 1 - day);
+      .copy(skyPalette.cloudDay)
+      .lerp(skyPalette.cloudDusk, dusk * 0.8)
+      .lerp(skyPalette.cloudNight, 1 - day);
     shade.value
-      .setHex(0xaab6c6)
-      .lerp(new THREE.Color(0x8f6f6a), dusk * 0.7)
-      .lerp(new THREE.Color(0x0c1120), 1 - day);
-    const overcast = Math.max(0, cloudCover.value - 0.41);
-    hor.lerp(new THREE.Color(day > 0.5 ? 0x9babb3 : 0x202733), overcast * 0.72);
+      .copy(skyPalette.shadeDay)
+      .lerp(skyPalette.shadeDusk, dusk * 0.7)
+      .lerp(skyPalette.shadeNight, 1 - day);
     if (this.scene.fog) {
-      this.scene.fog.color.copy(hor);
+      this.scene.fog.color.copy(horizon);
       this.scene.fog.near = QUALITY.view * 0.4 * (1 - 0.96 * weatherFog.value);
       this.scene.fog.far = QUALITY.view * (1 - 0.83 * weatherFog.value);
     }
-    env.sky.value.copy(hor);
     env.sunDir.value.copy(dir);
 
     const light = daylight({ elevation: elev, day, dusk, overcast }, LOOK);
