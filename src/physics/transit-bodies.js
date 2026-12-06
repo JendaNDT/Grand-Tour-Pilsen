@@ -10,6 +10,7 @@ export class TransitBodies {
     this.center = new Vector3();
     this.pos = new physics.Jolt.RVec3(0, 0, 0);
     this.rotation = new physics.Jolt.Quat(0, 0, 0, 1);
+    physics.managers.add(this);
   }
 
   remove(mesh, entry) {
@@ -18,6 +19,16 @@ export class TransitBodies {
     bodies.RemoveBody(id);
     bodies.DestroyBody(id);
     this.sections.delete(mesh);
+  }
+
+  // Každý článek soupravy má vlastní těleso, proto se ruší všechny zapsané skříně.
+  dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
+    for (const [mesh, entry] of this.sections) this.remove(mesh, entry);
+    physics.Jolt.destroy(this.pos);
+    physics.Jolt.destroy(this.rotation);
+    physics.managers.delete(this);
   }
 
   update(vehicles, focus, dt) {

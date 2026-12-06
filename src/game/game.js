@@ -74,7 +74,7 @@ export class Game {
 
   stopSimulation() {
     void this.renderer.setAnimationLoop(null).catch(console.error);
-    this.trafficBodies.dispose();
+    this.physics.disposeManagers();
   }
 
   get hour() {
