@@ -22,7 +22,7 @@ import {
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
-import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import { waterReflection } from './water-reflection.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -112,15 +112,8 @@ export class PostFX {
         this.effects.push(occlusion);
       }
       if (reflectWater) {
-        const mask = this.velocity.b;
-        const reflection = ssr(this.color, this.depth, this.normal, { camera, metalnessNode: mask });
-        reflection.resolutionScale = 0.5;
-        reflection.maxDistance.value = 85;
-        reflection.thickness.value = 0.8;
-        reflection.intensity.value = 0.55;
-        this.waterReflection = reflection;
-        this.effects.push(reflection);
-        lit = vec4(lit.rgb.add(reflection.rgb.mul(mask)), lit.a);
+        this.waterReflection = waterReflection(this.color, this.depth, this.normal, this.velocity.b, camera);
+        lit = vec4(lit.rgb.add(this.waterReflection), lit.a);
       }
       if (environment && contactShadowsAllowed(PARAMS)) {
         this.contactShadows = new ContactShadows(this.depth, camera, environment);

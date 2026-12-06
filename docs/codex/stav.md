@@ -39,8 +39,39 @@ V Ultra jsme na stejné verzi vystřídali běžné nastavení a adresu s `?ssr=
 | [Náměstí Republiky ve dne](../E130/pred/namesti-den.jpg) | 12,45 ms | 9,63 ms | −22,6 % |
 | [Wilsonův most nad řekou](../E130/pred/wilson.jpg) | 13,28 ms | 13,02 ms | −2,0 % |
 
-Na náměstí tedy samotné vypnutí této cesty ušetřilo 2,82 ms GPU ve zkoušeném pohledu. V navazující části kroku 1 omezit výpočet odrazů na pohledy s vodou. Pro kontrolu zachovat odraz u Wilsonova mostu a vyzkoušet návrat efektu po otočení kamery k řece. Zbývají také paprsky, kontaktní stíny, mraky a aktualizace barev podle zadání.
+Na náměstí tedy samotné vypnutí této cesty ušetřilo 2,82 ms GPU ve zkoušeném pohledu. Podle tohoto měření se jako první v kroku 1 řešily odrazy vody.
 
 Osm [výchozích snímků](../E130/pred/) pochází z `tools/reference_views.mjs`, s volbami Ultra a `--vzdy-jasno`. Místní podrobné záznamy jsou v `data-raw/E130/`. Zkoušky proběhly na jedné konfiguraci MacBooku. Telefon a další grafické čipy do této výchozí série nepatřily.
 
 Místně prošlo všech 764 testů JavaScriptu, lint, kontrola formátu i produkční sestavení. Z 66 testů Pythonu prošlo 65, jeden se automaticky přeskočil kvůli chybějícímu zdrojovému archivu města. Volba kvality měřicího nástroje je ověřena třemi skutečnými běhy špičky na každé předvolbě.
+
+## Krok 1 · Odrazy vody v Ultra
+
+Při ověření původní verze jsme u Wilsonova mostu přečetli masku vody i výsledek odrazů přímo z grafické karty. Maska zahrnula 342 464 pixelů hladiny při rozlišení 1 280 × 720, ale výstupní textura odrazů byla černá. Původní uzel SSR v three.js 0.187 při vytváření shaderu převáděl nezadanou drsnost na číslo a hlásil chybu. Dosavadní test uměl ověřit jen masku.
+
+Nový výpočet při skládání obrazu vyšle paprsek pouze z pixelu s viditelnou vodou. Hloubku, normály i barvu čte ze stejného snímku. Tím odpadl samostatný průchod přes obraz a samostatná textura odrazů. Dosah je 85 m. Zůstává možnost vypnutí pomocí `?ssr=0`. Nízká, střední a vysoká předvolba tento výpočet nezapínají.
+
+Na stejném MacBooku a s původním produkčním sestavením na druhém místním portu se zopakovala tři kola pevných pohledů v Ultra. Časy GPU jsou průměry tří mediánů podle stejného postupu jako při výchozím měření.
+
+| Pohled | Před úpravou | S opravou | Změna |
+| --- | ---: | ---: | ---: |
+| Náměstí Republiky | 12,56 ms | 9,68 ms | −23,0 % |
+| Wilsonův most | 14,11 ms | 11,97 ms | −15,2 % |
+
+U mostu byl první původní běh pomalejší (16,25 ms), další dva vyšly 12,98 a 13,11 ms. Všechna tři měření po úpravě byla rychlejší (11,86–12,12 ms). Srovnání zahrnuje i opravu chybějících odrazů ve výchozí verzi.
+
+| Ultra, medián P95 ze tří desetisekundových běhů | Příprava obrazu před → po | GPU před → po | FPS před → po |
+| --- | ---: | ---: | ---: |
+| Jízda autem | 7,4 → 7,1 ms | 20,97 → 14,61 ms | 58,4 → 58,4 |
+| Ranní Klatovská, 40 fyzikálních aut | 10,1 → 9,3 ms | 23,40 → 16,06 ms | 59,7 → 59,7 |
+
+Trasy, omezení obnovování displeje, počasí a výchozí podmínky odpovídají výchozímu měření nahoře. Přínos se projevil v době grafické práce. Obě zkoušky dál překračují rozpočet 12 ms GPU a 6 ms přípravy obrazu. V těchto dvou scénách byly fyzika a logika po úpravě v limitu.
+
+| Srovnání v Ultra | Před úpravou | Po úpravě |
+| --- | --- | --- |
+| Náměstí Republiky | [Původní náměstí](../E130/pred/namesti-den.jpg) | [Náměstí po úpravě](../E130/odrazy/namesti-den.jpg) |
+| Wilsonův most | [Původní hladina](../E130/pred/wilson.jpg) | [Hladina s odrazem mostu](../E130/odrazy/wilson.jpg) |
+
+V dalším dílu kroku 1 následují sluneční paprsky. Podle zadání se mají počítat v nižším rozlišení před časovým vyhlazením obrazu. Zbývají také kontaktní stíny, mraky a aktualizace barev.
+
+Místně prošlo všech 764 testů JavaScriptu, lint, kontrola formátu, kontrola velikosti kódu a produkční sestavení. V Chromiu prošlo 13 cílených scénářů (včetně čtyř předvoleb, osmi referenčních pohledů a fotorežimu) i všech 15 základních scénářů. Nová zkouška odrazů prošla také na softwarovém WebGPU. Porovná přímo vstupní a výstupní obraz při dvojím otočení od oblohy k řece. V prvním snímku po každém otočení musí najít skutečné odrazy na hladině, na suchých pixelech hlídá shodu obrazu a ověří vypnutí pomocí `?ssr=0`.
