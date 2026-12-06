@@ -50,9 +50,7 @@ Při 24 413 dotazech v minutě špičky se v obou verzích geometrie počítala 
 
 ## Krok 3 · Letecké snímky terénu
 
-Na pěti místech mezi náměstím a Bolevákem a při návratu se shodovaly masky zeleně i počty dlaždic se snímkem. Pro čtení bloků stačila jedna plocha místo 33. Pozdě načtený detail ulice vždy použije aktuální podklad. Po uvolnění snímku se ulice překreslí i bez něj. [Měření a fotografie](../E130/ortofoto/mereni.md)
-
-Za minutu letu dlouhého 3,85 km přečetly obě verze 19 bloků. Po úpravě bylo 59,1 snímku/s v obou letech, kratší pauzy úklidu paměti se neprokázaly. Prošlo 784 testů JavaScriptu, 25 scénářů v Chromiu, tři na softwarovém WebGPU, lint, formát, kontrola velikosti kódu a sestavení.
+Při letu mezi náměstím a Bolevákem stačila pro čtení bloků jedna plocha místo 33. Na pěti místech i při návratu se shodly masky zeleně a počty pokrytých dlaždic. Kratší pauzy úklidu paměti se neprokázaly. [Měření letu, fotografie a kontroly](../E130/ortofoto/mereni.md)
 
 ## Krok 3 · Překážky před kamerou
 
@@ -108,4 +106,10 @@ Na Wilsonově mostě, v tunelu a na střeše se shodlo všech 1 800 výsledných
 
 Dotaz v modelu dvou podlaží zrychlil z 1,41–1,42 na 0,30–0,31 µs. Prošlo 795 testů JavaScriptu, 21 scénářů v Chromiu, lint, formát a sestavení.
 
-Následuje uvolňování fyzikálních prostředků okolních vozidel při ukončení simulace. Zbývají další správci fyziky a ověření paměti.
+## Krok 3 · Ukončení fyziky okolního provozu
+
+Hra po uložení postupu uvolní kolizní těla ve správě okolního provozu. Auto předané hráči má vlastního správce. [Měření při odchodu ze hry](../E130/konec-provozu.md)
+
+V zátěžové scéně klesl při odchodu počet těl okolního provozu ze 46 na nulu. Prošlo 797 testů JavaScriptu, 26 scénářů v Chromiu, lint, formát a sestavení.
+
+Následuje úklid fyzikálních těl vozů MHD včetně všech článků souprav. Zbývají správci vybavení ulic a dlaždic a ověření paměti.

@@ -72,6 +72,11 @@ export class Game {
     if (DEBUG) window.__game = this;
   }
 
+  stopSimulation() {
+    void this.renderer.setAnimationLoop(null).catch(console.error);
+    this.trafficBodies.dispose();
+  }
+
   get hour() {
     return this.clock.hour;
   }

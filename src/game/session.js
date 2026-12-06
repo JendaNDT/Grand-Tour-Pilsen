@@ -3,12 +3,22 @@ import { acquireSaveLock } from './save-session.js';
 export function createSession($, loadText, startupFailed) {
   let departed = false;
   let canSave = true;
-  let channel, unlock, onLockLost, leaveGame;
-  const release = () => unlock?.();
+  let channel, unlock, onLockLost, leaveGame, stopGame;
+  const release = () => {
+    try {
+      stopGame?.();
+      stopGame = null;
+    } finally {
+      unlock?.();
+    }
+  };
   addEventListener('pagehide', () => {
     departed = true;
-    leaveGame?.();
-    release();
+    try {
+      leaveGame?.();
+    } finally {
+      release();
+    }
   });
   addEventListener('pageshow', (event) => {
     if (event.persisted) location.reload();
@@ -43,6 +53,7 @@ export function createSession($, loadText, startupFailed) {
   }
 
   function attach(game) {
+    stopGame = () => game.stopSimulation();
     game.saveEnabled = canSave;
     onLockLost = () => {
       game.saveEnabled = false;
@@ -67,5 +78,13 @@ export function createSession($, loadText, startupFailed) {
       };
   }
 
-  return { acquire, attach, bind, release };
+  return {
+    acquire,
+    attach,
+    bind,
+    release,
+    get departed() {
+      return departed;
+    },
+  };
 }

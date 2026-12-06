@@ -49,7 +49,7 @@ export class TrafficBodies {
     this.active = new Map();
     this.dynamic = new Map();
     this.owners = new Map();
-    physics.onVehicleContact = (first, second) => {
+    this.onVehicleContact = (first, second) => {
       const a = this.carForBody(first.GetID().GetIndexAndSequenceNumber());
       const b = this.carForBody(second.GetID().GetIndexAndSequenceNumber());
       if (a?.physical) a.physical.touchedVehicle = true;
@@ -63,6 +63,8 @@ export class TrafficBodies {
     this.euler = new Euler(0, 0, 0, 'YXZ');
     this.frame = 0;
     this.nearestRoad = {};
+    physics.onVehicleContact = this.onVehicleContact;
+    physics.managers.add(this);
   }
 
   removeProxy(key) {
@@ -96,6 +98,17 @@ export class TrafficBodies {
 
   removeCar(car) {
     this.takeCar(car)?.dispose();
+  }
+
+  dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
+    if (physics.onVehicleContact === this.onVehicleContact) physics.onVehicleContact = null;
+    for (const car of this.dynamic.keys()) this.removeCar(car);
+    for (const key of this.active.keys()) this.removeProxy(key);
+    physics.Jolt.destroy(this.pos);
+    physics.Jolt.destroy(this.rotation);
+    physics.managers.delete(this);
   }
 
   selectCars(game) {

@@ -156,3 +156,32 @@ test('po nečekaném zavření spojení IndexedDB stará karta nesmí zapsat', a
   }, key);
   expect(result).toEqual([false, 1150]);
 });
+
+test('odchod ze hry uloží postup a odstraní fyzikální těla okolního provozu', async ({ page }) => {
+  await page.goto(url());
+  await waitForGame(page);
+  await page.getByRole('button', { name: 'Hrát', exact: true }).click();
+  const before = await page.evaluate(() => {
+    window.__freeze(true);
+    const game = window.__game;
+    game.update(1 / 60);
+    const traffic = game.trafficBodies;
+    const bodies = () => game.physics.system.GetNumBodies();
+    game.money = 2345;
+    addEventListener('pagehide', () => {
+      sessionStorage.setItem('test-konec-provozu', JSON.stringify([bodies(), traffic.owners.size]));
+    });
+    return { bodies: bodies(), traffic: traffic.dynamic.size + traffic.active.size };
+  });
+  expect(before.traffic).toBeGreaterThan(0);
+  await page.goto('/data/sound-places.json');
+  const after = await page.evaluate(
+    (k) => ({
+      measured: JSON.parse(sessionStorage.getItem('test-konec-provozu')),
+      money: JSON.parse(localStorage.getItem(k)).money,
+    }),
+    key,
+  );
+  expect(after.measured).toEqual([before.bodies - before.traffic, 0]);
+  expect(after.money).toBe(2345);
+});

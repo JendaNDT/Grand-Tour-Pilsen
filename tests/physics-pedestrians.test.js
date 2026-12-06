@@ -46,8 +46,7 @@ test('kapsle do 80 m zaznamená průjezd auta, v jiném patře střet nenastane'
     frame();
     assert.equal(traffic.owners.size, 0);
   } finally {
-    physics.Jolt.destroy(traffic.pos);
-    physics.Jolt.destroy(traffic.rotation);
+    traffic.dispose();
     physics.dispose();
   }
 });
@@ -95,11 +94,10 @@ test('stojící auta, chodci a MHD vynechají pohyb kolizního tělesa a po doje
     assert.ok(Math.abs(traffic.active.get(ped).body.GetPosition().GetX() - ped.x) < 1e-6);
     assert.ok(Math.abs(transit.sections.get(mesh).body.GetPosition().GetX() - mesh.position.x) < 1e-6);
   } finally {
-    traffic.removeProxy(car);
-    traffic.removeProxy(ped);
+    traffic.dispose();
     const entry = transit.sections.get(mesh);
     if (entry) transit.remove(mesh, entry);
-    for (const value of [traffic.pos, traffic.rotation, transit.pos, transit.rotation]) physics.Jolt.destroy(value);
+    for (const value of [transit.pos, transit.rotation]) physics.Jolt.destroy(value);
     physics.dispose();
   }
 });

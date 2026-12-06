@@ -126,18 +126,21 @@ test('trvalá chyba zastaví snímky a po odchodu i načtení zachová postup', 
     const game = window.__game;
     const time = game.time;
     for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const trafficOwners = game.trafficBodies.owners.size;
     dispatchEvent(new PageTransitionEvent('pagehide'));
     return {
       untilFirstError: window.firstErrorAt - window.clickedPlayAt,
       dialogAfterErrors: window.dialogAfterErrors,
       time,
       later: game.time,
+      trafficOwners,
       pausedAudio: game.audio.paused,
       savingEnabled: game.saveEnabled,
       saveCalls: window.saveCalls,
       raw: localStorage.getItem(key),
     };
   }, SAVE_KEY);
+  expect(result.trafficOwners).toBe(0);
   expect(result.untilFirstError).toBeGreaterThanOrEqual(2900);
   expect(result.dialogAfterErrors).toEqual([false, false, true]);
   expect(result.time).toBeGreaterThan(0);

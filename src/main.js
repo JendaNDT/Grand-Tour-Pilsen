@@ -321,9 +321,10 @@ function bindPlayControls(game, state, rendering, syncMouseLock, initialCamera) 
 
 async function boot() {
   if (!(await session.acquire())) return;
+  const stopped = () => startupFailed || session.departed;
   refreshSavedGraphics();
-  const graphics = await setupRenderer(canvas, () => startupFailed);
-  if (!graphics || startupFailed) return;
+  const graphics = await setupRenderer(canvas, stopped);
+  if (!graphics || stopped()) return;
   const { renderer, rendering } = graphics;
   const [data, jolt] = await Promise.all([
     loadAll((p) => {
@@ -331,12 +332,12 @@ async function boot() {
     }),
     loadJolt(),
   ]);
-  if (startupFailed) return;
-  const physics = new PhysicsWorld(jolt);
+  if (stopped()) return;
   bar.style.width = '80%';
   loadText.textContent = 'Stavím město…';
   await new Promise((r) => setTimeout(r, 30));
-  if (startupFailed) return;
+  if (stopped()) return;
+  const physics = new PhysicsWorld(jolt);
   const game = new Game(renderer, data, physics);
   session.attach(game);
   const perf = DEBUG || PARAMS.get('adapt') !== '0' ? createFrameProfiler(game, { sampleEvery: DEBUG ? 1 : 16 }) : null;
@@ -351,8 +352,8 @@ async function boot() {
     game.setClock(PARAMS.get('date'), PARAMS.has('hour') ? +PARAMS.get('hour') : game.hour);
   }
 
-  const initialCamera = await warmup(game, renderer, canvas, loadText, bar, () => startupFailed);
-  if (startupFailed) return;
+  const initialCamera = await warmup(game, renderer, canvas, loadText, bar, stopped);
+  if (stopped()) return;
   canvas.style.visibility = '';
   $('loading').classList.add('hidden');
   $('menu-buttons').classList.remove('hidden');
@@ -380,7 +381,7 @@ async function boot() {
     confirmation,
   });
   await renderer.setAnimationLoop(loop);
-  if (startupFailed) {
+  if (stopped()) {
     game.saveEnabled = false;
     await renderer.setAnimationLoop(null);
     return;
