@@ -1143,3 +1143,78 @@ test('E79 – na Klatovské běžná stopa autobusu 39 zavede záď nad zebru', 
   });
   expect(result).toEqual({ warned: true, tailAfterWarning: true, cleared: true });
 });
+
+test('E130 – odlomený štít rychlostní značky vykreslí stejný symbol jako značka na sloupku @webgpu', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 320 });
+  await page.goto(gameUrl('/?debug&quality=medium&adapt=0&date=2026-11-09&hour=10'));
+  await page.waitForFunction(() => window.__ready);
+  const result = await page.evaluate(async () => {
+    __freeze(true);
+    const g = __game,
+      { renderer, trafficFurniture } = g;
+    const sign = g.world.meta.traffic.signs.find((s) => s.kind === 'speed' && s.speed === 30);
+    const ci = g.world.chunkIndex(sign.x, sign.z);
+    for (let i = 0; i < 80 && !g.chunks.chunks.get(ci)?.traffic; i++) {
+      g.chunks.update(sign.x, sign.z, 350, 100);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    const entries = g.world.traffic.chunks.get(ci);
+    const index = entries.signs.findIndex((s) => s.kind === 'speed' && s.speed === 30);
+    const faces = g.chunks.chunks.get(ci).traffic.group.children.filter((m) => m.geometry.getAttribute('signOffset'));
+    if (faces.length !== 1 || faces[0].count !== entries.signs.length)
+      throw Error('Štíty dlaždice nemají jednu společnou geometrii.');
+    trafficFurniture.load(ci);
+    const fixture = { ...trafficFurniture.nearby.get(entries.signs[index].breakableId), id: 'sign/zkouska-atlasu' };
+    trafficFurniture.scatter(fixture, { vx: 0, vz: 0 }, null);
+    const record = trafficFurniture.records.get(fixture.id);
+    // Oba štíty před stejnou kamerou. V dávce ostatní značky odsuneme stranou.
+    const standing = faces[0].clone();
+    const matrix = standing.matrix.clone().makeTranslation(100, 0, 0);
+    for (let i = 0; i < standing.count; i++) standing.setMatrixAt(i, matrix);
+    standing.setMatrixAt(index, matrix.identity());
+    standing.frustumCulled = false;
+    const fragment = record.pieces[1].mesh.children[0].clone();
+    fragment.matrixAutoUpdate = false;
+    fragment.matrix.identity();
+    const scene = new g.scene.constructor();
+    const camera = g.camera.clone();
+    camera.aspect = 1;
+    camera.position.set(0, 0, 1.1);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+    const Target = g.postfx.scenePass.renderTarget.constructor;
+    const target = new Target(128, 128);
+    const previous = renderer.getRenderTarget();
+    const picture = async (mesh) => {
+      scene.add(mesh);
+      renderer.render(scene, camera);
+      const data = await renderer.readRenderTargetPixelsAsync(target, 0, 0, 128, 128);
+      scene.remove(mesh);
+      return data;
+    };
+    try {
+      renderer.setRenderTarget(target);
+      const a = await picture(standing),
+        b = await picture(fragment);
+      let red = 0,
+        white = 0,
+        different = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (a[i] > a[i + 1] * 2 && a[i] > 60) red++;
+        if (Math.min(a[i], a[i + 1], a[i + 2]) > 200) white++;
+        if ([0, 1, 2, 3].some((k) => a[i + k] !== b[i + k])) different++;
+      }
+      return { red, white, different };
+    } finally {
+      renderer.setRenderTarget(previous);
+      target.dispose();
+      standing.dispose();
+      trafficFurniture.removeRecord(record);
+    }
+  });
+  expect(result.red).toBeGreaterThan(300);
+  expect(result.white).toBeGreaterThan(500);
+  expect(result.different).toBe(0);
+});

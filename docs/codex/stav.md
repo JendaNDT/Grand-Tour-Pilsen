@@ -38,4 +38,10 @@ Nízké, běžné a vysoké trsy mají vlastní geometrii. Ve třech pohledech v
 
 Ve dvou dvojicích jízd v Ultra zůstalo 58,5 FPS. Po úpravě činilo P95 času GPU 14,02–14,68 ms a přípravy 6,9–7,0 ms, obě hodnoty dál převyšují rozpočet. Místně prošlo všech 771 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo sedm cílených a všech patnáct základních scénářů. Tři zkoušky trávy prošly také na softwarovém WebGPU.
 
-Z kroku 2 zbývá atlas dopravních značek, stromy a lampy. Následuje atlas značek, který má snížit počet vykreslovacích volání na dlaždici. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.
+## Krok 2 · Atlas dopravních značek
+
+Všechny štíty v jedné dlaždici se vykreslí jedním voláním, včetně různých rychlostních omezení. Odlomený štít používá stejný symbol. Při odjezdu se uvolní data štítů, sloupků i světel dané dlaždice. Počet skutečných volání pro štíty na náměstí Republiky i na Klatovské klesl ze 16 na 4. V šesti pevných pohledech přibylo vinou společných prostorových mezí nejvýše 0,02 % trojúhelníků celé scény. Ve třech dvojicích měření ranní špičky čas přípravy i GPU dvakrát klesl a jednou vzrostl. V poslední dvojici bylo 57,1 → 57,2 FPS. [Měření a snímky značek](../E130/znacky/mereni.md)
+
+Místně prošlo všech 773 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo jedenáct cílených scénářů, osm referenčních pohledů a patnáct základních scénářů. Dvě kontroly značek prošly i na softwarovém WebGPU.
+
+Z kroku 2 zbývají stromy a lampy. Následují listnaté stromy, u kterých zadání předepisuje omezit test průhlednosti na zimu a výpočty šumu podle podmínek materiálu. Další kroky etapy se týkají provozu, paměti, startu hry, 2D mapy a závěrečného měření.
