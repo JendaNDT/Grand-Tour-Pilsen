@@ -130,7 +130,7 @@ vysvětlení. Záložní vykreslování WebGL 2 ani verze v enginu Godot už nej
   déšť, řeka, jez, vrtulník a hamr hrají nahrávky. V tunelu je ozvěna a projíždějící vozidlo
   při míjení sníží tón; obojí lze v nastavení vypnout. Odměna, neúspěch a objevení místa hrají
   nahrávky. Hlasitosti jsou vyvážené podle měření a v nastavení má každá skupina vlastní posuvník:
-  vozidla, nárazy a klakson, město a voda, hlášení zastávek, odměny. Nahrávky si můžeš přehrát ve [zvukové zkušebně](docs/E96.md) (adresa hry s `?zvuky`).
+  vozidla, nárazy a klakson, město a voda, hlášení zastávek, odměny. Nahrávky si můžeš přehrát ve [zvukové zkušebně](docs/E96.md) (adresa hry s `?zvuky`). Nahrávky navíc (kandidáti, 3,8 MB) se do nasazené hry nekopírují, zkušebna je nabízí jen ve vývojové verzi.
   U vody je slyšet tok nebo jez. U hamru zní mechanismus během práce kol. Zvuk lze vypnout v nastavení.
 - **Auta**: zaparkovaná i v provozu, osm typů, jízdní fyzika se smykem a poškozením. Od střední
   kvality mají oblou karoserii s podběhy, okny a ráfky, na nízké kvalitě zůstávají jednodušší.

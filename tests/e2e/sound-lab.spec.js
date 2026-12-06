@@ -24,6 +24,8 @@ test('E96 – zkušebna přehraje nahrávku a uloží výběr', async ({ page })
   await page.getByRole('button', { name: 'Siréna policie' }).click();
   const rows = page.locator('#candidate-rows tr');
   expect(await rows.count()).toBeGreaterThan(8);
+  // Nasazená hra balík kandidátů neobsahuje, zkušebna to má říct slovy místo tichého výpadku.
+  await expect(page.locator('#candidates-missing')).toBeVisible();
   await rows.first().getByRole('button').first().click();
   await expect(page.getByRole('status')).toContainText('Hraje:');
   await rows.first().getByRole('button', { name: 'ponechat' }).click();

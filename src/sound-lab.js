@@ -213,6 +213,8 @@ $('unlock').addEventListener('click', async () => {
     $('engine').hidden = false;
     if (samples.data) {
       $('candidates').hidden = false;
+      // Balík kandidátů se do nasazené hry nekopíruje (vite.config.js), jen do vývojové verze.
+      $('candidates-missing').hidden = Boolean(candidates.data);
       candidateRows();
     }
     saveChoices();
