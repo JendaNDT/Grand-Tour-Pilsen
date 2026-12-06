@@ -8,11 +8,7 @@ Revize `9a250af` obsahuje [výchozí měření na MacBooku, postup opakování a
 
 ## Krok 1 · Obrazové efekty a mraky
 
-- Odrazy vody v Ultra se počítají jen v pixelech hladiny. U Wilsonova mostu byl zároveň opraven chybějící odraz (`d64ec0a`).
-- Sluneční paprsky se počítají v polovičním rozlišení před časovým vyhlazením (`4f2e412`).
-- Kontaktní stíny zůstávají v plném rozlišení. Krok směrem ke slunci už nepotřebuje převádět každý vzorek mezi prostorem kamery a obrazem (`2796c62`).
-- Při propustnosti pod 1 % končí výpočet uvnitř hustého mraku (`68a2c96`).
-- Barevná tabulka při svítání a západu nyní sleduje součet změn od posledního přepočtu. Při přechodu na čistou denní, soumrakovou nebo noční tabulku se její barvy použijí přesně.
+Odrazy vody se v Ultra počítají jen v pixelech hladiny, paprsky v polovičním rozlišení. Kontaktní stíny zůstávají v plném rozlišení s levnějším vzorkováním. Výpočet uvnitř mraku končí pod 1 % propustnosti. Barevná tabulka při změnách denní doby sleduje změnu od posledního přepočtu.
 
 [Podrobná měření, omezení a snímky všech částí kroku 1](../E130/krok-1.md)
 
@@ -80,4 +76,10 @@ Při úklidu 200 těles po dvaceti klesl počet výpočtů zorného pole z 1 100
 
 Místně prošlo 787 testů JavaScriptu, 23 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Následuje příprava značek a zastávek pouze při překreslení minimapy. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Minimapa
+
+Ve 180 aktualizacích při chůzi, jízdě autem a v tramvaji klesl počet příprav značek ze 180 na 90 a hledání zastávek ze 120 na 60. Všech 90 překreslení se shodovalo v obraze, značkách i bodech tras. [Měření minimapy](../E130/minimapa.md)
+
+Prošlo 787 testů JavaScriptu, 20 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Následuje odstranění dočasné kopie seznamů překážek při řízení směny MHD. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.

@@ -443,7 +443,9 @@ export class Hud {
       });
       hud.prompt(html, actionLabel);
     }
-    // minimapa
+    // Zastávky a značky připravujeme až pro vykreslený snímek minimapy.
+    hud.frame++;
+    if (hud.frame % 2) return;
     if (game.mode === 'foot' || game.mode === 'transit') {
       game.transit.timetable.nearbyStopIndices(game.nearbyStops, f.x, f.z, 240);
     }
@@ -462,8 +464,6 @@ export class Hud {
 
   /** Minimapa: střed = hráč, nahoře = směr pohledu kamery. */
   minimap(px, pz, camYaw, heading, markers, route, walkRoute, bikeRoute) {
-    this.frame++;
-    if (this.frame % 2) return;
     this.tiles.budget = 1;
     const g = this.mm,
       S = this.el.minimap.width,
