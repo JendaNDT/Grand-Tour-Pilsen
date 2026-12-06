@@ -111,3 +111,63 @@ test('E102 – sluneční paprsky fungují proti nízkému slunci a reagují na 
   expect(await page.evaluate(() => Boolean(window.__game.postfx?.sunBeams))).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('E130 – paprsky se v polovičním rozlišení promítnou do aktuálního vstupu časového vyhlazení', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /GPUValidationError|THREE\.TSL:/i.test(m.text())) errors.push(m.text());
+  });
+  await page.setViewportSize({ width: 481, height: 321 });
+  // Izolujeme světlo paprsků od stínů, mlhy a odrazů, které také upravují vstup do TRAA.
+  await page.goto(gameUrl('/?debug&quality=high&adapt=0&ao=0&kontakty=0&fog=0&date=2026-07-15&hour=20.2'));
+  await waitForGame(page);
+  test.skip(
+    !(await page.evaluate(() => !!window.__game.postfx.temporal)),
+    'Na tomto adaptéru hra používá jiné vyhlazení.',
+  );
+  async function measure(facing) {
+    return page.evaluate(async (facing) => {
+      window.__freeze(true);
+      const g = window.__game,
+        fx = g.postfx,
+        d = g.env.sunDir;
+      window.__view(45, 5, 55, 45 + facing * d.x * 100, 5 + d.y * 100, 55 + facing * d.z * 100);
+      const original = fx.scenePass.renderTarget,
+        lit = fx.temporal.beautyNode.renderTarget;
+      const mask = fx.sunBeams.visibility.renderTarget;
+      async function pixels(t) {
+        const bytes = await g.renderer.readRenderTargetPixelsAsync(t, 0, 0, t.width, t.height);
+        return new Float16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+      }
+      const [before, after] = await Promise.all([pixels(original), pixels(lit)]);
+      let brighter = 0;
+      for (let i = 0; i < before.length; i += 4) {
+        if (after[i] - before[i] > 0.01) brighter++;
+      }
+      return {
+        brighter,
+        size: [mask.width, mask.height],
+        full: [original.width, original.height],
+        gain: fx.sunBeams.gain.value,
+      };
+    }, facing);
+  }
+  const first = await measure(1);
+  expect(first.gain).toBeGreaterThan(0.02);
+  expect(first.size).toEqual(first.full.map((side) => Math.floor(side / 2)));
+  expect(first.brighter).toBeGreaterThan(200);
+  expect((await measure(-1)).brighter).toBe(0);
+  await page.setViewportSize({ width: 397, height: 263 });
+  const returned = await measure(1);
+  expect(returned.full).not.toEqual(first.full);
+  expect(returned.size).toEqual(returned.full.map((side) => Math.floor(side / 2)));
+  expect(returned.brighter).toBeGreaterThan(200);
+  await page.evaluate(() => {
+    const toggle = document.getElementById('sun-beams');
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+  });
+  expect((await measure(1)).brighter).toBe(0);
+  expect(errors).toEqual([]);
+});

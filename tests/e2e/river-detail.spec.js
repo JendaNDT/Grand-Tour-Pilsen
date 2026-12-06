@@ -67,7 +67,7 @@ test('E130 – v Ultra se odraz objeví na hladině v prvním snímku po otočen
     if (m.type() === 'error' || /THREE\.TSL:|GPUValidationError/i.test(m.text())) errors.push(m.text());
   });
   // Bez dalších světelných efektů je rozdíl vstupu a výstupu tohoto průchodu právě odraz.
-  await page.goto(gameUrl('/?debug&quality=ultra&adapt=0&ao=0&kontakty=0&fog=0&date=2026-11-17&hour=10'));
+  await page.goto(gameUrl('/?debug&quality=ultra&adapt=0&ao=0&kontakty=0&fog=0&paprsky=0&date=2026-11-17&hour=10'));
   await page.waitForFunction(() => window.__ready);
   test.skip(!(await page.evaluate(() => !!window.__game.postfx?.velocity)), 'Adaptér neumí nezávislé míchání barev.');
   const view = reference.views.find((v) => v.id === 'wilson');

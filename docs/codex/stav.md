@@ -72,6 +72,20 @@ Trasy, omezení obnovování displeje, počasí a výchozí podmínky odpovídaj
 | Náměstí Republiky | [Původní náměstí](../E130/pred/namesti-den.jpg) | [Náměstí po úpravě](../E130/odrazy/namesti-den.jpg) |
 | Wilsonův most | [Původní hladina](../E130/pred/wilson.jpg) | [Hladina s odrazem mostu](../E130/odrazy/wilson.jpg) |
 
-V dalším dílu kroku 1 následují sluneční paprsky. Podle zadání se mají počítat v nižším rozlišení před časovým vyhlazením obrazu. Zbývají také kontaktní stíny, mraky a aktualizace barev.
+Po odrazech vody pokračuje krok 1 slunečními paprsky.
 
 Místně prošlo všech 764 testů JavaScriptu, lint, kontrola formátu, kontrola velikosti kódu a produkční sestavení. V Chromiu prošlo 13 cílených scénářů (včetně čtyř předvoleb, osmi referenčních pohledů a fotorežimu) i všech 15 základních scénářů. Nová zkouška odrazů prošla také na softwarovém WebGPU. Porovná přímo vstupní a výstupní obraz při dvojím otočení od oblohy k řece. V prvním snímku po každém otočení musí najít skutečné odrazy na hladině, na suchých pixelech hlídá shodu obrazu a ověří vypnutí pomocí `?ssr=0`.
+
+## Krok 1 · Sluneční paprsky
+
+Srovnávací verze je `d64ec0a`. Maska paprsků vzorkuje hloubku 16× na poloviční šířce i výšce (640 × 360 pro obraz 1 280 × 720). Hranici mezi oblohou a střechou nebo stromem určuje hloubka v plném rozlišení. Hra přidává světlo před časovým vyhlazením a při vypnutí v nastavení obnoví jeho historii. Při nulové síle se maska nepřepočítává. Nízká kvalita a adresa s `?paprsky=0` masku nevytvářejí.
+
+Na Apple M4 v Chromiu 159 jsme v Ultra zopakovali tři kola střídavých měření nástrojem `tools/measure_views_gpu.mjs`, 10 zahřívacích a 50 měřených snímků na pohled. Jasno, herní 15. 7. ve 20:12, náměstí Republiky, kamera [45, 5, 55]. Při pohledu k bodu [−45, 17,65, 13] byla síla paprsků 0,44. Průměr tří mediánů GPU klesl z 10,66 na 9,85 ms (−7,6 %). Při pohledu opačným směrem byla síla nula a časy vyšly 11,71 a 11,69 ms. Čísla platí pro celou scénu.
+
+Kontrolní jízda na 101 m (1 920 × 1 080, Ultra, kamera za autem, 17. 11. v 11:30, jasno) měla paprsky aktivní v přibližně 90 % snímků. Ve třech střídavých desetisekundových bězích každé verze byl medián P95 GPU 14,61 → 14,81 ms a přípravy obrazu 7,3 → 7,5 ms, průměrná frekvence 58,4 → 58,5 FPS. Cíl 12 ms GPU jízda nadále překračuje. Rozmezí jednotlivých P95 GPU se překrývají (13,50–16,06 ms před a 14,68–15,66 ms po úpravě).
+
+Ve Smetanových sadech se kamera během 45 snímků posunula o pět metrů s plynulou změnou směru, bez obnovení historie při pohybu. Slunce bylo mezi korunami stromů a paprsky zůstaly viditelné i na hranách siluet. [Náměstí před](../E130/paprsky/namesti-pred.jpg) · [Náměstí po](../E130/paprsky/namesti-po.jpg) · [Sady při pohybu před](../E130/paprsky/sady-pred.jpg) · [Sady při pohybu po](../E130/paprsky/sady-po.jpg)
+
+Prošlo 764 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo 22 cílených a všech 15 základních scénářů. Dvě zkoušky paprsků prošly i na softwarovém WebGPU. Nový test kontroluje skutečný příspěvek světla před vyhlazením, otočení, změnu velikosti okna a vypnutí. Zkouška odrazů má vypnuté paprsky, aby porovnávala výhradně světlo odražené z hladiny.
+
+Další částí kroku 1 jsou kontaktní stíny. Následují mraky a aktualizace barev.

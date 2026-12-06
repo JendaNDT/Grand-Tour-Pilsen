@@ -1,6 +1,6 @@
 // Čisté sluneční paprsky v obrazovém prostoru: lámou se o věže, domy a stromy proti obloze
 // a při jízdě nevrhají ostré pruhy přes karoserii auta (nečtou hrubou kaskádu stínů).
-import { Color, Vector3, Vector4 } from 'three/webgpu';
+import { Color, RedFormat, Vector3, Vector4 } from 'three/webgpu';
 import {
   Fn,
   If,
@@ -8,6 +8,7 @@ import {
   float,
   getScreenPositionFromClip,
   isBackgroundDepth,
+  rtt,
   screenCoordinate,
   smoothstep,
   uniform,
@@ -59,9 +60,16 @@ export class SunBeams {
     this.tint = uniform(new Color(0xffdf9e));
     this._forward = new Vector3();
     this._anchor = new Vector3();
+    this.visibility = rtt(this.sampleSky(), null, null, {
+      format: RedFormat,
+      depthBuffer: false,
+      resolutionScale: 0.5,
+      autoUpdate: false,
+    });
   }
 
   update() {
+    this.visibility.textureNeedsUpdate = false;
     if (!this.enabled || !this.environment) {
       this.gain.value = 0;
       return;
@@ -85,47 +93,49 @@ export class SunBeams {
       return;
     }
     this.gain.value = strength;
+    this.visibility.textureNeedsUpdate = true;
     if (this.environment.skyColors?.sun) {
       this.tint.value.copy(this.environment.skyColors.sun.value);
     }
   }
 
+  sampleSky() {
+    return Fn(() => {
+      const sunUV = getScreenPositionFromClip(this.sunClip).toVar();
+      const coord = uv().toVar();
+      const delta = sunUV.sub(coord).toVar();
+      const dist = delta.length();
+      // Měkký pokles se vzdáleností od slunce na obrazovce.
+      const radial = smoothstep(0, 0.96, dist).oneMinus();
+      // Prokládaný šum vyhladí 16 vzorků bez viditelných proužků.
+      const jitter = screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715)).fract().mul(52.9829189).fract();
+      const step = delta.mul(0.9 / STEPS).toVar();
+      const sampleUV = coord.add(step.mul(jitter)).toVar();
+      const acc = float(0).toVar();
+      const weight = float(1).toVar();
+      Loop(STEPS, () => {
+        const inside = sampleUV.x
+          .greaterThanEqual(0)
+          .and(sampleUV.x.lessThanEqual(1), sampleUV.y.greaterThanEqual(0), sampleUV.y.lessThanEqual(1));
+        If(inside, () => {
+          const d = this.depth.sample(sampleUV).r;
+          const sky = isBackgroundDepth(d).select(1, 0);
+          acc.addAssign(sky.mul(weight));
+        });
+        sampleUV.addAssign(step);
+        weight.mulAssign(0.9);
+      });
+      return vec4(acc.div(7.6).mul(radial), 0, 0, 1);
+    })();
+  }
+
   apply(image) {
-    const depth = this.depth;
-    const sunClip = this.sunClip;
-    const gain = this.gain;
-    const tint = this.tint;
     return Fn(() => {
       const out = image.rgb.toVar();
-      If(gain.greaterThan(0.0005), () => {
-        const sunUV = getScreenPositionFromClip(sunClip).toVar();
-        const coord = uv().toVar();
-        const delta = sunUV.sub(coord).toVar();
-        const dist = delta.length();
-        // Měkký pokles se vzdáleností od slunce na obrazovce.
-        const radial = smoothstep(0.96, 0.0, dist);
-        // Prokládaný šum vyhladí 16 vzorků bez viditelných proužků.
-        const jitter = screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715)).fract().mul(52.9829189).fract();
-        const step = delta.mul(0.9 / STEPS).toVar();
-        const sampleUV = coord.add(step.mul(jitter)).toVar();
-        const acc = float(0).toVar();
-        const weight = float(1).toVar();
-        Loop(STEPS, () => {
-          const inside = sampleUV.x
-            .greaterThanEqual(0)
-            .and(sampleUV.x.lessThanEqual(1), sampleUV.y.greaterThanEqual(0), sampleUV.y.lessThanEqual(1));
-          If(inside, () => {
-            const d = depth.sample(sampleUV).r;
-            const sky = isBackgroundDepth(d).select(1, 0);
-            acc.addAssign(sky.mul(weight));
-          });
-          sampleUV.addAssign(step);
-          weight.mulAssign(0.9);
-        });
-        // Nad siluetou domů a stromů necháme paprsky plně vyniknout, čistou oblohu zbytečně nepřepalujeme.
-        const hereSky = isBackgroundDepth(depth.sample(coord).r).select(0.45, 1.0);
-        const shaft = acc.div(7.6).mul(radial, gain, hereSky);
-        out.addAssign(tint.mul(shaft));
+      If(this.gain.greaterThan(0.0005), () => {
+        // Hranu střechy nebo stromu určuje původní hloubka i po zvětšení masky paprsků.
+        const hereSky = isBackgroundDepth(this.depth.sample(uv()).r).select(0.45, 1);
+        out.addAssign(this.tint.mul(this.visibility.r, this.gain, hereSky));
       });
       return vec4(out, image.a);
     })();

@@ -27,6 +27,7 @@ for (const quality of ['ultra', 'high', 'medium', 'low']) {
         supportsTargets,
         ambient,
         glow: Boolean(postfx.glow),
+        beams: Boolean(postfx.sunBeams),
         tables: postfx.luts.length,
         rays: Boolean(postfx.rays),
         air: postfx.air?.field.image.width,
@@ -42,6 +43,7 @@ for (const quality of ['ultra', 'high', 'medium', 'low']) {
     expect(frame.ambient).toEqual(temporal ? frame.size.map((size) => Math.round(size * 0.5)) : null);
     expect(frame.rays).toBe(false);
     expect(frame.glow).toBe(quality !== 'low');
+    expect(frame.beams).toBe(quality !== 'low');
     expect(frame.tables).toBe(3);
     expect(frame.air).toBe(256);
     expect(frame.oldFog).toBe(false);
