@@ -22,9 +22,7 @@ Ve čtyřech pevných pohledech včetně lesního svahu kolísal rozdíl času G
 
 ## Krok 2 · Tráva
 
-Nízké, běžné a vysoké trsy mají vlastní geometrii. Ve třech pohledech v Ultra zůstaly počty a rozmístění trsů stejné. Počet trojúhelníků porostu klesl o 63,5–64,3 %. Při zastavené kameře klesl přenos dat trávy z 1 460 200 bajtů za snímek na nulu. Na louce u Klabavy potřeboval přechod přes hranici 16m buňky a další dvě aktualizace dohromady 156 800 bajtů oproti původním 4 380 600. Čas GPU pro celý pevný pohled na louku klesl z 5,05 na 3,44 ms. [Měření a snímky trávy](../E130/trava/mereni.md)
-
-Ve dvou dvojicích jízd v Ultra zůstalo 58,5 FPS. Po úpravě činilo P95 času GPU 14,02–14,68 ms a přípravy 6,9–7,0 ms, obě hodnoty dál převyšují rozpočet. Místně prošlo všech 771 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu prošlo sedm cílených a všech patnáct základních scénářů. Tři zkoušky trávy prošly také na softwarovém WebGPU.
+Trsy mají podle výšky vlastní geometrii. Ve třech pohledech v Ultra zůstalo rozmístění stejné, trojúhelníků porostu ubylo o 63,5–64,3 %. Při zastavené kameře klesl přenos z 1 460 200 bajtů za snímek na nulu. U Klabavy klesl čas GPU pevného pohledu z 5,05 na 3,44 ms. Ve dvou dvojicích jízd v Ultra zůstalo 58,5 FPS, příprava i GPU přesahovaly rozpočet. [Měření, kontroly a snímky trávy](../E130/trava/mereni.md)
 
 ## Krok 2 · Atlas dopravních značek
 
@@ -82,4 +80,10 @@ Ve 180 aktualizacích při chůzi, jízdě autem a v tramvaji klesl počet pří
 
 Prošlo 787 testů JavaScriptu, 20 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
 
-Následuje odstranění dočasné kopie seznamů překážek při řízení směny MHD. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.
+## Krok 3 · Směny MHD
+
+Při řízení linky hra projde oba seznamy překážek přímo. Při porovnání autobusu a tramvaje se ve všech 7 200 krocích shodovala rychlost, poloha i zásahy ochranné brzdy. Odpadlo 7 200 dočasných seznamů. [Měření směn](../E130/smeny.md)
+
+Prošlo 788 testů JavaScriptu, 20 scénářů v Chromiu, lint, formát, kontrola velikosti kódu a sestavení.
+
+Následuje omezení dočasných objektů při čtení herního ovladače. Zbývají další dočasné objekty v herní smyčce, uvolňování fyzikálních prostředků a ověření paměti.

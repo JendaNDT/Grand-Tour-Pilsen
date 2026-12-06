@@ -192,3 +192,38 @@ test('release() nespadne, když směna končí za poslední zastávkou', () => {
   assert.equal(alighted, true);
   assert.equal(missionCleared, true);
 });
+
+test('ochranná brzda směny použije nejmenší odstup od chodce, auta i spoje MHD', () => {
+  const front = { x: 16, z: 8, tx: 1, tz: 0 };
+  const closer = { x: 24, z: 8, halfLen: 2.2 };
+  const farther = { x: 31, z: 8, halfLen: 3.2 };
+  const offRoute = [
+    { x: 21, z: 11 },
+    { x: 21, z: 8, y: 7 },
+    { x: 12, z: 8 },
+  ];
+  for (const isTram of [false, true]) {
+    const v = { x: 17, z: 8, y: 2, isTram, route: { length: 200, posAt: () => front } };
+    let pedestrian = Infinity;
+    const shifts = new Shifts({
+      world: { traffic: { pedestrianDistance: () => pedestrian, transitControl: () => null } },
+      hud: { toast() {} },
+    });
+    shifts.active = { index: 0, stops: [{ s: 100 }], safetyStops: 0, harsh: 0, offer: { last: 1 } };
+    function drive(nearby, cars) {
+      Object.assign(v, { v: 10, s: 0, shiftAccel: 0 });
+      shifts.drive(v, 1 / 60, { moveY: 1 }, 15, front, nearby, cars);
+      return shifts.active.gap;
+    }
+    assert.equal(drive([v, farther], [closer]), 4);
+    assert.equal(v.v, Math.sqrt(4 * 5.2));
+    assert.equal(drive([v, closer], [farther]), 4);
+    assert.equal(shifts.active.safetyStops, 1);
+    assert.equal(drive([v], offRoute), null);
+    assert.equal(shifts.active.protected, false);
+    pedestrian = 3.5;
+    assert.equal(drive([farther], [closer]), 2);
+    assert.equal(v.v, Math.sqrt(2 * 5.2));
+    assert.equal(shifts.active.safetyStops, 2);
+  }
+});

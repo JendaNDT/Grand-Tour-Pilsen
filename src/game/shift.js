@@ -8,6 +8,20 @@ import { escapeHtml } from '../util/html.js';
 const STOP_RANGE = 4.5;
 const STOP_SPEED = 0.28;
 
+function vehicleClearance(v, front, vehicles, clear) {
+  for (const other of vehicles) {
+    if (other === v || Math.abs((other.y ?? v.y) - v.y) > 2.8) continue;
+    const dx = other.x - front.x,
+      dz = other.z - front.z;
+    const along = dx * front.tx + dz * front.tz;
+    const across = Math.abs(dx * front.tz - dz * front.tx);
+    if (along > 0 && along < 45 && across < 1.55 + (other.radius ?? 1) * 0.35) {
+      clear = Math.min(clear, along - (other.halfLen ?? 1) - 1.8);
+    }
+  }
+  return clear;
+}
+
 // Zrychlení vozu ve směru kolejí nebo jízdního pruhu. Přilnavost omezuje sílu na obvodu kol.
 export function shiftMotion(speed, previousAccel, demand, emergency, tram, dt) {
   const adhesion = tram ? 0.24 : 0.62;
@@ -167,16 +181,8 @@ export class Shifts {
     v.shiftAccel = motion.accel;
     const ahead = v.route.posAt(v.s + 18, v.side, {});
     let clear = traffic.pedestrianDistance(front.x, front.z, ahead) - 1.5;
-    for (const other of [...nearby, ...cars]) {
-      if (other === v || Math.abs((other.y ?? v.y) - v.y) > 2.8) continue;
-      const dx = other.x - front.x,
-        dz = other.z - front.z;
-      const along = dx * front.tx + dz * front.tz;
-      const across = Math.abs(dx * front.tz - dz * front.tx);
-      if (along > 0 && along < 45 && across < 1.55 + (other.radius ?? 1) * 0.35) {
-        clear = Math.min(clear, along - (other.halfLen ?? 1) - 1.8);
-      }
-    }
+    clear = vehicleClearance(v, front, nearby, clear);
+    clear = vehicleClearance(v, front, cars, clear);
     const safeSpeed = Math.sqrt(Math.max(0, clear) * 5.2);
     run.gap = clear < Math.max(16, v.v ** 2 / 4 + 8) ? Math.max(0, Math.round(clear)) : null;
     if (v.v > Math.max(3.3, safeSpeed + 0.9) && !run.protected) {
