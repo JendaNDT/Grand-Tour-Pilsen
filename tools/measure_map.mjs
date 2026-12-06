@@ -45,7 +45,7 @@ url.searchParams.set('debug', '');
 if (!url.searchParams.has('seed')) url.searchParams.set('seed', 1729);
 if (work) {
   url.searchParams.set('adapt', args.includes('--adaptive') ? '1' : '0');
-  if (rush) url.searchParams.set('quality', 'high');
+  if (rush && !url.searchParams.has('quality')) url.searchParams.set('quality', 'high');
   if (!url.searchParams.has('date')) url.searchParams.set('date', rush || cabin ? '2026-11-09' : '2026-11-17');
   if (!url.searchParams.has('hour')) url.searchParams.set('hour', rush ? '7.5' : '10');
 }
