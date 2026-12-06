@@ -123,6 +123,9 @@ export async function changeGraphics(game, profile) {
 }
 
 export async function rebuildGraphics(game, profile) {
+  // Nízká předvolba nestahuje vrstvu stromů podle výšky (E130); vyšší si ji dotáhne dřív, než se
+  // cokoli zruší. Výpadek sítě přepnutí nezastaví, jen budou stromy jako na nízké.
+  if (PROFILES[profile]?.canopyPerChunk > 0) await game.world.ensureCanopy();
   game.postfx?.dispose();
   game.postfx = null;
   game.env.dispose();

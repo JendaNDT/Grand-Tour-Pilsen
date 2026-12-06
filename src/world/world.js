@@ -196,9 +196,10 @@ export class World {
     this.trees = data.trees;
     this._initTrees(data.trees);
     // E113: stromy podle výšky nad zemí a ortofota, výšky stromů z OSM.
-    this.canopy = data.canopyTrees
-      ? canopyIndex(data.canopyTrees, (x, z) => this.chunkIndex(x, z), this.cols * this.rows)
-      : null;
+    this.canopy = data.canopyTrees ? this._canopyIndex(data.canopyTrees) : null;
+    // Nízká předvolba vrstvu nestahuje (E130); při přepnutí na vyšší ji dotáhne ensureCanopy().
+    this.canopyLoader = data.canopyLoader ?? null;
+    this.canopyLoading = null;
     this.roadClosures = data.meta.roadClosures ?? [];
     this.closureChunks = new Map();
     for (const closure of this.roadClosures) {
@@ -274,6 +275,36 @@ export class World {
   /** Šířka zapsaná v mapě v metrech, 0 když chybí. */
   roadTaggedWidth(i) {
     return (this.roadSurfaceTable?.width[i] ?? 0) / 10;
+  }
+
+  _canopyIndex(pack) {
+    return canopyIndex(pack, (x, z) => this.chunkIndex(x, z), this.cols * this.rows);
+  }
+
+  /**
+   * Dotáhne vrstvu stromů podle výšky, kterou nízká předvolba nestahovala. Nikdy nevyhodí chybu:
+   * při výpadku sítě hra zůstane bez ní a příští přepnutí to zkusí znovu. Vrací, zda vrstva je.
+   */
+  async ensureCanopy() {
+    if (this.canopy || !this.canopyLoader) return Boolean(this.canopy);
+    if (this.canopyLoading) return this.canopyLoading;
+    this.canopyLoading = (async () => {
+      try {
+        const pack = await this.canopyLoader();
+        if (!pack) return false;
+        this.canopy = this._canopyIndex(pack);
+        this.canopyLoader = null;
+        return true;
+      } catch (error) {
+        console.warn('Vrstvu stromů podle výšky se nepodařilo dotáhnout.', error);
+        return false;
+      }
+    })();
+    try {
+      return await this.canopyLoading;
+    } finally {
+      this.canopyLoading = null;
+    }
   }
 
   chunkIndex(x, z) {
