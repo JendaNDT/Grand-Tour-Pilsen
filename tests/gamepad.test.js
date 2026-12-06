@@ -91,3 +91,32 @@ test('jiný ovladač převezme řízení vlastním novým stiskem po uvolnění 
   assert.equal(next.pressed, PAD.south);
   assert.equal(next.rt, 0);
 });
+
+test('páčka přepíše obě souřadnice i při návratu do mrtvé zóny', () => {
+  const out = [0, 0];
+  const previous = radialStick(0.5, -0.75);
+  assert.equal(radialStick(0.5, -0.75, out), out);
+  assert.deepEqual(out, previous);
+  assert.equal(radialStick(-0.19, 0, out), out);
+  assert.deepEqual(out, [0, 0]);
+  assert.ok(previous[0] > 0 && previous[1] < 0);
+});
+
+test('opakované čtení obou páček odděluje aktivní ovladač od druhého a zachová dřívější výstup', () => {
+  const reader = new GamepadReader();
+  const first = pad(0, [1, 0, 0, -1]);
+  const second = pad(1, [-1, 0, 0, 1]);
+  const frame = reader.poll([first, second], 0, 'car');
+  const raw = reader.active.raw;
+  assert.equal(reader.active.key, 0);
+  assert.deepEqual([frame.x, frame.ry], [1, -1]);
+  first.axes = [0, 1, -1, 0];
+  const next = reader.poll([first, second], 16, 'car');
+  assert.equal(reader.active.raw, raw);
+  assert.deepEqual([next.x, next.y, next.rx, next.ry], [0, -1, -1, 0]);
+  assert.deepEqual([frame.x, frame.ry], [1, -1]);
+  reader.poll([pad(0), pad(1)], 32, 'car');
+  const other = reader.poll([pad(0), second], 48, 'car');
+  assert.notEqual(reader.active.raw, raw);
+  assert.deepEqual([other.x, other.ry], [-1, 1]);
+});

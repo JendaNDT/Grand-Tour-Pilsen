@@ -1,3 +1,5 @@
+import { ExitPathCache } from './exit-path-cache.js';
+import { junctionTraffic, nearbyTraffic, trafficInBounds } from './traffic-grid.js';
 import { sectionPose, TRANSIT_STOP_DECELERATION } from './transit-path.js';
 import { AI_STOP_DECELERATION } from './ai-driver.js';
 import { pathClearance } from './ai-turn.js';
@@ -12,9 +14,7 @@ const stopDistance = (distance, dt) => {
   const remaining = Math.max(0, distance);
   return Math.min(Math.sqrt(2 * STOP_DECELERATION * remaining), dt > 0 ? remaining / dt : Infinity);
 };
-const exitStart = {},
-  exitEnd = {},
-  crossingStart = {},
+const crossingStart = {},
   crossingEnd = {};
 const transitExitStart = {};
 const transitExitPath = Array.from({ length: 10 }, () => ({}));
@@ -784,7 +784,7 @@ export class Traffic {
 
   turnInProgress(car, mine, others, sections = []) {
     const light = mine.control;
-    for (const other of others) {
+    for (const other of junctionTraffic(others, light.group)) {
       if (other === car || other.mode !== 'ai') continue;
       const active = other.junctionMovement;
       const state = other.trafficStop;
@@ -840,7 +840,7 @@ export class Traffic {
       }
     }
     // Linkový vůz se nesmí ocitnout čelem proti autu uprostřed kolejí.
-    return sections.find((section) => {
+    return junctionTraffic(sections, light.group).find((section) => {
       if (!this.crossesTransit(mine, section.control)) return false;
       // Skupina sahá i ke vzdáleným návěstidlům. Článek musí zasahovat do dráhy auta
       // nebo k ní dojet v brzdné dráze; pouhá příslušnost k téže skupině nestačí.
@@ -868,13 +868,14 @@ export class Traffic {
       const distance = Math.hypot(x - car.x, z - car.z) + car.halfLen + 2;
       gapTime = Math.max(gapTime, (Math.sqrt(speed * speed + 4 * distance) - speed) / 2 + 0.8);
     }
+    const radius = Math.max(34, 18 * gapTime);
     const priority = (other) => {
       if (other === car || other.mode === 'parked' || Math.abs(other.y - car.y) > 3) return false;
       const dx = x - other.x,
         dz = z - other.z,
         distance = Math.hypot(dx, dz);
       if (distance < 3.6) return true;
-      if (distance > Math.max(34, 18 * gapTime)) return false;
+      if (distance > radius) return false;
       if (car.edge !== undefined && other.edge === car.edge) return false;
       const speed = Math.hypot(other.vx || 0, other.vz || 0);
       // Pořadí příjezdu platí pro stejnou křižovatku. Vůz může čekat u předchozího vjezdu za námi.
@@ -892,7 +893,7 @@ export class Traffic {
       const closing = (dx * (other.vx || 0) + dz * (other.vz || 0)) / distance;
       return closing > 0.25 && distance / closing < gapTime;
     };
-    return others.some(priority) || extra.some(priority);
+    return nearbyTraffic(others, x, z, radius).some(priority) || nearbyTraffic(extra, x, z, radius).some(priority);
   }
 
   exitBlocked(car, control, others, extra) {
@@ -979,32 +980,8 @@ export class Traffic {
   }
 
   exitSegments(edge, lane, start, end) {
-    const cache = (this.exitGeometry ??= new Map());
-    const key = [edge, lane, start, end].join(',');
-    if (cache.has(key)) return cache.get(key);
-    const path = { segments: [], minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
-    this.world.edgePoint(edge, start, lane, exitStart);
-    for (let s = start; s < end; s += 4) {
-      this.world.edgePoint(edge, Math.min(s + 4, end), lane, exitEnd);
-      const x = exitStart.x,
-        z = exitStart.z;
-      const dx = exitEnd.x - x,
-        dz = exitEnd.z - z,
-        length = Math.hypot(dx, dz);
-      if (length > 0.01) {
-        path.segments.push({ x, z, length, tx: dx / length, tz: dz / length });
-        path.minX = Math.min(path.minX, x - length);
-        path.maxX = Math.max(path.maxX, x + length);
-        path.minZ = Math.min(path.minZ, z - length);
-        path.maxZ = Math.max(path.maxZ, z + length);
-      }
-      exitStart.x = exitEnd.x;
-      exitStart.z = exitEnd.z;
-    }
-    // Geometrie silnice je stálá. Polohu a pohyb vozidel posuzujeme při každém dotazu.
-    if (cache.size >= 1024) cache.clear();
-    cache.set(key, path);
-    return path;
+    this.exitGeometry ??= new ExitPathCache();
+    return this.exitGeometry.get(this.world, edge, lane, start, end);
   }
 
   laneOccupied(car, edge, lane, start, end, others, extra) {
@@ -1051,7 +1028,10 @@ export class Traffic {
       }
       return false;
     };
-    return others.some(inLane) || extra.some(inLane);
+    if (!path.segments.length) return false;
+    const occupied = (items) =>
+      trafficInBounds(items, path.minX, path.minZ, path.maxX, path.maxZ, car.radius + 0.15).some(inLane);
+    return occupied(others) || occupied(extra);
   }
 
   drivingLimit(car, dt, limit, others, extra, stopping, surfaceGrip = 1) {

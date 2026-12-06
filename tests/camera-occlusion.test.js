@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceOccluder, findCameraOccluders } from '../src/game/camera-occlusion.js';
+import { advanceOccluder, CameraOcclusionQuery, findCameraOccluders } from '../src/game/camera-occlusion.js';
 import { buildingMethods } from '../src/world/world-buildings.js';
 
 const point = (x, y, z = 5) => ({ x, y, z });
@@ -43,6 +43,46 @@ test('mostovka zakrývá hráče pod sebou, pohled nad vozovkou je volný', () =
   assert.equal(findCameraOccluders(w, point(19, 7.5), point(21, 22)).size, 0);
   w.bridgeRoads = [];
   assert.ok(findCameraOccluders(w, point(19, 0), point(21, 20)).has(null));
+});
+
+test('kamera drží nejbližší průnik každé mostovky a mezi pohledy sdílí pracovní body', () => {
+  const w = world();
+  w.bridgeSeg = [14, 8, 4, 6, 12].flatMap((y) => [19, 3, y, 19, 9, y, 3, 0]);
+  w.bridgeGrid.set(0, [0, 8, 16, 24, 32, 8]);
+  w.bridgeRoads = [37, 37, undefined, undefined, 37];
+  w.bridgeRails = [undefined, undefined, 37];
+  const query = new CameraOcclusionQuery();
+  const start = point(19, 0);
+  const end = point(21, 20);
+  const hits = query.find(w, start, end);
+  assert.deepEqual([...hits.keys()], ['r:37', 'l:37', null]);
+  const points = [...hits.values()];
+  assert.deepEqual(
+    points.map((p) => p.y),
+    [8, 4, 6],
+  );
+  assert.equal(new Set(points).size, 3);
+
+  const snapshot = findCameraOccluders(w, start, end);
+  assert.deepEqual(query.find(w, point(19, 21), point(21, 30)), new Map());
+  assert.equal(query.find(w, start, point(19, 20)), hits);
+  for (const [i, [id, hit]] of [...hits].entries()) {
+    assert.equal(hit, points[i]);
+    assert.equal(hit.x, 19);
+    assert.ok(snapshot.get(id).x > 19);
+  }
+});
+
+test('po vyčerpání značek kamera znovu najde i již navštívený dům a most', () => {
+  const w = world();
+  const query = new CameraOcclusionQuery();
+  const start = point(0, 0);
+  const end = point(21, 7);
+  const expected = findCameraOccluders(w, start, end);
+  assert.deepEqual([...expected.keys()], ['b:0', 'b:1', 'r:37']);
+  assert.deepEqual(query.find(w, start, end), expected);
+  query.visit = 65535;
+  assert.deepEqual(query.find(w, start, end), expected);
 });
 
 test('na hraně střechy se krytí krátce podrží a potom plynule obnoví', () => {

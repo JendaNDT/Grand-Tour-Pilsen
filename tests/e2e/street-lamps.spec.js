@@ -47,6 +47,7 @@ for (const mapped of [true, false]) {
         const wallSample = tile?.lamps?.entries?.find((l) => l.mount === 'wall');
         const wallHasBody = wallSample ? __game.lampBodies.bodies.has(wallSample.id) : false;
         return {
+          fixedTransforms: [tile?.lamps?.poles, batch, tile?.lamps?.pools].every((o) => o?.matrixAutoUpdate === false),
           imported: w.lampSurvey.size > 0,
           plzenMappedOnly: !w.lampSurveyPlzen || lamps.every((l) => !l.id.includes('.')),
           distance: Math.min(
@@ -63,6 +64,7 @@ for (const mapped of [true, false]) {
           mismatches,
         };
       });
+      expect(result.fixedTransforms).toBe(true);
       expect(result.imported).toBe(mapped);
       expect(result.plzenMappedOnly).toBe(true);
       expect(result.distance).toBeGreaterThanOrEqual(1.5);

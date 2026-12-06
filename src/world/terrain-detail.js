@@ -37,7 +37,7 @@ let atlases;
 function textures() {
   if (!atlases) {
     const maps = layerAtlas(
-      { directory: 'terrain', columns: 3, rows: 2, layers, sourceSide: 512 },
+      { directory: 'terrain', columns: 3, rows: 2, layers, sourceSide: 512, maxAnisotropy: 8 },
       { barva: [128, 128, 128], normaly: [128, 128, 255] },
     );
     atlases = { color: maps.barva, normal: maps.normaly };
@@ -133,7 +133,7 @@ export function blendClasses(codes, fx, fz) {
 /**
  * Uzly detailu terénu zblízka. mode podle terrainDetailMode(): 'puvodni' čte masku v bodě jako
  * před E106, 'zakladni' v bodě posunutém šumem, 'plny' navíc prolne dva druhy povrchu v pásu
- * kolem hranice a fotografii čte dvakrát v jiném měřítku a natočení, aby se neopakovala.
+ * kolem hranice. U převládajícího druhu střídá měřítka a natočení fotografie, aby se neopakovala.
  */
 export function terrainDetailNodes(camera, mode = 'puvodni', atlas = false, paths = false) {
   const maps = textures();
@@ -178,7 +178,9 @@ export function terrainDetailNodes(camera, mode = 'puvodni', atlas = false, path
       const natural = () =>
         full
           ? blendedLayers()
-          : layerInto(naturalAt(ground.add(jitter)).toVar(), tint, delta, maps, p, n, macro, false);
+          : layerInto(naturalAt(ground.add(jitter)).toVar(), tint, delta, maps, p, n, {
+              contrast: macro.mul(0.9).add(0.55),
+            });
       const blendedLayers = () => {
         const cell = ground.add(jitter).div(BLEND_LATTICE).sub(0.5).toVar();
         const base = cell.floor().toVar(),
@@ -209,11 +211,13 @@ export function terrainDetailNodes(camera, mode = 'puvodni', atlas = false, path
             weightB.assign(total[i]);
           });
         const blend = weightB.div(weightA.add(weightB).max(1e-4)).toVar();
-        layerInto(codeA, tint, delta, maps, p, n, macro, true);
+        // Při rovnosti vah si vrstvy vymění role. Natočený vzorek proto před středem přechodu plynule mizí.
+        const rotationWeight = macro.mul(smoothstep(0.35, 0.5, blend).oneMinus());
+        layerInto(codeA, tint, delta, maps, p, n, { rotationWeight });
         If(blend.greaterThan(0.001), () => {
           const tintB = vec3(0.5).toVar(),
             deltaB = vec3(0).toVar();
-          layerInto(codeB, tintB, deltaB, maps, p, n, macro, true);
+          layerInto(codeB, tintB, deltaB, maps, p, n);
           tint.assign(mix(tint, tintB, blend));
           delta.assign(mix(delta, deltaB, blend));
         });
@@ -311,9 +315,9 @@ function pathLayer(fieldTexture, fade, n) {
 
 /**
  * Barva a odchylka normály jedné vrstvy atlasu pro kód masky (0 = bez detailu). Na svazích
- * přes 35° se fotografie promítá ze tří stran. second: druhý vzorek proti opakování.
+ * přes 35° se fotografie promítá ze tří stran.
  */
-function layerInto(code, tint, delta, maps, p, n, macro, second) {
+function layerInto(code, tint, delta, maps, p, n, { rotationWeight, contrast } = {}) {
   If(code.greaterThan(0), () => {
     const layer = code
       .sub(1)
@@ -323,7 +327,7 @@ function layerInto(code, tint, delta, maps, p, n, macro, second) {
     const top = vec2(p.x, p.z.negate()).toVar();
     const cy = plane(maps.color, top).toVar(),
       ny = plane(maps.normal, top).xy.mul(2).sub(1).toVar();
-    if (second) {
+    if (rotationWeight) {
       const c = Math.cos(SECOND_ANGLE),
         s = Math.sin(SECOND_ANGLE);
       const turned = vec2(top.x.mul(c).sub(top.y.mul(s)), top.x.mul(s).add(top.y.mul(c)))
@@ -333,12 +337,15 @@ function layerInto(code, tint, delta, maps, p, n, macro, second) {
       // Odchylku normály druhého vzorku vrátíme do natočení prvního.
       const back = vec2(n2.x.mul(c).add(n2.y.mul(s)), n2.y.mul(c).sub(n2.x.mul(s)));
       // Průměr dvou nezávislých vzorků má menší kontrast; vyrovnáme ho podle podílu obou.
-      const spread = macro.mul(macro).add(macro.oneMinus().mul(macro.oneMinus())).sqrt();
-      cy.assign(mix(cy, plane(maps.color, turned), macro).sub(0.5).div(spread).add(0.5));
-      ny.assign(mix(ny, back, macro));
-    } else {
+      const spread = rotationWeight
+        .mul(rotationWeight)
+        .add(rotationWeight.oneMinus().mul(rotationWeight.oneMinus()))
+        .sqrt();
+      cy.assign(mix(cy, plane(maps.color, turned), rotationWeight).sub(0.5).div(spread).add(0.5));
+      ny.assign(mix(ny, back, rotationWeight));
+    } else if (contrast) {
       // Střední předvolba: jediný vzorek, velký šum mění jen sílu kontrastu.
-      cy.assign(cy.sub(0.5).mul(macro.mul(0.9).add(0.55)).add(0.5));
+      cy.assign(cy.sub(0.5).mul(contrast).add(0.5));
     }
     tint.assign(cy);
     delta.assign(vec3(ny.x, 0, ny.y.negate()));

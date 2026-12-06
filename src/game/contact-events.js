@@ -36,12 +36,14 @@ export function attachDamageEvents(game, physics) {
   physics.debris = new DebrisBudget(
     () => QUALITY.debris,
     (body) => {
-      matrix.multiplyMatrices(game.camera.projectionMatrix, game.camera.matrixWorldInverse);
-      view.setFromProjectionMatrix(matrix, game.camera.coordinateSystem, game.camera.reversedDepth);
       const p = body.GetPosition();
       sphere.center.set(p.GetX(), p.GetY(), p.GetZ());
       sphere.radius = body.GetShape().GetInnerRadius() + 3;
       return view.intersectsSphere(sphere);
+    },
+    () => {
+      matrix.multiplyMatrices(game.camera.projectionMatrix, game.camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(matrix, game.camera.coordinateSystem, game.camera.reversedDepth);
     },
   );
 

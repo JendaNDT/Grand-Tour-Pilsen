@@ -58,3 +58,31 @@ test('E17 – hra rozloží světlo z oblohy a po západu svítí měsíc', { ta
   expect(result.moon).toBeGreaterThan(0.5);
   expect(errors).toEqual([]);
 });
+
+test('barvy oblohy a mlhy se po návratu ke stejné hodině obnoví i při změně počasí @webgpu', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 280 });
+  await page.goto(gameUrl('/?debug&quality=low&adapt=0&fog=0&date=2026-11-17&hour=12&weather=rain'));
+  await page.waitForFunction(() => window.__ready);
+  const samples = await page.evaluate(() => {
+    const game = window.__game;
+    const { top, sun, cloud, shade } = game.env.skyColors;
+    function sample(hour) {
+      game.env.setHour(hour);
+      return [game.scene.fog.color, top.value, sun.value, cloud.value, shade.value].map((c) => c.getHexString());
+    }
+    const dawn = sample(7.25);
+    const noon = sample(12);
+    const midnight = sample(0);
+    const dawnAgain = sample(7.25);
+    game.setWeatherMode('clear');
+    return [dawn, noon, midnight, dawnAgain, sample(7.25)];
+  });
+  const dawn = ['73564a', '204b7e', 'ff9a4a', '9b7f6e', '5a5257'];
+  expect(samples).toEqual([
+    dawn,
+    ['b5cbda', '3a7fd0', 'fff4e0', 'ffffff', 'aab6c6'],
+    ['181f2f', '050915', '817b71', '1b2338', '0c1120'],
+    dawn,
+    ['8d6855', '204b7e', 'ff9a4a', '9b7f6e', '5a5257'],
+  ]);
+});

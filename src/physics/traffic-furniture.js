@@ -171,7 +171,7 @@ export class TrafficFurnitureBodies {
       let mesh;
       if (this.scene) {
         const part = fixture[name];
-        const fragment = trafficFragment(fixture, name);
+        const fragment = trafficFragment(this.world, fixture, name);
         fragment.position.set(part.x, part.y, part.z);
         fragment.rotation.y = part.yaw;
         mesh = new Group();

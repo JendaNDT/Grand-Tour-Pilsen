@@ -29,14 +29,20 @@ function axis(raw) {
   return Number.isFinite(raw) ? clamp(raw, -1, 1) : 0;
 }
 
-export function radialStick(rawX, rawY) {
+export function radialStick(rawX, rawY, out = [0, 0]) {
   const x = axis(rawX),
     y = axis(rawY);
   const length = Math.hypot(x, y);
   const deadZone = 0.19;
-  if (length <= deadZone) return [0, 0];
-  const scale = (Math.min(length, 1) - deadZone) / ((1 - deadZone) * length);
-  return [x * scale, y * scale];
+  if (length <= deadZone) {
+    out[0] = 0;
+    out[1] = 0;
+  } else {
+    const scale = (Math.min(length, 1) - deadZone) / ((1 - deadZone) * length);
+    out[0] = x * scale;
+    out[1] = y * scale;
+  }
+  return out;
 }
 
 export function trigger(button) {
@@ -44,13 +50,13 @@ export function trigger(button) {
   return clamp((raw - 0.05) / 0.95, 0, 1);
 }
 
-function sample(pad) {
+function sample(pad, raw, stick) {
   let buttons = 0;
   for (let b = 0; b < 16; b++) {
     if (pad.buttons[b]?.pressed || pad.buttons[b]?.value >= 0.55) buttons |= 1 << b;
   }
-  const [x, y] = radialStick(pad.axes[0], -pad.axes[1]);
-  const [rx, ry] = radialStick(pad.axes[2], pad.axes[3]);
+  const [x, y] = radialStick(pad.axes[0], -pad.axes[1], stick);
+  const [rx, ry] = radialStick(pad.axes[2], pad.axes[3], stick);
   const lt = trigger(pad.buttons[6]),
     rt = trigger(pad.buttons[7]);
   const motion = (x || y ? move : 0) | (rx || ry ? look : 0) | (lt ? brake : 0) | (rt ? gas : 0);
@@ -61,12 +67,21 @@ function sample(pad) {
     (Math.hypot(rx, ry) >= 0.13 ? look : 0) |
     (lt >= 0.13 ? brake : 0) |
     (rt >= 0.13 ? gas : 0);
-  return { buttons, motion, intent, x, y, rx, ry, lt, rt };
+  raw.buttons = buttons;
+  raw.motion = motion;
+  raw.intent = intent;
+  raw.x = x;
+  raw.y = y;
+  raw.rx = rx;
+  raw.ry = ry;
+  raw.lt = lt;
+  raw.rt = rt;
 }
 
 export class GamepadReader {
   constructor() {
     this.devices = new Map();
+    this.stick = [0, 0];
     this.repeat = new Map();
     this.active = undefined;
     this.context = undefined;
@@ -91,12 +106,13 @@ export class GamepadReader {
     for (const pad of pads) {
       if (!pad?.connected || pad.mapping !== 'standard') continue;
       const key = pad.index;
-      const raw = sample(pad);
       let record = this.devices.get(key);
       if (record?.id !== pad.id) {
-        record = { key, id: pad.id, buttons: 0, intent: 0, block: 0 };
+        record = { key, id: pad.id, buttons: 0, intent: 0, block: 0, raw: {} };
         this.devices.set(key, record);
       }
+      const raw = record.raw;
+      sample(pad, raw, this.stick);
       record.seen = this.frame;
       if (this.rearm || changed) record.block = raw.buttons | raw.motion;
       else record.block &= raw.buttons | raw.motion;
@@ -105,7 +121,6 @@ export class GamepadReader {
       if (!candidate && record.newIntent) candidate = record;
       record.intent = raw.intent;
       record.buttons = raw.buttons;
-      record.raw = raw;
       record.pressed = pressed;
       if (this.active === record) active = record;
     }

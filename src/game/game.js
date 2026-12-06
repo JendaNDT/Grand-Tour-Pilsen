@@ -72,6 +72,11 @@ export class Game {
     if (DEBUG) window.__game = this;
   }
 
+  stopSimulation() {
+    void this.renderer.setAnimationLoop(null).catch(console.error);
+    this.trafficBodies.dispose();
+  }
+
   get hour() {
     return this.clock.hour;
   }
@@ -127,7 +132,10 @@ export class Game {
     setFoliageEffects(this.foliageFxEnabled);
     if (this.postfx) {
       this.postfx.motion.value = this.motionEnabled;
-      if (this.postfx.sunBeams) this.postfx.sunBeams.enabled = this.sunBeamsEnabled;
+      if (this.postfx.sunBeams && this.postfx.sunBeams.enabled !== this.sunBeamsEnabled) {
+        this.postfx.sunBeams.enabled = this.sunBeamsEnabled;
+        this.postfx.resetHistory();
+      }
       if (this.postfx.contactShadows) this.postfx.contactShadows.enabled = this.atmosphereFxEnabled;
     }
     if (this.nightLights?.cones) {

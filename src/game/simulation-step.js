@@ -1,3 +1,4 @@
+import { beginTrafficQueries, endTrafficQueries } from './traffic-grid.js';
 import { allowed, currentActivity } from './player-state.js';
 import { gameplayPad, padActions, padCamera } from './gamepad-actions.js';
 import { activityPad } from './gamepad-activities.js';
@@ -13,11 +14,15 @@ import { latestWaterRipple, waterRipples } from '../world/water-optics.js';
 
 export function stepSimulation(game, dt) {
   const { physics } = game;
+  beginTrafficQueries(game.vehicles.cars);
   game.transit.update(dt, game.focus, game.vehicles.cars, game.mode === 'foot', game.clock, input);
   const start = DEBUG ? performance.now() : 0;
   game.cabin?.walk(dt, input.moveX, input.moveY);
   game.transitBodies.update(game.transit.vehicles, game.focus, dt);
+  beginTrafficQueries(game.vehicles.obstacles);
   game.trafficBodies.drive(game, dt);
+  endTrafficQueries(game.vehicles.obstacles);
+  endTrafficQueries(game.vehicles.cars);
   for (const h of game.helis) {
     if (!h.physical) continue;
     h.spinRotor(dt);
@@ -256,9 +261,13 @@ export function updateFrame(game, dt, elapsed) {
         heavy.push(point);
       }
     }
+    beginTrafficQueries(game.vehicles.cars);
+    beginTrafficQueries(obs);
     game.vehicles.update(dt, game.focus, game.camInfo, heavy);
+    endTrafficQueries(obs);
     game.driver?.render(game.physics.clock.alpha);
     game.peds.update(dt, game.focus, game.camInfo, game.vehicles.cars);
+    endTrafficQueries(game.vehicles.cars);
     game.jobs.update(dt);
     game.shifts.show();
     game.activities.update(dt);

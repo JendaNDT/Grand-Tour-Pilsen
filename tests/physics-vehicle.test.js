@@ -195,8 +195,7 @@ test('po přepnutí řízení i předání auta provozu se obnoví běžný moto
     assert.deepEqual(settings(), standard);
     assert.equal(traffic.takeCar(vehicle.car), vehicle);
   } finally {
-    Jolt.destroy(traffic.pos);
-    Jolt.destroy(traffic.rotation);
+    traffic.dispose();
     close();
   }
 });
@@ -616,8 +615,7 @@ test('zaparkované auto na příčném svahu zachová výšku a sklon při přec
     }
   } finally {
     traffic.removeCar(car);
-    Jolt.destroy(traffic.pos);
-    Jolt.destroy(traffic.rotation);
+    traffic.dispose();
     physics.dispose();
   }
 });
@@ -725,8 +723,7 @@ test('u stojícího vraku se při uspání a odjezdu vynuluje rychlost, pohybuj�
       assert.ok(moving ? car.vz > 0.3 : car.speed === 0);
     } finally {
       if (car.physical) traffic.removeCar(car);
-      Jolt.destroy(traffic.pos);
-      Jolt.destroy(traffic.rotation);
+      traffic.dispose();
       physics.dispose();
     }
   }
@@ -860,4 +857,46 @@ test('řidič hlídá blízkou překážku a dá přednost i autobusu za hranic�
   assert.ok(limit() < 6);
   manager.obstacles[0].x += 31;
   assert.equal(limit(), 18);
+});
+
+test('ukončení provozu uvolní jeho těla a pomocné objekty právě jednou a předané auto dál jezdí', (t) => {
+  const { car, vehicle, tick, close } = track('hatch');
+  const physics = vehicle.physics;
+  const traffic = new TrafficBodies(physics);
+  const otherCar = { ...car, x: 8 };
+  traffic.keepCar(vehicle);
+  assert.equal(traffic.takeCar(car), vehicle);
+  traffic.keepCar(new PlayerVehicle(physics, otherCar));
+  traffic.move(car, {}, 5, 0, 0, 0, 2, 1.5, 4, 1 / 60, layers.VEHICLE);
+  traffic.move(car, {}, 7, 0, 0, 0, 0.7, 1.8, 0.7, 1 / 60, layers.CHARACTER);
+  const count = physics.system.GetNumBodies();
+  const destroy = t.mock.method(Jolt, 'destroy');
+  try {
+    traffic.dispose();
+    traffic.dispose();
+    assert.equal(physics.system.GetNumBodies(), count - 3);
+    assert.deepEqual([traffic.owners.size, traffic.active.size, traffic.dynamic.size], [0, 0, 0]);
+    assert.equal(otherCar.physical, null);
+    assert.equal(physics.onVehicleContact, null);
+    for (const resource of [traffic.pos, traffic.rotation]) {
+      assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === resource).length, 1);
+    }
+    for (let i = 0; i < 60; i++) tick(1);
+    assert.ok(car.speed > 0.5);
+  } finally {
+    close();
+  }
+});
+
+test('ukončení světa uklidí zbývající provoz před zničením fyziky', (t) => {
+  const physics = new PhysicsWorld(Jolt);
+  const traffic = new TrafficBodies(physics);
+  traffic.move({ x: 0, z: 0 }, {}, 0, 0, 0, 0, 2, 1.5, 4, 1 / 60, layers.VEHICLE);
+  const destroy = t.mock.method(Jolt, 'destroy');
+  physics.dispose();
+  const order = destroy.mock.calls.map((call) => call.arguments[0]);
+  for (const resource of [traffic.pos, traffic.rotation]) {
+    assert.ok(order.includes(resource) && order.indexOf(resource) < order.indexOf(physics.engine));
+  }
+  assert.equal(traffic.owners.size, 0);
 });

@@ -22,7 +22,7 @@ import {
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
-import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import { waterReflection } from './water-reflection.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -32,7 +32,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { PARAMS, QUALITY } from '../config.js';
 import { env } from './materials.js';
-import { blendLutData, loadColorLuts, lutTexture } from './color-luts.js';
+import { blendLutData, loadColorLuts, lutTexture, lutUpdateDue } from './color-luts.js';
 import { makeAirPerspective } from './air-perspective.js';
 import { EyeAdaptation } from './exposure.js';
 import { temporalSharpness } from './image-quality.js';
@@ -85,20 +85,22 @@ export class PostFX {
     this.glow = null;
     this.luts = [];
     this.grade = null;
-    this.lastGrade = new THREE.Vector3(-1, -1, -1);
     this.air = PARAMS.get('fog') !== '0' ? makeAirPerspective(camera, world, QUALITY.view) : null;
     if (this.air) scene.fog = null;
     this.lastPosition = new THREE.Vector3();
     this.lastRotation = new THREE.Quaternion();
     this.hasPreviousCamera = false;
 
+    if (QUALITY.shadowCascades > 0 && environment && sunBeamsAllowed(PARAMS)) {
+      this.sunBeams = new SunBeams(this.depth, camera, environment);
+      this.effects.push(this.sunBeams.visibility);
+    }
     let image = this.color;
     if (QUALITY.shadowCascades >= 3 && independentBlending) {
       const reflectWater = QUALITY.name === 'ultra' && PARAMS.get('ssr') !== '0';
       this.scenePass.setMRT(buffers(reflectWater));
       this.normal = this.scenePass.getTextureNode('normal');
       this.velocity = this.scenePass.getTextureNode('velocity');
-      let lit = this.color;
       if (PARAMS.get('ao') !== '0') {
         const occlusion = ao(this.depth, this.normal, camera);
         occlusion.resolutionScale = 0.5;
@@ -108,30 +110,27 @@ export class PostFX {
         occlusion.useTemporalFiltering = true;
         this.ambientOcclusion = occlusion;
         const indirect = mix(1, occlusion.getTextureNode().r, 0.55);
-        lit = vec4(this.color.rgb.mul(indirect), this.color.a);
+        image = vec4(this.color.rgb.mul(indirect), this.color.a);
         this.effects.push(occlusion);
       }
       if (reflectWater) {
-        const mask = this.velocity.b;
-        const reflection = ssr(this.color, this.depth, this.normal, { camera, metalnessNode: mask });
-        reflection.resolutionScale = 0.5;
-        reflection.maxDistance.value = 85;
-        reflection.thickness.value = 0.8;
-        reflection.intensity.value = 0.55;
-        this.waterReflection = reflection;
-        this.effects.push(reflection);
-        lit = vec4(lit.rgb.add(reflection.rgb.mul(mask)), lit.a);
+        this.waterReflection = waterReflection(this.color, this.depth, this.normal, this.velocity.b, camera);
+        image = vec4(image.rgb.add(this.waterReflection), image.a);
       }
       if (environment && contactShadowsAllowed(PARAMS)) {
         this.contactShadows = new ContactShadows(this.depth, camera, environment);
-        lit = this.contactShadows.apply(lit);
+        image = this.contactShadows.apply(image);
       }
-      if (this.air) lit = this.air.color(lit, this.depth);
-      if (lit !== this.color) {
-        lit = convertToTexture(lit);
-        this.effects.push(lit);
+    }
+    if (this.air) image = this.air.color(image, this.depth);
+    if (this.sunBeams) image = this.sunBeams.apply(image);
+
+    if (this.velocity) {
+      if (image !== this.color) {
+        image = convertToTexture(image);
+        this.effects.push(image);
       }
-      this.temporal = traa(lit, this.depth, this.velocity, camera);
+      this.temporal = traa(image, this.depth, this.velocity, camera);
       this.effects.push(this.temporal);
       const resolved = this.temporal.getTextureNode();
       image = Fn(() => {
@@ -141,8 +140,6 @@ export class PostFX {
         });
         return color;
       })();
-    } else if (this.air) {
-      image = this.air.color(image, this.depth);
     }
 
     if (QUALITY.shadowCascades > 0 && PARAMS.get('bloom') !== '0') {
@@ -150,11 +147,6 @@ export class PostFX {
       this.glow.smoothWidth.value = 0.14;
       this.effects.push(this.glow);
       image = vec4(image.rgb.add(this.glow.rgb), image.a);
-    }
-
-    if (QUALITY.shadowCascades > 0 && environment && sunBeamsAllowed(PARAMS)) {
-      this.sunBeams = new SunBeams(this.depth, camera, environment);
-      image = this.sunBeams.apply(image);
     }
 
     // Při jízdě vrhá objemový průchod přes auto ostré pásy. Zapíná se jen pro srovnávací snímek.
@@ -223,6 +215,7 @@ export class PostFX {
         this.luts = await loadColorLuts(import.meta.env.BASE_URL);
         const { size, data } = this.luts[0];
         this.grade = lutTexture(new Uint8Array(data.length), size);
+        this.lastGrade = new THREE.Vector3(-1, -1, -1);
         this.updateGrade();
         color = lut3D(this.toned, texture3D(this.grade), size, 1);
       } catch (error) {
@@ -269,7 +262,7 @@ export class PostFX {
 
   updateGrade() {
     const weights = env.colorGrade.value;
-    if (!this.grade || this.lastGrade.equals(weights)) return;
+    if (!this.grade || !lutUpdateDue(this.lastGrade, weights)) return;
     this.lastGrade.copy(weights);
     blendLutData(
       this.grade.image.data,

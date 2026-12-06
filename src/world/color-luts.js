@@ -15,6 +15,15 @@ export function lutWeights(elevation) {
   return [day, 1 - day - night, night];
 }
 
+/** Porovnává s poslední použitou směsí, takže se i nepatrné posuny slunce časem nasčítají. */
+export function lutUpdateDue(last, next) {
+  if (next.x === 1) return last.x !== 1;
+  if (next.y === 1) return last.y !== 1;
+  if (next.z === 1) return last.z !== 1;
+  // U dodávaných tabulek je největší rozdíl 16 z 255. Práh tedy dovolí odchylku do 1/8 stupně před zaokrouhlením.
+  return Math.max(Math.abs(next.x - last.x), Math.abs(next.y - last.y), Math.abs(next.z - last.z)) >= 1 / 128;
+}
+
 export function parseColorLut(text) {
   const rows = text
     .split(/\r?\n/)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadJolt } from '../src/physics/jolt.js';
 import { layers, PhysicsWorld } from '../src/physics/world.js';
 import { WalkingCharacter } from '../src/physics/character.js';
-import { staticMeshBody } from '../src/physics/colliders.js';
+import { staticMeshBody, TileColliders } from '../src/physics/colliders.js';
 
 async function walk(profile, initial, frames, controls = () => false) {
   const physics = new PhysicsWorld(await loadJolt());
@@ -207,4 +207,42 @@ test('kamera se zastaví na viditelné zkušební zídce, nad ní a po odebrán�
   assert.equal(cameraRailFraction(world, 256, 3, 4, 256, -1, 4), 0.5);
   state = 'broken';
   assert.equal(cameraRailFraction(world, 250, 0.6, 4, 260, 0.6, 4), 1);
+});
+
+test('výstup hledá jen blízkou pevnou podlahu a po minutí zahodí předchozí zásah', async (t) => {
+  const Jolt = await loadJolt();
+  const physics = new PhysicsWorld(Jolt);
+  const world = { minX: 0, minZ: 0, rows: 0, cols: 0, closureChunks: new Map(), rails: [], tunnels: [] };
+  const tiles = new TileColliders(physics, world, { heritage: { tiles: [] } });
+  const floor = (y, layer) =>
+    staticMeshBody(physics, Float32Array.of(-2, y, -2, -2, y, 2, 2, y, -2, 2, y, -2, -2, y, 2, 2, y, 2), layer);
+  const bodies = [floor(0, layers.STATIC), floor(0.5, layers.RAILING), floor(4, layers.STATIC)];
+  const cast = t.mock.method(physics.system.GetNarrowPhaseQuery(), 'CastRay');
+  const destroy = t.mock.method(Jolt, 'destroy');
+  try {
+    for (let i = 0; i < 3; i++) {
+      assert.ok(Math.abs(tiles.exitHeight(0.2, 0, 0.6)) < 1e-6);
+      assert.equal(tiles.exitHeight(3, 0, 0.6), 0.6);
+      assert.equal(tiles.exitHeight(0.2, 0, 2), 2);
+      assert.ok(Math.abs(tiles.exitHeight(0.2, 0, 3.5) - 4) < 1e-6);
+    }
+  } finally {
+    for (const body of bodies) {
+      const id = body.GetID();
+      physics.bodies.RemoveBody(id);
+      physics.bodies.DestroyBody(id);
+    }
+    const { vector, position, rotation } = tiles.roadFurniture;
+    for (const object of [vector, position, rotation]) Jolt.destroy(object);
+    physics.dispose();
+  }
+  const calls = cast.mock.calls;
+  const resources = calls[0].arguments;
+  assert.equal(resources.length, 7);
+  for (const call of calls) {
+    for (let i = 0; i < resources.length; i++) assert.equal(call.arguments[i], resources[i]);
+  }
+  for (const resource of resources) {
+    assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === resource).length, 1);
+  }
 });

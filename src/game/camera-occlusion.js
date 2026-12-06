@@ -13,8 +13,9 @@ function clip(range, from, to) {
   return range[0] <= range[1];
 }
 
-function buildingHit(w, i, start, end) {
-  const range = [0, 1];
+function buildingHit(w, i, start, end, range) {
+  range[0] = 0;
+  range[1] = 1;
   if (
     !clip(range, w.bBase[i] - start.y, w.bBase[i] - end.y) ||
     !clip(range, start.y - w.bTop[i], end.y - w.bTop[i]) ||
@@ -50,7 +51,7 @@ function buildingHit(w, i, start, end) {
   return false;
 }
 
-function deckHit(w, s, start, end) {
+function deckHit(w, s, start, end, span, hit) {
   const sg = w.bridgeSeg;
   const x = sg[s],
     z = sg[s + 1],
@@ -58,23 +59,22 @@ function deckHit(w, s, start, end) {
   const dx = sg[s + 3] - x,
     dz = sg[s + 4] - z;
   const length = Math.hypot(dx, dz);
-  if (length < 0.001) return null;
+  if (length < 0.001) return false;
   const nx = dx / length,
     nz = dz / length;
-  const along = (p) => ((p.x - x) * nx + (p.z - z) * nz) / length;
-  const across = (p) => (p.x - x) * nz - (p.z - z) * nx;
   const width = sg[s + 6];
   const widthChange = (w.bridgeEndWidths.get(s) ?? width) - width;
-  const deckY = (t) => y + (sg[s + 5] - y) * t;
-  const a = along(start),
-    b = along(end);
+  const rise = sg[s + 5] - y;
+  const a = ((start.x - x) * nx + (start.z - z) * nz) / length,
+    b = ((end.x - x) * nx + (end.z - z) * nz) / length;
   const aw = width + a * widthChange,
     bw = width + b * widthChange;
-  const ap = across(start),
-    bp = across(end);
-  const ah = start.y - deckY(a),
-    bh = end.y - deckY(b);
-  const span = [0, 1];
+  const ap = (start.x - x) * nz - (start.z - z) * nx,
+    bp = (end.x - x) * nz - (end.z - z) * nx;
+  const ah = start.y - (y + rise * a),
+    bh = end.y - (y + rise * b);
+  span[0] = 0;
+  span[1] = 1;
   if (
     !clip(span, -a - 0.02, -b - 0.02) ||
     !clip(span, a - 1.02, b - 1.02) ||
@@ -83,53 +83,90 @@ function deckHit(w, s, start, end) {
     !clip(span, ah - 0.08, bh - 0.08) ||
     !clip(span, -ah - BRIDGE_THICKNESS, -bh - BRIDGE_THICKNESS)
   )
-    return null;
+    return false;
   const t = (span[0] + span[1]) / 2;
-  return { x: start.x + (end.x - start.x) * t, y: deckY(a + (b - a) * t), z: start.z + (end.z - start.z) * t, t };
+  hit.x = start.x + (end.x - start.x) * t;
+  hit.y = y + rise * (a + (b - a) * t);
+  hit.z = start.z + (end.z - start.z) * t;
+  hit.t = t;
+  return true;
 }
 
-export function findCameraOccluders(w, start, end) {
-  const hits = new Map();
-  const xmin = Math.min(start.x, end.x),
-    xmax = Math.max(start.x, end.x);
-  const zmin = Math.min(start.z, end.z),
-    zmax = Math.max(start.z, end.z);
-  const seen = new Set();
-  for (
-    let cz = Math.max(0, Math.floor((zmin - w.minZ) / COLL_CELL));
-    cz <= Math.min(w.grows - 1, Math.floor((zmax - w.minZ) / COLL_CELL));
-    cz++
-  ) {
+// Jeden pracovní prostor pro kameru. Výsledek platí do jejího dalšího dotazu.
+export class CameraOcclusionQuery {
+  constructor() {
+    this.hits = new Map();
+    this.range = [0, 1];
+    this.candidate = {};
+    this.points = [];
+    this.buildings = new Uint16Array(0);
+    this.decks = new Uint16Array(0);
+    this.visit = 0;
+  }
+
+  find(w, start, end) {
+    const { hits, candidate, range } = this;
+    if (hits.size) hits.clear();
+    // Značky podle indexů nahradí sestavování množiny v každém snímku.
+    if (this.buildings.length < w.bBase.length) this.buildings = new Uint16Array(w.bBase.length);
+    if (this.decks.length < w.bridgeSeg.length / 8) this.decks = new Uint16Array(w.bridgeSeg.length / 8);
+    if (this.visit === 65535) {
+      this.buildings.fill(0);
+      this.decks.fill(0);
+      this.visit = 0;
+    }
+    const visit = ++this.visit;
+    let usedPoints = 0;
+    const xmin = Math.min(start.x, end.x),
+      xmax = Math.max(start.x, end.x);
+    const zmin = Math.min(start.z, end.z),
+      zmax = Math.max(start.z, end.z);
     for (
-      let cx = Math.max(0, Math.floor((xmin - w.minX) / COLL_CELL));
-      cx <= Math.min(w.gcols - 1, Math.floor((xmax - w.minX) / COLL_CELL));
-      cx++
+      let cz = Math.max(0, Math.floor((zmin - w.minZ) / COLL_CELL));
+      cz <= Math.min(w.grows - 1, Math.floor((zmax - w.minZ) / COLL_CELL));
+      cz++
     ) {
-      const c = cz * w.gcols + cx;
-      for (let k = w.bCellStart[c]; k < w.bCellStart[c + 1]; k++) {
-        const i = w.bCellItems[k];
-        if (seen.has(i)) continue;
-        seen.add(i);
-        if (buildingHit(w, i, start, end)) hits.set(buildingOccluder(i), null);
+      for (
+        let cx = Math.max(0, Math.floor((xmin - w.minX) / COLL_CELL));
+        cx <= Math.min(w.gcols - 1, Math.floor((xmax - w.minX) / COLL_CELL));
+        cx++
+      ) {
+        const c = cz * w.gcols + cx;
+        for (let k = w.bCellStart[c]; k < w.bCellStart[c + 1]; k++) {
+          const i = w.bCellItems[k];
+          if (this.buildings[i] === visit) continue;
+          this.buildings[i] = visit;
+          if (buildingHit(w, i, start, end, range)) hits.set(buildingOccluder(i), null);
+        }
       }
     }
-  }
-  seen.clear();
-  for (let cx = Math.floor(xmin / COLL_CELL); cx <= Math.floor(xmax / COLL_CELL); cx++) {
-    for (let cz = Math.floor(zmin / COLL_CELL); cz <= Math.floor(zmax / COLL_CELL); cz++) {
-      for (const s of w.bridgeGrid.get(cx * 8192 + cz) ?? []) {
-        if (seen.has(s)) continue;
-        seen.add(s);
-        const hit = deckHit(w, s, start, end);
-        if (!hit) continue;
-        const road = w.bridgeRoads[s / 8];
-        const rail = w.bridgeRails?.[s / 8];
-        const id = road !== undefined ? roadOccluder(road) : rail !== undefined ? railOccluder(rail) : null;
-        if (!hits.has(id) || hit.t < hits.get(id).t) hits.set(id, hit);
+    for (let cx = Math.floor(xmin / COLL_CELL); cx <= Math.floor(xmax / COLL_CELL); cx++) {
+      for (let cz = Math.floor(zmin / COLL_CELL); cz <= Math.floor(zmax / COLL_CELL); cz++) {
+        const segments = w.bridgeGrid.get(cx * 8192 + cz);
+        if (!segments) continue;
+        for (const s of segments) {
+          const index = s / 8;
+          if (this.decks[index] === visit) continue;
+          this.decks[index] = visit;
+          if (!deckHit(w, s, start, end, range, candidate)) continue;
+          const road = w.bridgeRoads[index];
+          const rail = w.bridgeRails?.[index];
+          const id = road !== undefined ? roadOccluder(road) : rail !== undefined ? railOccluder(rail) : null;
+          const previous = hits.get(id);
+          if (previous && previous.t <= candidate.t) continue;
+          const point = previous ?? (this.points[usedPoints++] ??= {});
+          Object.assign(point, candidate);
+          hits.set(id, point);
+        }
       }
     }
+    return hits;
   }
-  return hits;
+}
+
+// Samostatný dotaz vrací vlastní výsledek, který si volající může ponechat.
+export function findCameraOccluders(w, start, end) {
+  return new CameraOcclusionQuery().find(w, start, end);
 }
 
 export function advanceOccluder(state, isHit, dt) {

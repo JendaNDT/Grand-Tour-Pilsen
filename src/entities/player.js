@@ -1,3 +1,4 @@
+import { nearbyTraffic } from '../game/traffic-grid.js';
 // Hráč pěšky a chodci.
 import { effectsRandom, simulationRandom } from '../game/random.js';
 import { visibleFromOverhead } from '../game/camera-view.js';
@@ -469,7 +470,7 @@ export class PedManager {
       }
       // nebezpečí: rychlé auto mířící na chodce
       if (d2 < 60 * 60) {
-        for (const c of cars) {
+        for (const c of nearbyTraffic(cars, p.x, p.z, 10)) {
           const dx = p.x - c.x,
             dz = p.z - c.z;
           const dd = dx * dx + dz * dz;

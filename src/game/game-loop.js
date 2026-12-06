@@ -92,10 +92,10 @@ export function createGameLoop(
     input.enabled = false;
     input.pressed.clear();
     photo.active = false;
-    void game.renderer.setAnimationLoop(null).catch(console.error);
     showCrash(guard.errors);
     syncMouseLock();
     game.audio.suspend();
+    game.stopSimulation();
   }
 
   return (now) => {

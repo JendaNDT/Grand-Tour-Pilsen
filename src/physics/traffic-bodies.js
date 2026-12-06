@@ -1,3 +1,4 @@
+import { refreshTraffic } from '../game/traffic-grid.js';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { PlayerVehicle, SUSPENSION } from './vehicle.js';
 import { layers } from './world.js';
@@ -48,7 +49,7 @@ export class TrafficBodies {
     this.active = new Map();
     this.dynamic = new Map();
     this.owners = new Map();
-    physics.onVehicleContact = (first, second) => {
+    this.onVehicleContact = (first, second) => {
       const a = this.carForBody(first.GetID().GetIndexAndSequenceNumber());
       const b = this.carForBody(second.GetID().GetIndexAndSequenceNumber());
       if (a?.physical) a.physical.touchedVehicle = true;
@@ -62,6 +63,8 @@ export class TrafficBodies {
     this.euler = new Euler(0, 0, 0, 'YXZ');
     this.frame = 0;
     this.nearestRoad = {};
+    physics.onVehicleContact = this.onVehicleContact;
+    physics.managers.add(this);
   }
 
   removeProxy(key) {
@@ -95,6 +98,17 @@ export class TrafficBodies {
 
   removeCar(car) {
     this.takeCar(car)?.dispose();
+  }
+
+  dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
+    if (physics.onVehicleContact === this.onVehicleContact) physics.onVehicleContact = null;
+    for (const car of this.dynamic.keys()) this.removeCar(car);
+    for (const key of this.active.keys()) this.removeProxy(key);
+    physics.Jolt.destroy(this.pos);
+    physics.Jolt.destroy(this.rotation);
+    physics.managers.delete(this);
   }
 
   selectCars(game) {
@@ -147,8 +161,10 @@ export class TrafficBodies {
 
   drive(game, dt) {
     for (const [car, vehicle] of this.dynamic) {
-      if (car.mode === 'ai') game.vehicles.stepAI(car, dt, vehicle);
-      else if (car.mode === 'police' && game.wanted > 0) game.vehicles.stepPolice(car, dt, game.focus, vehicle);
+      if (car.mode === 'ai') {
+        game.vehicles.stepAI(car, dt, vehicle);
+        refreshTraffic(game.vehicles.cars, car);
+      } else if (car.mode === 'police' && game.wanted > 0) game.vehicles.stepPolice(car, dt, game.focus, vehicle);
       else if (vehicle.body.IsActive()) {
         if (car.mode === 'parked' && !car.floodTime) vehicle.driveAI(parkingBrake, dt, game.tireSurface);
         else vehicle.controller.SetDriverInput(0, 0, 0.6, 0);

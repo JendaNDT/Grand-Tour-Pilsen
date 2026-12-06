@@ -75,10 +75,7 @@ export class ChunkManager {
     this.heritage = new Heritage(world, heritage);
     world.refreshStreetGround = (ci) => {
       const ch = this.chunks.get(ci);
-      if (!ch?.tex) return;
-      drawGround(this, ci, ch.texSize, ch.orthoTile, ch.orthoBitmap);
-      ch.tex.needsUpdate = true;
-      this.renderer.initTexture(ch.tex);
+      if (ch?.tex) this._redrawGround(ch);
     };
     // Dlažba chodníků, náměstí a pěších zón z atlasu fotografií (E107), ?dlazba=0 ji vypne.
     this.paving = pavingEnabled(QUALITY, PARAMS.get('dlazba'), ORIGINAL_IMAGE);
@@ -225,12 +222,19 @@ export class ChunkManager {
       this.orthophotoDrawnRevision = orthophoto.revision;
       return false;
     }
-    tile.orthoBitmap = orthophoto.get(tile.orthoTile.key);
-    drawGround(this, tile.ci, tile.texSize, tile.orthoTile, tile.orthoBitmap);
-    tile.tex.needsUpdate = true;
-    this.renderer.initTexture(tile.tex);
-    if (this.greenery) this._refreshGreenMask(tile);
+    this._redrawGround(tile);
     return true;
+  }
+
+  _redrawGround(ch) {
+    // Mezi dodáním detailu ulice a překreslením mohla mezipaměť starou bitmapu uzavřít.
+    const bitmap = this.orthophoto?.get(ch.orthoTile?.key) ?? null;
+    drawGround(this, ch.ci, ch.texSize, ch.orthoTile, bitmap);
+    ch.tex.needsUpdate = true;
+    this.renderer.initTexture(ch.tex);
+    const changed = bitmap !== ch.orthoBitmap;
+    ch.orthoBitmap = bitmap;
+    if (changed && this.greenery) this._refreshGreenMask(ch);
   }
 
   _texture(ci, ch, S) {

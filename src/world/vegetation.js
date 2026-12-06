@@ -2,6 +2,7 @@ import { graphicAsset } from './graphic-asset.js';
 import * as THREE from 'three/webgpu';
 import {
   Fn,
+  If,
   attribute,
   cameraPosition,
   float,
@@ -33,6 +34,8 @@ import { valueNoise } from './material-noise.js';
 const season = uniform(1).setGroup(renderGroup),
   seasonTint = uniform(new THREE.Vector3(1, 1, 1)).setGroup(renderGroup);
 const foliageFx = uniform(1).setGroup(renderGroup);
+const foliage = attribute('foliage', 'float');
+const winterOpacity = foliage.oneMinus();
 let currentDay, assets;
 
 /** Určuje, zda je z adresy hry vyžádán původní vzhled stromů bez prosvítání a chvění listoví. */
@@ -59,12 +62,20 @@ export function treeInstanceTint(rotation) {
   ];
 }
 
+function applyLeafSeason(material) {
+  const winter = season.value === 3;
+  material.opacityNode = winter ? winterOpacity : null;
+  // Přechod mezi nulou a kladnou hodnotou zároveň obnoví program materiálu.
+  material.alphaTest = winter ? 0.5 : 0;
+}
+
 export function updateTreeSeason(day) {
   if (currentDay === day) return;
   currentDay = day;
   const value = treeSeason(day);
   season.value = value;
   seasonTint.value.fromArray(SEASON_TINT[value]);
+  if (assets) applyLeafSeason(assets.deciduous);
 }
 
 function wind(point, height, leaf, shell) {
@@ -97,31 +108,36 @@ function foliageNodes(leaf, shell, tint, backlightGain, seasonal) {
     const dist = env.cam.sub(positionWorld).length();
     const nearLeaf = smoothstep(42, 115, dist).oneMinus().mul(leaf, foliageFx).toVar();
     const nearBark = smoothstep(18, 52, dist).oneMinus().mul(leaf.oneMinus(), foliageFx).toVar();
-    // Malovaný vzor listových shluků a jemná kresba kůry zblízka; do dálky plynule mizí.
-    const coarse = valueNoise(positionWorld.xz.mul(0.95).add(positionWorld.y.mul(0.62)))
-      .sub(0.5)
-      .toVar();
-    const fine = valueNoise(positionWorld.xz.mul(2.45).sub(positionWorld.y.mul(1.35)))
-      .sub(0.5)
-      .toVar();
-    const leafMix = coarse.mul(0.68).add(fine.mul(0.32)).toVar();
-    const leafGain = leafMix.mul(0.34, nearLeaf).add(1);
-    const leafWarmth = vec3(
-      leafMix.mul(0.14, nearLeaf).add(1),
-      leafMix.mul(0.06, nearLeaf).add(1),
-      leafMix.mul(-0.14, nearLeaf).add(1),
-    );
-    const bark = valueNoise(vec2(positionWorld.x.add(positionWorld.z).mul(8.5), positionWorld.y.mul(1.5)))
-      .sub(0.5)
-      .mul(0.28, nearBark)
-      .add(1);
-    const albedo = base.mul(leafGain, leafWarmth, bark);
-
-    const n = normalWorldGeometry.toVar();
-    const bump = vec3(coarse, fine.mul(0.75), coarse.sub(fine)).mul(nearLeaf, 0.36);
-    const barkBump = vec3(bark.sub(1), 0, bark.sub(1).negate()).mul(nearBark, 0.55);
-    const surfaceNormal = n.add(bump, barkBump).normalize();
-    return foliageSurface(albedo, surfaceNormal);
+    const albedo = base.toVar();
+    const normal = normalWorldGeometry.toVar();
+    // Listí a kůra mají různý dosah detailu. Za jeho hranicí už šum povrch nezmění.
+    If(nearLeaf.greaterThan(0), () => {
+      const coarse = valueNoise(positionWorld.xz.mul(0.95).add(positionWorld.y.mul(0.62)))
+        .sub(0.5)
+        .toVar();
+      const fine = valueNoise(positionWorld.xz.mul(2.45).sub(positionWorld.y.mul(1.35)))
+        .sub(0.5)
+        .toVar();
+      const leafMix = coarse.mul(0.68).add(fine.mul(0.32)).toVar();
+      const leafGain = leafMix.mul(0.34, nearLeaf).add(1);
+      const leafWarmth = vec3(
+        leafMix.mul(0.14, nearLeaf).add(1),
+        leafMix.mul(0.06, nearLeaf).add(1),
+        leafMix.mul(-0.14, nearLeaf).add(1),
+      );
+      albedo.assign(albedo.mul(leafGain, leafWarmth));
+      normal.addAssign(vec3(coarse, fine.mul(0.75), coarse.sub(fine)).mul(nearLeaf, 0.36));
+    });
+    If(nearBark.greaterThan(0), () => {
+      const bark = valueNoise(vec2(positionWorld.x.add(positionWorld.z).mul(8.5), positionWorld.y.mul(1.5)))
+        .sub(0.5)
+        .mul(0.28, nearBark)
+        .add(1)
+        .toVar();
+      albedo.mulAssign(bark);
+      normal.addAssign(vec3(bark.sub(1), 0, bark.sub(1).negate()).mul(nearBark, 0.55));
+    });
+    return foliageSurface(albedo, normal.normalize());
   })().toVar();
 
   const albedo = sample.get('albedo');
@@ -145,19 +161,17 @@ function foliageNodes(leaf, shell, tint, backlightGain, seasonal) {
 
 function resources() {
   if (assets) return assets;
-  const leaf = attribute('foliage', 'float');
   const shell = attribute('crownShell', 'float');
-  const position = positionLocal.add(wind(positionLocal, positionGeometry.y, leaf, shell));
+  const position = positionLocal.add(wind(positionLocal, positionGeometry.y, foliage, shell));
   const green = makeSurfaceMaterial(SURFACE.grass, {
     positionNode: position,
-    ...foliageNodes(leaf, shell, seasonTint, 0.28, false),
+    ...foliageNodes(foliage, shell, seasonTint, 0.28, false),
   });
   const deciduous = makeSurfaceMaterial(SURFACE.grass, {
     positionNode: position,
-    ...foliageNodes(leaf, shell, seasonTint, 0.44, true),
-    opacityNode: season.equal(3).select(leaf.oneMinus(), 1),
-    alphaTest: 0.5,
+    ...foliageNodes(foliage, shell, seasonTint, 0.44, true),
   });
+  applyLeafSeason(deciduous);
   const atlas = new THREE.Texture();
   graphicAsset('models/vegetation/stromy.png')
     .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY' }))
@@ -263,7 +277,11 @@ export function vegetationBatch(rows) {
     m.boundingSphere = sphere;
     return m;
   });
-  const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setIndex(plane.index);
+  for (const [name, attr] of Object.entries(plane.attributes)) geometry.setAttribute(name, attr);
+  plane.dispose();
   const roots = new THREE.InstancedBufferAttribute(new Float32Array(rows.length * 4), 4);
   const layout = new THREE.InstancedBufferAttribute(new Float32Array(rows.length * 3), 3);
   geometry.setAttribute('treeRoot', roots);

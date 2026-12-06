@@ -1,8 +1,9 @@
 // Jeden rozpočet pro úlomky všech druhů. Místo se uvolňuje po kroku Jolt.
 export class DebrisBudget {
-  constructor(limit, inView) {
+  constructor(limit, inView, prepareView) {
     this.limit = limit;
     this.inView = inView;
+    this.prepareView = prepareView;
     this.items = new Map();
     this.needed = 0;
   }
@@ -27,7 +28,8 @@ export class DebrisBudget {
   step(budget) {
     const target = Math.max(0, this.limit() - this.needed);
     this.needed = 0;
-    if (this.items.size <= target) return budget;
+    if (this.items.size <= target || budget === 0) return budget;
+    this.prepareView?.();
     // Map zachovává stáří i při shodné prioritě.
     const groups = [[], [], [], []];
     for (const body of this.items.keys()) {
