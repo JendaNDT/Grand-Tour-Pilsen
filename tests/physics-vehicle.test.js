@@ -324,6 +324,50 @@ test('při propružení se vykreslené kolo posune mezi dvěma skutečnými polo
   }
 });
 
+test('vykreslené kolo se točí mezi skutečnými úhly kroků, i když se jeho rychlost mění', () => {
+  const { car, vehicle, tick, close } = track('hatch');
+  try {
+    car.mesh = new Group();
+    const wheels = makeCarWheels(new BoxGeometry(), new MeshBasicMaterial(), carChassis(car.type), true);
+    car.mesh.userData.wheels = wheels;
+    const matrix = new Matrix4();
+    const rendered = (alpha) => {
+      vehicle.render(alpha);
+      wheels.getMatrixAt(0, matrix);
+      return Math.atan2(-matrix.elements[9], matrix.elements[5]);
+    };
+    const gap = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    const wheel = vehicle.wheels[0];
+    let jump = 0,
+      forward = 0,
+      reverse = 0;
+    // Plný plyn, couvání a brzda střídají prokluz s odvalováním, takže se rychlost kola mění z kroku na krok.
+    const plan = [
+      [60, 1, false],
+      [90, -1, false],
+      [40, 0, true],
+      [60, -1, false],
+    ];
+    for (const [count, throttle, brake] of plan)
+      for (let i = 0; i < count; i++) {
+        const before = wheel.GetRotationAngle(),
+          rate = wheel.GetAngularVelocity();
+        tick(throttle, 0, brake);
+        const after = wheel.GetRotationAngle();
+        jump = Math.max(jump, Math.abs(wheel.GetAngularVelocity() - rate) / 60);
+        const turn = gap(after, before);
+        if (Math.abs(turn) > 0.05) turn > 0 ? (forward += 1) : (reverse += 1);
+        assert.ok(Math.abs(gap(rendered(0), before)) < 1e-3, 'Kolo na začátku kroku nesedí na předchozí úhel.');
+        assert.ok(Math.abs(gap(rendered(1), after)) < 1e-3, 'Kolo na konci kroku nesedí na nový úhel.');
+        assert.ok(Math.abs(gap(rendered(0.5), before + turn / 2)) < 1e-3, 'Kolo uprostřed kroku neleží mezi nimi.');
+      }
+    assert.ok(jump > 0.05, 'Zkouška musí obsahovat skok rychlosti kola, jinak by chybu nezachytila: ' + jump);
+    assert.ok(forward > 20 && reverse > 20, 'Kolo se musí točit vpřed i vzad: ' + forward + ' / ' + reverse);
+  } finally {
+    close();
+  }
+});
+
 test('při 250 km/h zůstane vůz na nájezdové straně stěny tlusté 20 cm', () => {
   const { car, vehicle, tick, addBox, close } = track('sport');
   try {

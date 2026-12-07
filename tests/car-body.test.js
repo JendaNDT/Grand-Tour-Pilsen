@@ -157,6 +157,17 @@ test('kola v provozu odvalují vpřed i vzad a rejd má jen přední náprava', 
   assert.ok(Math.abs(wheels.userData.roll) < 1e-7);
 });
 
+test('otočení kola za krok přežije zalomení úhlu i velmi rychlé kolo', async () => {
+  const { wheelStepSpin } = await import('../src/entities/car-wheels.js');
+  const turn = 2 * Math.PI;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.ok(near(wheelStepSpin(1, 0.5, 0.5), 0.5));
+  assert.ok(near(wheelStepSpin(0.2, turn - 0.1, 0.3), 0.3), 'zalomení při jízdě vpřed');
+  assert.ok(near(wheelStepSpin(turn - 0.2, 0.1, -0.3), -0.3), 'zalomení při couvání');
+  assert.ok(near(wheelStepSpin(4 - turn, 0, 4), 4), 'kolo, které se za krok otočí o víc než půl otáčky');
+  assert.ok(near(wheelStepSpin(-1.5, -1.2, -0.31), -0.3), 'skutečný posun se může od očekávaného mírně lišit');
+});
+
 test('Fabia má svítící jádra ve tvarovaném čele a prolis předních dveří na obou stranách', () => {
   for (const detail of [true, false]) {
     const g = buildCarGeometry('hatch', detail);

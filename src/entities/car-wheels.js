@@ -14,14 +14,24 @@ export function makeCarWheels(geometry, material, chassis, animated) {
   return wheels;
 }
 
-function setWheelMatrices(wheels, steer, roll, vehicle, alpha, lag) {
+// Skutečné otočení kola za jeden krok fyziky. Jolt úhel zalamuje a posouvá ho o rychlost z
+// předchozího kroku (`expected`), proto se z možných zalomení vybere to nejbližší očekávanému.
+export function wheelStepSpin(angle, previousAngle, expected) {
+  const turn = 2 * Math.PI;
+  const difference = angle - previousAngle - expected;
+  return expected + difference - turn * Math.round(difference / turn);
+}
+
+function setWheelMatrices(wheels, steer, roll, vehicle, alpha) {
   const { wheelX, wheelZ, wheelR } = wheels.userData;
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? -1 : 1;
     const front = i < 2;
     const wheel = vehicle?.wheels[i];
     const yaw = wheel ? wheel.GetSteerAngle() : front ? steer : 0;
-    const spin = wheel ? wheel.GetRotationAngle() - wheel.GetAngularVelocity() * lag : roll;
+    // Jako u karoserie: mezi úhlem předchozího a posledního kroku. Aktuální rychlost kola by
+    // se při prokluzu a brzdění lišila od té, kterou se kolo skutečně otočilo.
+    const spin = wheel ? wheel.GetRotationAngle() - vehicle.wheelSpin[i] * (1 - alpha) : roll;
     const lift = wheel ? vehicle.previousWheelOffset[i] * (1 - alpha) + vehicle.wheelOffset[i] * alpha : 0;
     pose.position.set(side * wheelX, wheelR + lift, front ? wheelZ : -wheelZ);
     pose.rotation.set(side * spin, yaw + (side < 0 ? Math.PI : 0), 0, 'YXZ');
@@ -31,7 +41,7 @@ function setWheelMatrices(wheels, steer, roll, vehicle, alpha, lag) {
   wheels.instanceMatrix.needsUpdate = true;
 }
 
-export function updateCarWheels(car, dt, vehicle, alpha, lag) {
+export function updateCarWheels(car, dt, vehicle, alpha) {
   const wheels = car.mesh.userData.wheels;
   if (!wheels.userData.animated) return;
   const state = wheels.userData;
@@ -42,5 +52,5 @@ export function updateCarWheels(car, dt, vehicle, alpha, lag) {
     state.roll = (state.roll + (car.speed * dt) / state.wheelR) % (2 * Math.PI);
   }
   state.wasMoving = car.mode !== 'parked';
-  setWheelMatrices(wheels, -car.steer, state.roll, vehicle, alpha, lag);
+  setWheelMatrices(wheels, -car.steer, state.roll, vehicle, alpha);
 }
