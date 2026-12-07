@@ -1,4 +1,4 @@
-import { updateCarWheels } from '../entities/car-wheels.js';
+import { updateCarWheels, wheelStepSpin } from '../entities/car-wheels.js';
 import { dentCar, enginePower, steeringPull } from '../entities/damage.js';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { BodyPose, STEP_SECONDS } from './step.js';
@@ -149,6 +149,10 @@ export class PlayerVehicle {
     this.wheels = Array.from({ length: 4 }, (_, i) => Jolt.castObject(this.constraint.GetWheel(i), Jolt.WheelWV));
     this.wheelOffset = new Float32Array(this.wheels.length);
     this.previousWheelOffset = new Float32Array(this.wheels.length);
+    // Úhel a rychlost kol po posledním kroku a o kolik se kola v tom kroku otočila.
+    this.wheelAngle = new Float64Array(this.wheels.length);
+    this.wheelRate = new Float64Array(this.wheels.length);
+    this.wheelSpin = new Float64Array(this.wheels.length);
     this.arcade = false;
     this.holdingSlope = false;
     this.friction = 1;
@@ -211,6 +215,11 @@ export class PlayerVehicle {
     }
     this.wheelOffset.fill(0);
     this.previousWheelOffset.fill(0);
+    for (let i = 0; i < this.wheels.length; i++) {
+      this.wheelAngle[i] = this.wheels[i].GetRotationAngle();
+      this.wheelRate[i] = this.wheels[i].GetAngularVelocity();
+      this.wheelSpin[i] = this.wheelRate[i] * STEP_SECONDS;
+    }
     this.holdingSlope = false;
     this.impactSpeed = 0;
     this.impactBody = null;
@@ -363,8 +372,14 @@ export class PlayerVehicle {
     car.speed =
       (car.vx * Math.sin(car.yaw) + car.vz * Math.cos(car.yaw)) * Math.cos(car.pitch) - car.vy * Math.sin(car.pitch);
     this.previousWheelOffset.set(this.wheelOffset);
-    for (let i = 0; i < this.wheels.length; i++)
-      this.wheelOffset[i] = SUSPENSION.rest - this.wheels[i].GetSuspensionLength();
+    for (let i = 0; i < this.wheels.length; i++) {
+      const wheel = this.wheels[i];
+      this.wheelOffset[i] = SUSPENSION.rest - wheel.GetSuspensionLength();
+      const angle = wheel.GetRotationAngle();
+      this.wheelSpin[i] = wheelStepSpin(angle, this.wheelAngle[i], this.wheelRate[i] * STEP_SECONDS);
+      this.wheelAngle[i] = angle;
+      this.wheelRate[i] = wheel.GetAngularVelocity();
+    }
     let skid = 0,
       touching = false;
     for (let i = 0; i < this.wheels.length; i++) {
@@ -383,7 +398,7 @@ export class PlayerVehicle {
     const { mesh } = this.car;
     this.pose.interpolate(alpha, mesh.position, mesh.quaternion);
     mesh.position.y -= this.spec.height;
-    updateCarWheels(this.car, 0, this, alpha, (1 - alpha) * STEP_SECONDS);
+    updateCarWheels(this.car, 0, this, alpha);
   }
 
   dispose() {
