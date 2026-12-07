@@ -45,4 +45,10 @@ Revize `60cf03d`, `09266a0`, `9ff3509`. Hra v `dist/` je menší o 3 951 547 baj
 
 Prošlo 818 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu s limitem 300 s prošlo 29 zkoušek (zvuková zkušebna, všechny mapy, paměť E93, nový přechod kvality se stromy) a znovu všech 15 základních scénářů.
 
-Následuje krok 5 (závěrečné měření a protokol `docs/E130.md`).
+## Krok 5 · Závěrečné měření a protokol
+
+Měřeno na MacBooku s Apple M4 proti výchozí revizi `721f1fe`, protokol je [`docs/E130.md`](../E130.md) se snímky před a po. V Ultra klesl čas GPU při jízdě z 20,77 na 14,68 ms a ve špičce z 22,81 na 15,27 ms, ve vysoké předvolbě zůstal stejný. Příprava obrazu klesla o 3 až 7 %. **Cíle 6 ms a 12 ms nejsou splněny** (příprava vyšla 6,0 až 9,3 ms, GPU 14,2 až 15,3 ms). Počet volání klesl jen o jednotky procent a v Ultra jízdě vzrostl o 7 %. `dist/` je o 3 961 227 bajtů menší než výchozí. Pauzy úklidu paměti 18 ms se nepodařilo vyvolat ani na výchozí revizi. Start se na MacBooku prokazatelně nezrychlil, pomalá síť ale už neořeže volitelné vrstvy.
+
+Otevřené: rozpis času GPU po průchodech a cílové zařízení (telefon).
+
+Závěrečná kontrola: 821 testů JavaScriptu, lint, formát, velikost kódu a sestavení bez varování. V Chromiu prošlo 29 zkoušek včetně paměťové `pamet.spec.js` a 15 základních scénářů `@zaklad`.
