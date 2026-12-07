@@ -1,5 +1,6 @@
-import { IS_MOBILE, DRIVABLE_MAX, RC } from '../config.js';
+import { IS_MOBILE, DRIVABLE_MAX } from '../config.js';
 import { forgeXZ } from '../world/mill.js';
+import { pathSurfaceCode } from '../world/path-field.js';
 import { onSquarePaving } from '../world/start-area.js';
 import {
   AmbienceVoice,
@@ -12,8 +13,17 @@ import {
   SampleLoopVoice,
   TunnelEcho,
 } from './ambience.js';
-import { CarSamples, carProfile, SampleCarVoice } from './car-sound.js';
-import { effectGroup, groupGain, GROUPS, loopGroup, normalizeVolumes, VOICE_TRIM } from './sound-mix.js';
+import { CarSamples, carProfile, SampleCarVoice, wheelSurface } from './car-sound.js';
+import {
+  effectGroup,
+  effectTrim,
+  ENGINE_CLIP_GAIN,
+  groupGain,
+  GROUPS,
+  loopGroup,
+  normalizeVolumes,
+  VOICE_TRIM,
+} from './sound-mix.js';
 import { pickEffect, RECORDED_KINDS, TRANSIT_KINDS } from './effect-sound.js';
 import { SampleTransitVoice, transitModel } from './transit-sound.js';
 import { soundField, soundListener, WaterSound } from './sound-field.js';
@@ -24,6 +34,8 @@ const MAX_LOOPS = IS_MOBILE ? 8 : 13;
 const MAX_EFFECTS = IS_MOBILE ? 5 : 8;
 const MAX_PACKS = IS_MOBILE ? 2 : 4;
 const SPEECH_LIFETIME = 1.8;
+// Jak často se při výpadku sítě znovu zkusí stáhnout chybějící zvukový balík.
+const RETRY_SECONDS = 15;
 async function checked(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Zvuk ${url} (${response.status})`);
@@ -114,11 +126,8 @@ export class GameAudio {
     this.uiSamples = new CarSamples(ctx, undefined, 'rozhrani');
     this.effectCount = 0;
 
-    this.carSamples.load();
-    this.effectSamples.load();
-    this.transitSamples.load();
-    this.ambienceSamples.load();
-    this.uiSamples.load();
+    this.retryTimer = RETRY_SECONDS;
+    for (const samples of this.packs) samples.load();
     const [ax, az] = forgeXZ(5.8, -17),
       [bx, bz] = forgeXZ(5.8, 18);
     const { world } = this.game;
@@ -135,6 +144,18 @@ export class GameAudio {
     this.muted = muted;
     if (this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.64, this.ctx.currentTime, 0.025);
     if (muted) this.resetWorld();
+    else if (this.ctx) this.retryPacks();
+  }
+
+  get packs() {
+    return [this.carSamples, this.effectSamples, this.transitSamples, this.ambienceSamples, this.uiSamples];
+  }
+
+  // Balík, který se kvůli výpadku sítě nestáhl, se zkusí stáhnout znovu: při zapnutí zvuku, po návratu
+  // z pauzy a pak každých pár sekund. Všechny balíky sdílejí jedno stažení index.json.
+  retryPacks() {
+    this.retryTimer = RETRY_SECONDS;
+    for (const samples of this.packs ?? []) samples.retry();
   }
 
   get samplesReady() {
@@ -193,7 +214,7 @@ export class GameAudio {
       offset: pick.zacatek + offset,
       duration: pick.konec - pick.zacatek,
       rate: pick.rate,
-      gain: pick.gain * 0.9 * (kind === 'horn' || kind === 'horn-mhd' ? VOICE_TRIM.klakson : 1),
+      gain: pick.gain * 0.9 * effectTrim(kind),
       name: pick.name,
     };
   }
@@ -212,6 +233,7 @@ export class GameAudio {
   resume() {
     this.paused = false;
     this.ctx?.resume().catch(() => {});
+    if (this.ctx) this.retryPacks();
   }
 
   resetWorld() {
@@ -237,15 +259,16 @@ export class GameAudio {
     effect.channel.disconnect();
   }
 
+  // Povrch pod vozidlem pro nahrávky kol: dlažba náměstí, jinak povrch nejbližší silnice z OpenStreetMap
+  // (E108, jinak výchozí podle druhu cesty), mimo silnice tráva nebo štěrk. Používá se jen pro auto,
+  // které řídí hráč, a výsledek je v `surfaceKind`.
   roadSurface(car) {
     const world = this.game.world;
+    if (onSquarePaving(car.x, car.z)) return (this.surfaceKind = 'dlazba');
     const road = world.nearestRoad(car.x, car.z, 9, DRIVABLE_MAX + 3, 0, this.roadPosition, car.y);
     const onRoad = road && road.dist <= world.r.w[road.road] * 0.5 + 0.8 && world.r.cls[road.road] <= DRIVABLE_MAX;
-    // Povrch pro nahrávky kol.
-    if (onSquarePaving(car.x, car.z)) this.surfaceKind = 'dlazba';
-    else if (onRoad) this.surfaceKind = world.r.cls[road.road] >= RC.TRACK ? 'sterk' : 'asfalt';
-    else this.surfaceKind = world.isSoft(car.x, car.z) ? 'trava' : 'sterk';
-    return this.surfaceKind;
+    if (onRoad) return (this.surfaceKind = wheelSurface(pathSurfaceCode(world, road.road)));
+    return (this.surfaceKind = world.isSoft(car.x, car.z) ? 'trava' : 'sterk');
   }
 
   // Start a vypnutí motoru při nastoupení a vystoupení hráče.
@@ -260,7 +283,7 @@ export class GameAudio {
 
   engineClip(car, event) {
     const clip = this.carSamples.clip(`${carProfile(car.type?.id)}-${event}`) ?? this.carSamples.clip(`bezny-${event}`);
-    if (clip) this.effect('engine', car, 1, clip);
+    if (clip) this.effect('engine', car, 1, { ...clip, gain: ENGINE_CLIP_GAIN });
   }
 
   update(dt) {
@@ -269,6 +292,8 @@ export class GameAudio {
     if (this.timer > 0) return;
     const elapsed = Math.max(0.07, 0.075 - this.timer);
     this.timer = 0.075;
+    this.retryTimer -= elapsed;
+    if (this.retryTimer <= 0) this.retryPacks();
     const g = this.game,
       listener = soundListener(g),
       t = this.ctx.currentTime;
@@ -337,14 +362,14 @@ export class GameAudio {
       let voice = this.loops.get(source);
       const transit = kind === 'tram' || kind === 'trolleybus' || kind === 'bus';
       const place = kind in PLACE_KINDS;
-      const recorded =
+      const ready =
         kind === 'car'
           ? this.samplesReady
           : transit
             ? this.transitReady
             : place && this.ambienceReady && placeLayers(this.ambienceSamples.data.index, kind).length > 0;
       const own = source === g.car;
-      if (!recorded) continue;
+      if (!ready) continue;
       if (voice && kind === 'car' && voice.own !== own) {
         voice.dispose();
         this.loops.delete(source);
@@ -361,16 +386,14 @@ export class GameAudio {
                 own,
                 maxRpm: source.type?.id === 'sport' ? 7200 : 6200,
                 sirenData: this.effectsReady ? this.effectSamples.data : null,
+                effects: this.groups.efekty,
               });
         if (transit) voice.trim = VOICE_TRIM.mhd;
         voice.own = own;
-        voice.recorded = true;
         this.loops.set(source, voice);
       }
       if (kind === 'car' && !voice.sirenData) voice.sirenData = this.effectSamples.data;
-      if (kind === 'car' || kind === 'bus' || kind === 'trolleybus') {
-        state.surface = this.roadSurface(source);
-      }
+      if (own && kind === 'car') state.surface = this.roadSurface(source);
       // Změna tónu podle rychlosti přibližování; měří se ze vzdálenosti mezi aktualizacemi.
       const radial = radialSpeed(voice.distance, field.distance, t - (voice.distanceTime ?? t));
       if (voice.distanceTime === undefined || t - voice.distanceTime >= 0.02) {

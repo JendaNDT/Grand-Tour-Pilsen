@@ -1,5 +1,6 @@
 // Prostředí z nahrávek (balík `prostredi`), ozvěna v tunelu a změna tónu při míjení.
 // Výpočty jsou čisté funkce testovatelné v Node, třídy jen zapojují uzly Web Audio.
+import { loopSource, QuietLoop } from './loops.js';
 import { soundChannel } from './sound-design.js';
 
 const SOUND_SPEED = 343;
@@ -83,8 +84,9 @@ export function ambienceMix({ night = 0, rain = 0, tube = false, cabin = false }
   };
 }
 
-// Smyčky prostředí, které nemají místo ve světě (město, déšť). Hrají všechny najednou s hlasitostí
-// podle `ambienceMix`, aby přechody mezi dnem, nocí a deštěm byly plynulé.
+// Smyčky prostředí, které nemají místo ve světě (město, déšť). Hlasitost sleduje `ambienceMix`, aby
+// přechody mezi dnem, nocí a deštěm byly plynulé. Neslyšná smyčka (déšť za sucha, město v opačné
+// denní době) se po několika sekundách zastaví a při dalším nárůstu hlasitosti znovu rozběhne.
 export class AmbienceVoice {
   constructor(ctx, master, samples) {
     const { data } = samples;
@@ -93,31 +95,18 @@ export class AmbienceVoice {
     this.layers = new Map();
     for (const [name, layer] of Object.entries(data.index.vrstvy)) {
       if (!['mesto-den', 'mesto-noc', 'dest-slaby', 'dest-silny'].includes(layer.druh)) continue;
-      const source = ctx.createBufferSource();
-      source.buffer = data.buffer;
-      source.loop = true;
-      source.loopStart = layer.zacatek + data.offset;
-      source.loopEnd = layer.konec + data.offset;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      source.connect(gain).connect(this.gain);
-      source.start(0, source.loopStart);
-      if (!this.layers.has(layer.druh)) this.layers.set(layer.druh, { name, source, gain });
-      else source.stop();
+      if (!this.layers.has(layer.druh))
+        this.layers.set(layer.druh, new QuietLoop(ctx, data, { name, ...layer }, this.gain));
     }
   }
 
   update(mix, t) {
     this.mix = mix;
-    for (const [kind, layer] of this.layers) layer.gain.gain.setTargetAtTime(mix[kind] ?? 0, t, 0.6);
+    for (const [kind, loop] of this.layers) loop.set(mix[kind] ?? 0, t, 0.6);
   }
 
   dispose() {
-    for (const { source, gain } of this.layers.values()) {
-      source.stop();
-      source.disconnect();
-      gain.disconnect();
-    }
+    for (const loop of this.layers.values()) loop.dispose();
     this.gain.disconnect();
   }
 }
@@ -143,27 +132,13 @@ export function placeMix(kind, layers, power = 1, pitch = 1) {
   });
 }
 
-let phase = 0;
-
 export class SampleLoopVoice {
   constructor(ctx, master, samples, kind) {
     this.channel = soundChannel(ctx, master);
     this.kind = kind;
     const { data } = samples;
     this.layers = placeLayers(data.index, kind);
-    this.voices = this.layers.map((layer) => {
-      const source = ctx.createBufferSource();
-      source.buffer = data.buffer;
-      source.loop = true;
-      source.loopStart = layer.zacatek + data.offset;
-      source.loopEnd = layer.konec + data.offset;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      source.connect(gain).connect(this.channel.input);
-      phase = (phase + 0.618034) % 1;
-      source.start(0, source.loopStart + phase * (layer.konec - layer.zacatek));
-      return { source, gain };
-    });
+    this.voices = this.layers.map((layer) => loopSource(ctx, data, layer, this.channel.input));
   }
 
   update(state, field, ctx) {
