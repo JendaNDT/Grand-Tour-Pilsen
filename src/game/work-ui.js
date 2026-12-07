@@ -1,4 +1,5 @@
 import { allowed } from './player-state.js';
+import { formatKilometres } from '../util/format.js';
 import { TAXI_STANDS, taxiDestinations, regionalPickup, regionalOffer } from './regional-taxi.js';
 import { initPizzaMenu } from './pizza-menu.js';
 import { CAR_PRICE, UPGRADES } from './garage.js';
@@ -34,8 +35,7 @@ export function initWorkUI(game, play, refreshMenu) {
     else if (!stand) summary.textContent = 'Žádný cíl neodpovídá hledání. Zkus jinou obec nebo ulici.';
     else if (!regionalTrip) summary.textContent = 'Do tohoto cíle se od nástupu nedá dojet. Zvol jiný cíl.';
     else {
-      const km = (regionalTrip.len / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
-      summary.textContent = `Nástup · ${regionalTrip.name} → ${regionalTrip.label} · ${km} km · ${regionalTrip.reward} Kč`;
+      summary.textContent = `Nástup · ${regionalTrip.name} → ${regionalTrip.label} · ${formatKilometres(regionalTrip.len)} · ${regionalTrip.reward} Kč`;
     }
   }
   function filterDestinations() {

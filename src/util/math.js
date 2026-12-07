@@ -5,6 +5,25 @@ export function clamp(value, min, max) {
   return value;
 }
 
+/**
+ * Překrytí dvou obdélníkových půdorysů na osách prvního z nich. První má směr (tx, tz), polovinu
+ * délky `halfLen` a polovinu šířky `halfWidth`; (dx, dz) vede od jeho středu ke středu druhého.
+ * Druhý je natočený do směru (fx, fz). `margin` je rezerva v podélném směru prvního.
+ */
+export function boxesOverlap(dx, dz, tx, tz, halfLen, halfWidth, fx, fz, otherHalfLen, otherHalfWidth, margin = 0) {
+  const parallel = Math.abs(fx * tx + fz * tz),
+    across = Math.abs(fx * tz - fz * tx);
+  return (
+    Math.abs(dx * tx + dz * tz) < halfLen + otherHalfLen * parallel + otherHalfWidth * across + margin &&
+    Math.abs(dx * tz - dz * tx) < halfWidth + otherHalfLen * across + otherHalfWidth * parallel
+  );
+}
+
+/** Zaokrouhlí částku (Kč) na nejbližší násobek pěti. */
+export function roundToFive(amount) {
+  return Math.round(amount / 5) * 5;
+}
+
 export function clamp01(value) {
   // Podíl na dolní mezi používá kladnou nulu.
   return clamp(value, 0, 1) + 0;

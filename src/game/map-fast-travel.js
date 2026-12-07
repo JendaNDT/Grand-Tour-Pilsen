@@ -2,14 +2,9 @@
 import { QUALITY } from '../config.js';
 import { ACTIVITY_SITES } from './activity-sites.js';
 import { GARAGE } from './garage.js';
+import { matchLandmark } from './landmark-match.js';
 import { insideMap } from './map-view.js';
 import { travelBounds } from '../world/travel-bounds.js';
-
-function matchLandmark(place, landmarks = []) {
-  if (!place) return null;
-  if (place.landmark) return landmarks.find((lm) => lm.name === place.name) ?? place;
-  return landmarks.find((lm) => lm.name === place.name && Math.hypot(lm.x - place.x, lm.z - place.z) < 60) ?? null;
-}
 
 function resolveCandidate(place, { landmarks = [], activities = ACTIVITY_SITES, garage = null } = {}) {
   if (!place) return null;
@@ -212,10 +207,7 @@ export async function performFastTravel(game, place, { onStatus, confirmFn } = {
     if (Number.isFinite(spot.yaw)) game.player.yaw = game.camYaw = spot.yaw;
     const wp = game.jobs?.waypoint;
     if (wp && Math.hypot(wp.x - spot.x, wp.z - spot.z) < 45) {
-      game.jobs.waypoint = null;
-      game.jobs.walking?.clear();
-      game.jobs.cycling?.clear();
-      if (!game.jobs.job) game.jobs.route = null;
+      game.jobs.clearWaypoint();
     }
     if (dist > 400 && game.chunks?.prepareStart) {
       onStatus?.('Připravuji okolí…');

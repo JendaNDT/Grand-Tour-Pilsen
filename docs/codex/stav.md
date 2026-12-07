@@ -23,8 +23,13 @@ Prošlo 835 testů JavaScriptu (nový soubor `tests/zvuk-e131.test.js`), lint, f
 
 Prošlo 844 testů JavaScriptu, lint, formát a sestavení. V Chromiu prošly nové zkoušky (`landmark-snow.spec.js`, dvě v `street-lamps.spec.js`) a dotčené soubory `heritage`, `night-city`, `terrain-detail`, `ground-detail`, `vegetation`, `weather`, `postfx`, `materials`, `city-icons`, `budget`, `pamet`. Snímky před a po jsou v `docs/E131/`. V `heritage.spec.js` se po odjezdu volá `landmarkTextures.flush()`, protože textura teď čeká 30 s (počty uvolněných položek zůstaly stejné).
 
+## Krok 3 · Mrtvá před-Jolt fyzika a duplicity (rozpracováno)
+
+- **Arkádová fyzika:** `stepDynamic` je pryč. Zadání se mýlilo, že je celá mrtvá: auta bez tělesa Jolt (hlavně na nízké kvalitě, nad limit 10/20/40 aut) a odložená auta stále jedou po starém kódu. Zůstává proto `coastLoose` (doběh vozu bez tělesa) a `_collideWorld`, `_resolveCars`, `_resolveHeavy`.
+- **Duplicity sjednoceny:** `roundToFive`, `boxesOverlap` (`util/math.js`), `formatDistance`, `formatKilometres`, `formatMinutesSeconds` (`util/format.js`), `matchLandmark` (`game/landmark-match.js`), `bodyKey`, `readPose` (`physics/body-pose.js`), `clearWaypoint()` v `missions.js`.
+- **Zkoušky v prohlížeči:** sedm volání `stepDynamic` ve zkouškách se převádí na jízdu přes Jolt (`__setInput` + `game.update`): podjezd, Rondel, Dobřív (most, závora), Valík, zakázka autem, brzdy. Zatím ověřeno jen sestavení, lint, formát a 850 jednotkových testů; zkoušky v prohlížeči se teprve spouštějí.
+
 ## Další kroky
 
-3. Mrtvá před-Jolt fyzika a sjednocení duplicit.
 4. Sjednocení `PARAMS`, úklid přepínačů a dokumentace.
 5. Závěrečná přejímka E126–E131 a protokol `docs/E131.md`.

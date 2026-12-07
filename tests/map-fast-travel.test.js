@@ -281,4 +281,26 @@ test('performFastTravel připraví okolí při vzdáleném cíli, respektuje zam
     calls.find((c) => Array.isArray(c) && c[0] === 'map'),
     ['map', false, true],
   );
+
+  // Vlastní cíl do 45 m od místa přistání se po přesunu zruší jedním voláním, vzdálenější zůstane.
+  for (const [waypoint, cleared] of [
+    [{ x: 1990, z: 0 }, true],
+    [{ x: 500, z: 500 }, false],
+  ]) {
+    calls.length = 0;
+    const jobs = {
+      landmarks: [{ name: 'Dobřív', x: 2000, z: 0, found: true }],
+      job: null,
+      waypoint,
+      clearWaypoint() {
+        this.waypoint = null;
+        calls.push('clearWaypoint');
+      },
+    };
+    const traveller = makeGame({ jobs });
+    gameRef = traveller;
+    assert.equal(await performFastTravel(traveller, { name: 'Dobřív', x: 2000, z: 0, landmark: true }), true);
+    assert.equal(calls.includes('clearWaypoint'), cleared);
+    assert.equal(jobs.waypoint === null, cleared);
+  }
 });

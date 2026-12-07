@@ -67,6 +67,10 @@ test('poháněné nápravy a rychlost na omezovači odpovídají typu auta', () 
   for (const type of Object.values(CAR_TYPES)) {
     const s = vehicleSpec(type);
     assert.ok(vehicleSpec(type, { tires: true }).grip > s.grip);
+    // Lepší brzdy zvedají brzdnou sílu o 18 % a nic jiného nemění.
+    const braked = vehicleSpec(type, { brakes: true });
+    assert.ok(Math.abs(braked.brake / s.brake - 1.18) < 1e-9);
+    assert.equal(braked.mass, s.mass);
     const speed = (s.rpm * Math.PI * s.radius) / (30 * s.finalRatio * s.gears.at(-1));
     assert.ok(Math.abs(speed - type.maxSpeed) < 0.01);
     const expected = ['pickup', 'police', 'suv'].includes(type.id)
