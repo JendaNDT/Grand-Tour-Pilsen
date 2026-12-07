@@ -3,7 +3,16 @@ import test from 'node:test';
 import * as THREE from 'three/webgpu';
 import { RC } from '../src/config.js';
 import { allowsAutoLamp, indexLampSurvey, streetLamps, wallLamp, wireLamp } from '../src/world/lamps.js';
-import { lampArmOffset, lampHeadAntiAlias, lampSpan, lampTransform } from '../src/world/tile-lamps.js';
+import {
+  lampArmOffset,
+  lampHeadAntiAlias,
+  lampSpan,
+  lampTransform,
+  POOL_LIFT,
+  poolGrid,
+  poolY,
+  refinePools,
+} from '../src/world/tile-lamps.js';
 
 function street(rows = []) {
   const world = {
@@ -232,4 +241,94 @@ test('vyhlazení vzdálených svítidel ve dne ani zblízka nemění velikost a 
   const far = lampHeadAntiAlias(0.45, 1);
   assert.ok(mid.expand > 0 && far.expand > mid.expand);
   assert.ok(mid.energy < 1 && far.energy <= mid.energy && far.energy >= 0.24);
+});
+
+// Louže pod lampou má ležet nad skutečným povrchem: terénem, 10 cm vyvýšeným chodníkem i mostovkou
+// u paty lampy, ne pod nimi (E131). Mostovka vysoko nad lampou se nepočítá.
+function poolWorld({ sidewalk = 0, deck = null } = {}) {
+  const lamp = {
+    id: 7,
+    mount: 'pole',
+    x: 10,
+    y: 2,
+    z: 0,
+    height: 6.2,
+    head: 0.5,
+    reach: 1.6,
+    lightX: 11,
+    lightZ: 0,
+    radius: 10,
+    intact: true,
+  };
+  const ground = (x, z, hint) => {
+    const terrain = 2.05;
+    const deckY = deck && x > deck.x ? deck.y : -Infinity;
+    return deckY > terrain && deckY <= hint + 0.9 ? deckY : terrain;
+  };
+  return {
+    lamp,
+    world: {
+      lampsInTile: () => [lamp],
+      groundY: ground,
+      walkY: (x, z, hint) => Math.max(ground(x, z, hint), z > 3 && z < 5 ? 2.05 + sidewalk : -Infinity),
+      addObstacles() {},
+      removeObstacles() {},
+    },
+  };
+}
+
+function poolVertices(world, lamp) {
+  const { pp } = poolGrid(world, [lamp]);
+  return Array.from({ length: pp.length / 3 }, (_, i) => [pp[i * 3], pp[i * 3 + 1], pp[i * 3 + 2]]);
+}
+
+test('louže lampy leží 10 cm nad chodníkem i nad terénem u vozovky', () => {
+  const { world, lamp } = poolWorld({ sidewalk: 0.1 });
+  const vertices = poolVertices(world, lamp);
+  assert.equal(vertices.length, 16);
+  for (const [x, y, z] of vertices) assert.equal(y, poolY(world, lamp, x, z));
+  const onWalk = vertices.filter(([, , z]) => z > 3 && z < 5);
+  const onRoad = vertices.filter(([, , z]) => z <= 3 || z >= 5);
+  assert.ok(onWalk.length > 0 && onRoad.length > 0);
+  for (const [, y] of onWalk) assert.ok(y >= 2.05 + 0.1 + 0.02, 'louže je nad chodníkem');
+  for (const [, y] of onRoad) assert.ok(Math.abs(y - (2.05 + POOL_LIFT)) < 1e-9);
+});
+
+test('louže lampy u paty mostovky leží na ní, pod vysokým mostem na terénu', () => {
+  const near = poolWorld({ deck: { x: 12, y: 2.4 } });
+  const onDeck = poolVertices(near.world, near.lamp).filter(([x]) => x > 12);
+  assert.ok(onDeck.length > 0);
+  for (const [, y] of onDeck) assert.ok(Math.abs(y - (2.4 + POOL_LIFT)) < 1e-9, 'louže leží na mostovce');
+  const high = poolWorld({ deck: { x: 0, y: 14 } });
+  for (const [, y] of poolVertices(high.world, high.lamp))
+    assert.ok(Math.abs(y - (2.05 + POOL_LIFT)) < 1e-9, 'louže pod mostem leží na terénu');
+});
+
+test('rychlý odhad louže nezná chodník, dopočítání po částech ho doplní a skončí u přesné sítě', () => {
+  const { world, lamp } = poolWorld({ sidewalk: 0.1 });
+  const second = { ...lamp, id: 8, lightZ: 20 };
+  const entries = [lamp, second];
+  const exact = poolGrid(world, entries).pp;
+  const fast = poolGrid(world, entries, false).pp;
+  assert.equal(fast.length, exact.length);
+  // Odhad se liší jen tam, kde je chodník (z mezi 3 a 5), a je pak nižší.
+  let lower = 0;
+  for (let i = 1; i < exact.length; i += 3) {
+    assert.ok(fast[i] <= exact[i] + 1e-12);
+    if (fast[i] < exact[i] - 1e-9) lower++;
+  }
+  assert.ok(lower > 0);
+  const position = new THREE.Float32BufferAttribute(fast, 3);
+  // Hodiny postupují po 5 ms za lampu, lhůta 3 ms: každé volání zpracuje právě jednu lampu.
+  let clock = 0;
+  const now = () => (clock += 5);
+  const first = refinePools(world, entries, position, 0, 3, now);
+  assert.equal(first, 1, 'aspoň jedna lampa se dopočítá vždy, další už lhůta nedovolí');
+  const rest = refinePools(world, entries, position, first, 3, now);
+  assert.equal(rest, 2);
+  for (let i = 0; i < exact.length; i++) assert.ok(Math.abs(position.array[i] - exact[i]) < 1e-5);
+  // Bez lhůty se vše dopočítá najednou a už hotová síť zůstane stejná.
+  const again = new THREE.Float32BufferAttribute(fast, 3);
+  assert.equal(refinePools(world, entries, again, 0), 2);
+  assert.deepEqual(Array.from(again.array), Array.from(position.array));
 });

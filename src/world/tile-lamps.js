@@ -22,7 +22,7 @@ import {
 import { env, getPoolMaterial } from './materials.js';
 import { SURFACE } from './material-table.js';
 import { Parts } from '../entities/models.js';
-import { SURF } from './world.js';
+import { CURB_HEIGHT } from './sidewalks.js';
 import { lin } from './tile-buildings.js';
 
 // ---------------------------------------------------------------- lampy ----
@@ -234,6 +234,69 @@ function lampTube(radius, length, sides, horizontal, x, y) {
   return faces;
 }
 
+// Světelná louže leží nad skutečným povrchem pod lampou: terénem, vyvýšeným chodníkem nebo mostovkou,
+// na kterou lampa dosáhne. Mostovka vysoko nad patou lampy (podhledové svítidlo pod mostem) se
+// nepočítá. Odsazení pokryje obrubník, aby louže v úzkém pruhu chodníku mezi dvěma uzly sítě
+// neležela pod jeho povrchem.
+export const POOL_LIFT = CURB_HEIGHT + 0.02;
+const POOL_REACH = 1;
+// Uzlů sítě louže na jednu lampu (4 × 4).
+const POOL_NODES = 16;
+
+// Přesná výška včetně chodníku. Hledání chodníku stojí kolem 6 µs na uzel, dlaždice se 100 lampami
+// tak potřebuje přes 10 ms, proto se počítá po částech (viz refinePools).
+export function poolY(world, lamp, x, z) {
+  return world.walkY(x, z, lamp.y + POOL_REACH) + POOL_LIFT;
+}
+
+// Rychlý odhad bez chodníků: terén nebo mostovka. Stačí, než se výška dopočítá přesně.
+function poolYFast(world, lamp, x, z) {
+  return world.groundY(x, z, lamp.y + POOL_REACH) + POOL_LIFT;
+}
+
+// Síť 4 × 4 uzlů na lampu (pp polohy, pu souřadnice textury, pi indexy po 54 na lampu). S `exact`
+// leží každý uzel na skutečném povrchu, jinak jen na terénu nebo mostovce.
+export function poolGrid(world, entries, exact = true) {
+  const heightAt = exact ? poolY : poolYFast;
+  const pp = [],
+    pu = [],
+    pi = [];
+  for (const lamp of entries) {
+    const b = pp.length / 3;
+    for (let v = 0; v <= 3; v++)
+      for (let u = 0; u <= 3; u++) {
+        const x = lamp.lightX + ((u / 3) * 2 - 1) * lamp.radius;
+        const z = lamp.lightZ + ((v / 3) * 2 - 1) * lamp.radius;
+        pp.push(x, heightAt(world, lamp, x, z), z);
+        pu.push(u / 3, v / 3);
+      }
+    for (let v = 0; v < 3; v++)
+      for (let u = 0; u < 3; u++) {
+        const a = b + v * 4 + u;
+        pi.push(a, a + 4, a + 1, a + 1, a + 4, a + 5);
+      }
+  }
+  return { pp, pu, pi };
+}
+
+/**
+ * Dopočítá přesné výšky uzlů louží (včetně chodníků) od lampy `from`, dokud nevyprší `deadline`
+ * (aspoň jednu lampu vždy). Vrací index první lampy, která zbývá.
+ */
+export function refinePools(world, entries, position, from, deadline = Infinity, now = () => performance.now()) {
+  let i = from;
+  while (i < entries.length && (i === from || now() < deadline)) {
+    const lamp = entries[i];
+    for (let k = 0; k < POOL_NODES; k++) {
+      const at = i * POOL_NODES + k;
+      position.setY(at, poolY(world, lamp, position.getX(at), position.getZ(at)));
+    }
+    i++;
+  }
+  position.needsUpdate = true;
+  return i;
+}
+
 export function buildLamps(world, ci) {
   const entries = world.lampsInTile(ci);
   if (!entries.length) return null;
@@ -279,24 +342,8 @@ export function buildLamps(world, ci) {
     batch.boundingSphere.union(spanSphere);
   }
   poles.add(batch);
-  const pp = [],
-    pu = [],
-    pi = [];
-  for (const lamp of entries) {
-    const b = pp.length / 3;
-    for (let v = 0; v <= 3; v++)
-      for (let u = 0; u <= 3; u++) {
-        const x = lamp.lightX + ((u / 3) * 2 - 1) * lamp.radius;
-        const z = lamp.lightZ + ((v / 3) * 2 - 1) * lamp.radius;
-        pp.push(x, world.heightAt(x, z) + SURF + 0.07, z);
-        pu.push(u / 3, v / 3);
-      }
-    for (let v = 0; v < 3; v++)
-      for (let u = 0; u < 3; u++) {
-        const a = b + v * 4 + u;
-        pi.push(a, a + 4, a + 1, a + 1, a + 4, a + 5);
-      }
-  }
+  // Louže vzniknou hned podle terénu a mostovek, výšky nad chodníky se dopočítají v dalších snímcích.
+  const { pp, pu, pi } = poolGrid(world, entries, false);
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
   pg.setAttribute('uv', new THREE.Float32BufferAttribute(pu, 2));
@@ -305,6 +352,8 @@ export function buildLamps(world, ci) {
   const pools = new THREE.Mesh(pg, getPoolMaterial());
   pools.renderOrder = 18;
   pools.matrixAutoUpdate = false;
+  // Bez chodníků (nízká kvalita) je odhad už přesný.
+  let refined = world.sidewalks ? 0 : entries.length;
   const visuals = [];
   for (let index = 0; index < entries.length; index++) {
     const lamp = entries[index];
@@ -341,6 +390,15 @@ export function buildLamps(world, ci) {
     pools,
     visuals,
     entries,
+    get poolsPending() {
+      return refined < entries.length;
+    },
+    /** Dopočítá další část louží; po poslední lampě upraví i obalovou kouli. */
+    refinePools(deadline = Infinity) {
+      if (refined >= entries.length) return;
+      refined = refinePools(world, entries, pg.getAttribute('position'), refined, deadline);
+      if (refined >= entries.length) pg.computeBoundingSphere();
+    },
     dispose() {
       for (const key of sharedKeys) geometry.deleteAttribute(key);
       geometry.dispose();

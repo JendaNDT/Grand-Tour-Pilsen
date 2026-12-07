@@ -27,6 +27,7 @@ import { drawStreetFixture, installStreetPaving, streetFixtures } from './street
 import { StreetDetails } from './street-details.js';
 import { loadCityTile } from '../data.js';
 import { HeritageRoofs } from './heritage-geometry.js';
+import { landmarkTextureOwner } from './landmark-materials.js';
 import { env, makeBuildingMaterial, makeMillraceMaterial, makeSurfaceMaterial } from './materials.js';
 import { SURFACE } from './material-table.js';
 import { FORGE, buildForge, forgeRoofHeight } from './mill.js';
@@ -265,7 +266,7 @@ export class Heritage {
           hands.setTime(this.hour ?? 0);
           add(hands.geometry, material, detail).name = 'Hodiny katedrály';
           owner.cathedralClock = this.cathedralClock = hands;
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (showMuseum && entry.name === museumTile) {
@@ -273,7 +274,7 @@ export class Heritage {
         if (facade) {
           const material = museumMaterial();
           add(facade, material).name = 'Západočeské muzeum';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (showTownHall && entry.name === townHallTile) {
@@ -286,7 +287,11 @@ export class Heritage {
           this.clock = clock;
           owner.townHallClock = clock;
           group.add(clock);
-          owner.disposables.push(material, material.map, ...clock.children.map((hand) => hand.geometry));
+          owner.disposables.push(
+            material,
+            landmarkTextureOwner(material.map),
+            ...clock.children.map((hand) => hand.geometry),
+          );
         }
       }
       const north =
@@ -298,7 +303,7 @@ export class Heritage {
         if (front) {
           const material = synagogueMaterial();
           add(front, material).name = 'Velká synagoga a sousední domy';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (showTheatre && entry.name === theatreTile) {
@@ -308,7 +313,7 @@ export class Heritage {
           const material = theatreMaterial();
           add(theatre.geometry, material).name = 'Velké divadlo';
           sections.push({ id: 'divadlo-zabradli', fixtures: theatre.fixtures, paving: [] });
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (this.modernTheatre && entry.name === modernTheatreTile) {
@@ -317,7 +322,7 @@ export class Heritage {
           owner.facadeBuildings = this.modernTheatre.hidden;
           const material = modernTheatreMaterial();
           add(modern, material).name = 'Nové divadlo';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (stationTiles.has(entry.name)) {
@@ -326,7 +331,7 @@ export class Heritage {
           const materials = stationMaterials(env.night);
           add(station.front, materials.front).name = 'Průčelí hlavního nádraží';
           add(station.copper, materials.copper).name = 'Kupole hlavního nádraží';
-          owner.disposables.push(materials.front, materials.copper, materials.map);
+          owner.disposables.push(materials.front, materials.copper, landmarkTextureOwner(materials.map));
         }
       }
       if (showNorthSquare && hasSquareFronts(entry.name)) {
@@ -334,7 +339,7 @@ export class Heritage {
         if (front) {
           const material = squareFrontMaterial(entry.name, env.night);
           add(front, material).name = north ? 'Severní průčelí náměstí' : 'Domy na náměstí Republiky';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       const layers = [

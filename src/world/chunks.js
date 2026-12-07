@@ -682,7 +682,8 @@ export class ChunkManager {
     let pending = 0,
       pendingStart = 0,
       rebake = null,
-      sidewalkJob = null;
+      sidewalkJob = null,
+      poolJob = null;
     const todo = [],
       cityRequests = [];
     const orthophoto = this.orthophoto;
@@ -708,6 +709,7 @@ export class ChunkManager {
       if (ch.lamps) {
         ch.lamps.poles.visible = d < (QUALITY.name === 'low' ? 380 : 560);
         ch.lamps.pools.visible = night && d < 1100;
+        if (ch.lamps.poolsPending && (!poolJob || d < poolJob.dist)) poolJob = ch;
       }
       // v dálce stačí silnice nakreslené v textuře země; přesná síť a čáry jen poblíž
       const stopItems = w.transitStops?.tiles.get(ci);
@@ -788,6 +790,11 @@ export class ChunkManager {
     }
     if (sidewalkJob && done < budget && performance.now() < deadline) {
       this._buildSidewalks(sidewalkJob.ci, sidewalkJob);
+      done++;
+    }
+    // Přesné výšky nočních louží se dopočítávají po částech, aby sestavení dlaždice nezdrželo snímek.
+    if (poolJob && done < budget && performance.now() < deadline) {
+      poolJob.lamps.refinePools(deadline);
       done++;
     }
     this.grass?.update(x, z, y, budget);

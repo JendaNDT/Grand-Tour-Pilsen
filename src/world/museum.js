@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 
 export const museumTile = '128-384.bin';
 // Osa u probíhá podél vstupního průčelí, d roste směrem ke kašně.
@@ -237,8 +239,9 @@ export function museumGeometry(pack, shell) {
 }
 
 export function museumMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('./museum.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.86 });
+  const map = landmarkTexture(new URL('./museum.svg', import.meta.url).href);
+  const material = new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.86 });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
+  return material;
 }

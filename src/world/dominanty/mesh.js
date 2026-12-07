@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, dFdx, dFdy, texture, uv, vec2 } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from '../landmark-materials.js';
 
 const names =
   'plain tile metal brick beseda church cloister market factory modern depot farm barn brewery plaster spire rose door gate-sign beseda-sign tech-sign depo-sign tower-sign amfi-sign pinnacle bell lookout seats townchurch stone planet-sign stage steeple-tiles friary-front portal-jana zvonice dvojokno okno-jana rozeta-jana obloucky'.split(
@@ -15,14 +16,13 @@ const basis = [
 ];
 
 export function exteriorMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('./povrchy.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  const map = landmarkTexture(new URL('./povrchy.svg', import.meta.url).href);
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.88 });
   const tile = attribute('aCell', 'vec2');
   const coord = uv().fract().mul(0.98).add(0.01).add(tile).div(vec2(8, 5));
   const unwrapped = uv().mul(0.98).div(vec2(8, 5));
-  mat.colorNode = texture(map, coord).grad(dFdx(unwrapped), dFdy(unwrapped)).rgb.mul(attribute('color', 'vec3'));
+  const painted = texture(map, coord).grad(dFdx(unwrapped), dFdy(unwrapped));
+  mat.colorNode = landmarkSnow(painted.rgb.mul(attribute('color', 'vec3')), painted.a);
   mat.map = map;
   return mat;
 }

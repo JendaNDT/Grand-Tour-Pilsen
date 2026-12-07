@@ -1,5 +1,7 @@
 // Místní osa u vede od vchodu k jevišti, záporná strana v míří do parku.
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { streetCorners } from './street-furniture.js';
 
@@ -401,8 +403,9 @@ export function theatreSurfaces(pack, shell, city, terraceBuilding) {
 }
 
 export function theatreMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('./theatre-front.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.84 });
+  const map = landmarkTexture(new URL('./theatre-front.svg', import.meta.url).href);
+  const material = new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.84 });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
+  return material;
 }

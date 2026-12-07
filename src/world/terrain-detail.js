@@ -111,10 +111,26 @@ export const MASK_JITTER = 0.6;
 export const JITTER_WAVE = 3;
 /** Rozteč bodů, mezi kterými se dva druhy povrchu prolínají (m); pás přechodu má zhruba tuto šířku. */
 export const BLEND_LATTICE = 1.2;
+/**
+ * Šířka pásu u hrany dlaždice (m), v němž posun šumem i prolnutí povrchů slábnou. Maska sousední
+ * dlaždice není v materiálu dostupná, takže čtení za hranou by vrátilo krajní bod vlastní masky a
+ * hranice ploch by na styku dlaždic skočila až o MASK_JITTER, prolnutí o BLEND_LATTICE.
+ */
+export const EDGE_FADE = MASK_JITTER + BLEND_LATTICE;
 /** Druhý vzorek fotografie: měřítko a natočení proti prvnímu, vlnová délka jejich střídání (m). */
 export const SECOND_SCALE = 0.43;
 export const SECOND_ANGLE = (37 * Math.PI) / 180;
 export const MACRO_WAVE = 20;
+
+/**
+ * Podíl posunu šumem a prolnutí povrchů v bodě dlaždice: 0 na hraně, 1 od EDGE_FADE metrů dovnitř.
+ * x a z jsou souřadnice v dlaždici (0 až size), stejný výpočet dělá shader.
+ */
+export function interiorWeight(x, z, size = CHUNK) {
+  const edge = Math.min(x, z, size - x, size - z);
+  const t = Math.min(1, Math.max(0, edge / EDGE_FADE));
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * Váhy čtyř rohů buňky mřížky (bilineárně) sečtené podle druhu povrchu: vrací převládající druh A,
@@ -159,9 +175,14 @@ export function terrainDetailNodes(camera, mode = 'puvodni', atlas = false, path
       // Roh dlaždice odvozený ze souřadnic sítě; čtení masky pak navazuje přes hrany dlaždic.
       const corner = ground.sub(uv().mul(CHUNK)).toVar();
       const wave = ground.div(JITTER_WAVE);
+      // Těsně u hrany dlaždice se posun šumem i prolnutí vytrácí (viz EDGE_FADE).
+      const inTile = ground.sub(corner);
+      const edge = inTile.x.min(inTile.y).min(float(CHUNK).sub(inTile.x)).min(float(CHUNK).sub(inTile.y));
+      const interior = smoothstep(0, EDGE_FADE, edge);
       const jitter = vec2(valueNoise(wave), valueNoise(wave.add(vec2(17.3, 5.1))))
         .sub(0.5)
-        .mul(2 * MASK_JITTER);
+        .mul(2 * MASK_JITTER)
+        .mul(interior);
       // Původní uzel musí zůstat v grafu, jinak by se textura dlaždice nenastavila (násobí se nulou).
       const keep = maskTexture.r.mul(0);
       const codeAt = (point) => maskTexture.sample(point.sub(corner).div(CHUNK)).r.mul(255).round().add(keep);
@@ -185,7 +206,9 @@ export function terrainDetailNodes(camera, mode = 'puvodni', atlas = false, path
         const cell = ground.add(jitter).div(BLEND_LATTICE).sub(0.5).toVar();
         const base = cell.floor().toVar(),
           f = cell.fract().toVar();
-        const tap = (dx, dz) => naturalAt(base.add(vec2(dx + 0.5, dz + 0.5)).mul(BLEND_LATTICE)).toVar();
+        // U hrany dlaždice se všechny čtyři body sbíhají do bodu samotného, takže čtou stejný druh povrchu.
+        const tap = (dx, dz) =>
+          naturalAt(mix(ground, base.add(vec2(dx + 0.5, dz + 0.5)).mul(BLEND_LATTICE), interior)).toVar();
         const codes = [tap(0, 0), tap(1, 0), tap(0, 1), tap(1, 1)];
         const weights = [
           f.x.oneMinus().mul(f.y.oneMinus()),

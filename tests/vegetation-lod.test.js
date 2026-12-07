@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlaneGeometry } from 'three/webgpu';
-import { NEAR_TREE, nearTree, TREE_LOD_HEIGHT, updateTreeSeason, vegetationBatch } from '../src/world/vegetation.js';
+import {
+  NEAR_BAND,
+  NEAR_TREE,
+  nearTree,
+  TREE_LOD_HEIGHT,
+  treeSpread,
+  updateTreeSeason,
+  vegetationBatch,
+} from '../src/world/vegetation.js';
 
 test('plný model stromu podle prostorové vzdálenosti od kamery (E114)', () => {
   assert.equal(NEAR_TREE, 150);
@@ -22,6 +30,28 @@ test('bez výšky kamery nebo s ?lodStromu=0 platí vodorovná vzdálenost (E114
   assert.ok(nearTree(149, 0));
   assert.ok(nearTree(10, 0, 300, false), 'výška se nezapočítá');
   assert.ok(!nearTree(151, 0, 0, false));
+});
+
+test('přechod strom–silueta se rozprostře do pásu kolem 150 m a stromy se nepřepínají naráz', () => {
+  // Posun je stálý, leží v ± polovině pásu a pro různé stromy se liší.
+  const spreads = Array.from({ length: 400 }, (_, i) => treeSpread(i * 7.3, i * 3.1 - 50));
+  assert.equal(treeSpread(12.5, -30), treeSpread(12.5, -30));
+  assert.ok(spreads.every((value) => value >= -0.5 && value < 0.5));
+  assert.ok(new Set(spreads.map((value) => value.toFixed(3))).size > 300);
+  assert.ok(Math.min(...spreads) < -0.4 && Math.max(...spreads) > 0.4);
+  // Bez posunu platí hranice přesně na NEAR_TREE, s posunem se hranice pohne o ± polovinu pásu.
+  assert.ok(nearTree(149, 0, 0, true, 0) && !nearTree(151, 0, 0, true, 0));
+  assert.ok(nearTree(NEAR_TREE + NEAR_BAND / 2 - 1, 0, 0, true, 0.5));
+  assert.ok(!nearTree(NEAR_TREE + NEAR_BAND / 2 + 1, 0, 0, true, 0.5));
+  assert.ok(nearTree(NEAR_TREE - NEAR_BAND / 2 - 1, 0, 0, true, -0.5));
+  assert.ok(!nearTree(NEAR_TREE - NEAR_BAND / 2 + 1, 0, 0, true, -0.5));
+  // Ve vzdálenosti 150 m je plným modelem jen část stromů, dál než pás nikdo a blíž než pás každý.
+  const share = (distance) =>
+    spreads.filter((spread) => nearTree(distance, 0, 0, true, spread)).length / spreads.length;
+  assert.equal(share(NEAR_TREE - NEAR_BAND / 2 - 0.1), 1);
+  assert.equal(share(NEAR_TREE + NEAR_BAND / 2 + 0.1), 0);
+  assert.ok(share(NEAR_TREE) > 0.35 && share(NEAR_TREE) < 0.65);
+  assert.ok(share(NEAR_TREE - 7) > share(NEAR_TREE) && share(NEAR_TREE + 7) < share(NEAR_TREE));
 });
 
 const trees = [0, 1, 2, 3].map((type) => ({ type, x: type * 3, y: 1, z: 0, rotation: 0.3, size: 1 }));

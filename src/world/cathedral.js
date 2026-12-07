@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 
 export const cathedralTile = '-128-128.bin';
 const axis = Math.hypot(31.44, 6.98);
@@ -408,10 +410,11 @@ export function cathedralGeometry(pack, shell) {
 }
 
 export function cathedralMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('./cathedral.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.86 });
+  const map = landmarkTexture(new URL('./cathedral.svg', import.meta.url).href);
+  const material = new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.86 });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
+  return material;
 }
 
 // Čtyři ciferníky sdílejí jednu geometrii ručiček a aktualizují se jednou za herní minutu.

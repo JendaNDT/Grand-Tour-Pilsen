@@ -1,5 +1,7 @@
 // Podélná osa u míří od průčelí k jevišti, osa v doprava při pohledu z ulice.
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 import { Earcut } from 'three/src/extras/Earcut.js';
 
 export const modernTheatreTile = '-384--128.bin';
@@ -299,8 +301,9 @@ export function modernTheatreGeometry(pack, shell, world, site) {
 }
 
 export function modernTheatreMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('./modern-theatre.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return new THREE.MeshStandardNodeMaterial({ map, roughness: 0.82, side: THREE.DoubleSide });
+  const map = landmarkTexture(new URL('./modern-theatre.svg', import.meta.url).href);
+  const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.82, side: THREE.DoubleSide });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
+  return material;
 }

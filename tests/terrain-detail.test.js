@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LC, RC, RF } from '../src/config.js';
 import { PATH_STAMP, stampPaths, terrainClassMask, terrainDetailMode } from '../src/world/terrain-classes.js';
-import { blendClasses } from '../src/world/terrain-detail.js';
+import { BLEND_LATTICE, blendClasses, EDGE_FADE, interiorWeight, MASK_JITTER } from '../src/world/terrain-detail.js';
 
 const box = (x, z, xx, zz) => [
   [x, z],
@@ -283,4 +283,33 @@ test('maska v obytné ploše dává kód 1 (tráva) jen tam, kde je zeleň (E112
     stampGreenCover(m, greenCoverEligible(l, [0], groups, 0, 0, 8, 16), 16, () => 0),
   );
   assert.equal(empty, null);
+});
+
+test('u hrany dlaždice posun šumem a prolnutí povrchů plynule slábnou, uvnitř se nemění', () => {
+  const size = 128;
+  assert.equal(EDGE_FADE, MASK_JITTER + BLEND_LATTICE);
+  // Na hraně (v obou osách) je váha 0, od EDGE_FADE metrů dovnitř 1.
+  assert.equal(interiorWeight(0, 64, size), 0);
+  assert.equal(interiorWeight(64, size, size), 0);
+  assert.equal(interiorWeight(size, 0, size), 0);
+  assert.equal(interiorWeight(EDGE_FADE, 64, size), 1);
+  assert.equal(interiorWeight(64, 64, size), 1);
+  // Dlaždice jsou souměrné: stejně daleko od kterékoli hrany je stejná váha.
+  const near = interiorWeight(0.7, 64, size);
+  assert.ok(near > 0 && near < 1);
+  for (const weight of [
+    interiorWeight(size - 0.7, 64, size),
+    interiorWeight(64, 0.7, size),
+    interiorWeight(64, size - 0.7, size),
+  ])
+    assert.ok(Math.abs(weight - near) < 1e-12);
+  // Váha roste od hrany dovnitř, takže na styku dvou dlaždic nevzniká schod.
+  let previous = -1;
+  for (let d = 0; d <= EDGE_FADE + 0.5; d += 0.1) {
+    const weight = interiorWeight(d, 64, size);
+    assert.ok(weight >= previous);
+    previous = weight;
+  }
+  // V rohu rozhoduje bližší hrana.
+  assert.equal(interiorWeight(0.4, 0.4, size), interiorWeight(0.4, 64, size));
 });
