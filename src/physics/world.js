@@ -250,8 +250,13 @@ export class PhysicsWorld {
     entry.moving = !still;
   }
 
-  dispose() {
+  // Správce těles lze ukončit samostatně při odchodu ze hry. Opakované volání je bezpečné.
+  disposeManagers() {
     for (const manager of this.managers) manager.dispose();
+  }
+
+  dispose() {
+    this.disposeManagers();
     if (this.exitHeightQuery) {
       const { ray, hit, settings, filters } = this.exitHeightQuery;
       for (const value of [ray, hit, settings, ...filters]) this.Jolt.destroy(value);

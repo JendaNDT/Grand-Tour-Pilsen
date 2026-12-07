@@ -56,29 +56,38 @@ function drawBoundary(g, view) {
   g.strokeRect(x, y, w, h);
 }
 
+// Plochy viditelných dlaždic seřazené podle čísla, aby se překrývaly stejně jako dřív. Při tažení mapy
+// se rozsah dlaždic mění jen občas, takže se seznam i jeho třídění neopakuje v každém snímku.
+const landCache = new WeakMap();
+
+export function visibleLand(tiles, minX, maxX, minZ, maxZ) {
+  const key = `${minX},${maxX},${minZ},${maxZ}`;
+  const cached = landCache.get(tiles);
+  if (cached?.key === key) return cached.ids;
+  const land = new Set();
+  for (let z = minZ; z <= maxZ; z++) {
+    for (let x = minX; x <= maxX; x++) {
+      for (const id of tiles.land[z * tiles.cols + x] ?? []) land.add(id);
+    }
+  }
+  const ids = [...land].sort((a, b) => a - b);
+  landCache.set(tiles, { key, ids });
+  return ids;
+}
+
 function drawBaseLayer(g, world, hud, near, far, view, detailed) {
   const { width, height, scale } = view;
   const tiles = hud.tiles,
     T = tiles.T;
   if (detailed && scale >= 0.7) {
     // Při přiblížení kreslíme obrysy přímo z vrcholů, aby zůstaly ostré i na telefonu.
-    const land = new Set();
     const minZ = Math.max(0, Math.floor((near.z - world.minZ) / T));
     const maxZ = Math.min(tiles.rows - 1, Math.floor((far.z - world.minZ) / T));
     const minX = Math.max(0, Math.floor((near.x - world.minX) / T));
     const maxX = Math.min(tiles.cols - 1, Math.floor((far.x - world.minX) / T));
-    for (let z = minZ; z <= maxZ; z++) {
-      for (let x = minX; x <= maxX; x++) {
-        for (const id of tiles.land[z * tiles.cols + x] ?? []) land.add(id);
-      }
-    }
     g.fillStyle = '#2b353e';
     g.fillRect(near.x, near.z, width / scale, height / scale);
-    tiles.drawLayers(
-      g,
-      [...land].sort((a, b) => a - b),
-      (draw) => eachChunk(world, near, far, draw),
-    );
+    tiles.drawLayers(g, visibleLand(tiles, minX, maxX, minZ, maxZ), (draw) => eachChunk(world, near, far, draw));
     return;
   }
   if (detailed) {
@@ -205,16 +214,32 @@ function drawRoadsLayer(g, world, mode, near, far, screenBounds, scale, detailed
   return { streetLabels, signs };
 }
 
-function makeLabelPlacer(g, view, aerial = false) {
+// Šířky popisků se nemění, a tak se měří jednou a pamatují si mezi snímky. Měření textu je při tažení
+// mapy nejdražší část popisků: na každý z desítek popisků v každém snímku.
+const labelWidths = new Map();
+const LABEL_WIDTHS_MAX = 4000;
+
+export function labelWidth(g, font, name) {
+  const key = font + '|' + name;
+  let width = labelWidths.get(key);
+  if (width === undefined) {
+    g.font = font;
+    width = g.measureText(name).width;
+    if (labelWidths.size >= LABEL_WIDTHS_MAX) labelWidths.clear();
+    labelWidths.set(key, width);
+  }
+  return width;
+}
+
+export function makeLabelPlacer(g, view, aerial = false) {
   const occupied = [];
   const { width, height } = view;
   return (x, z, name, size, color, offset = -10) => {
     const [u, v] = view.screen(x, z),
       baseline = v + offset;
     if (u < 0 || u > width || baseline < size || baseline > height - 6) return;
-    g.font = '600 ' + size + 'px system-ui';
-    g.textAlign = 'center';
-    const half = g.measureText(name).width / 2 + 4,
+    const font = '600 ' + size + 'px system-ui';
+    const half = labelWidth(g, font, name) / 2 + 4,
       box = [u - half, baseline - size - 2, u + half, baseline + 3];
     if (
       box[0] < 1 ||
@@ -224,6 +249,9 @@ function makeLabelPlacer(g, view, aerial = false) {
       return;
     }
     occupied.push(box);
+    // Písmo se nastaví až u popisku, který se opravdu nakreslí; zamítnuté ho nepotřebují.
+    g.font = font;
+    g.textAlign = 'center';
     g.strokeStyle = aerial ? '#0b141b' : '#182229';
     g.lineWidth = aerial ? 4.4 : 3.2;
     g.lineJoin = 'round';

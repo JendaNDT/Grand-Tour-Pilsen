@@ -1,3 +1,17 @@
+# E130 · Výkon vykreslení a rychlost startu
+
+Voda v Ultra opravdu odráží okolí a při jízdě v Ultra klesl čas grafické karty z 20,8 na 14,7 ms,
+v ranní špičce z 22,8 na 15,3 ms. Ve vysoké kvalitě zůstal stejný. Tráva, značky, stromy, lampy
+a řada výpočtů na procesoru jsou levnější a po odchodu ze hry se uvolní fyzika. Nasazená hra je
+o 3,96 MB menší, nízká kvalita nestahuje stromy, které nepoužívá, a pomalá síť už neořeže
+volitelné vrstvy. Cíle 6 ms pro přípravu snímku a 12 ms pro grafickou kartu se nepodařilo splnit.
+Pauzu úklidu paměti 18 ms jsem nereprodukoval ani na výchozí verzi a start hry se na MacBooku
+prokazatelně nezrychlil.
+
+Prošlo 821 testů JavaScriptu, lint, formát, sestavení bez varování, 29 prohlížečových zkoušek
+včetně paměťové a 15 základních scénářů. Měřeno na MacBooku s čipem M4.
+[Protokol s měřením, snímky před a po a známými odchylkami](../E130.md)
+
 # E128 · Fyzika aut, elektrokola a vrtulníku
 
 Fabia na suchu zastaví ze 100 km/h na 43,49 m a po zlomení herní lampy pokračuje v jízdě.

@@ -23,7 +23,7 @@ import { getRandomSeed, initializeRandom } from './game/random.js';
 import { createFrameProfiler } from './game/frame-profiler.js';
 import { installDebugApi } from './game/debug-api.js';
 import { initPerfPanel } from './game/perf-panel.js';
-import { IS_TOUCH, DEBUG, PARAMS, refreshSavedGraphics } from './config.js';
+import { IS_TOUCH, DEBUG, PARAMS, QUALITY, refreshSavedGraphics } from './config.js';
 import { setupRenderer } from './game/renderer-setup.js';
 import { enterFullscreen, fullscreenOnPlay } from './game/fullscreen.js';
 import { createConfirmDialog } from './game/confirm-dialog.js';
@@ -327,9 +327,14 @@ async function boot() {
   if (!graphics || stopped()) return;
   const { renderer, rendering } = graphics;
   const [data, jolt] = await Promise.all([
-    loadAll((p) => {
-      bar.style.width = `${Math.round(p * 75)}%`;
-    }),
+    loadAll(
+      (p) => {
+        bar.style.width = `${Math.round(p * 75)}%`;
+      },
+      undefined,
+      // Nízká předvolba stromy podle výšky nepoužije, tak se jejich 2,3 MB nestahují (E130).
+      { canopy: QUALITY.canopyPerChunk > 0 },
+    ),
     loadJolt(),
   ]);
   if (stopped()) return;

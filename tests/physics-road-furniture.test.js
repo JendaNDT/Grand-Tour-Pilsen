@@ -7,7 +7,7 @@ import { DebrisBudget } from '../src/physics/debris.js';
 import { PhysicsWorld, layers } from '../src/physics/world.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { RoadFurnitureBodies } from '../src/physics/road-furniture.js';
-import { staticMeshBody } from '../src/physics/colliders.js';
+import { TileColliders, staticMeshBody } from '../src/physics/colliders.js';
 const Jolt = await loadJolt();
 
 for (const [style, speed, broken, fullBudget] of [
@@ -137,9 +137,137 @@ for (const [style, speed, broken, fullBudget] of [
       manager.step(29 * 3600);
       manager.destroyBody(car);
       manager.destroyBody(floor);
-      for (const item of [settings, half, pos, rot, manager.position, manager.vector, manager.rotation])
-        Jolt.destroy(item);
+      for (const item of [settings, half, pos, rot]) Jolt.destroy(item);
+      manager.dispose();
       physics.dispose();
     }
   });
 }
+
+function furnitureWorld(tile, registry = new Breakables()) {
+  const rail = {
+    id: `railing/${tile}/0`,
+    style: 'open',
+    tile,
+    x: 0,
+    y: 0.5,
+    z: 0.05,
+    height: 1,
+    corners: [
+      [-1.25, 0, 0],
+      [1.25, 0, 0],
+      [1.25, 0, 0.1],
+      [-1.25, 0, 0.1],
+    ],
+  };
+  const closure = {
+    id: `closure/${tile}/0`,
+    tile,
+    x: 6,
+    y: 0.44,
+    z: 0,
+    closure: [6, 0, 0, 1, 4],
+    obstacles: [6, 0, 0.66],
+  };
+  return {
+    minX: 0,
+    minZ: 0,
+    rows: 0,
+    cols: 0,
+    rails: [],
+    tunnels: [],
+    breakables: registry,
+    heightAt: () => 0,
+    bridgeEdges: new Map([[tile, [rail]]]),
+    streetFixtures: new Map(),
+    closureChunks: new Map([[tile, [closure]]]),
+    addObstacles() {},
+    removeObstacles() {},
+  };
+}
+
+test('ukončení zábradlí a zátarasů odstraní jejich tělesa a evidenci rozbití ponechá', (t) => {
+  const physics = new PhysicsWorld(Jolt);
+  const world = furnitureWorld(0);
+  world.breakables.damage('closure/0/0', 'moved', 5);
+  const manager = new RoadFurnitureBodies(physics, world, staticMeshBody);
+  const empty = physics.system.GetNumBodies();
+  manager.load(0);
+  manager.step(0);
+  assert.equal(manager.rails.size, 1);
+  assert.equal(manager.loose.size, 1);
+  assert.equal(physics.system.GetNumBodies(), empty + 2);
+  const destroy = t.mock.method(Jolt, 'destroy');
+  try {
+    manager.dispose();
+    manager.dispose();
+    assert.equal(physics.system.GetNumBodies(), empty);
+    assert.deepEqual(
+      [manager.rails, manager.footRails, manager.loose, manager.byBody, manager.closureBodies, manager.tiles].map(
+        (list) => list.size,
+      ),
+      [0, 0, 0, 0, 0, 0],
+    );
+    assert.equal(world.breakables.state('closure/0/0'), 'moved');
+    assert.equal(physics.managers.has(manager), false);
+    for (const resource of [manager.position, manager.vector, manager.rotation]) {
+      assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === resource).length, 1);
+    }
+  } finally {
+    destroy.mock.restore();
+    physics.dispose();
+  }
+});
+
+test('ukončení dlaždic odstraní kolizní sítě i zábradlí a dotaz pro výstup ponechá světu', (t) => {
+  const physics = new PhysicsWorld(Jolt);
+  const world = furnitureWorld(3);
+  const unloaded = [];
+  const lamps = { unload: (list) => unloaded.push(list) };
+  const signs = { unload: (ci) => unloaded.push(ci) };
+  const tiles = new TileColliders(physics, world, { heritage: { tiles: [] } }, null, lamps, signs);
+  const empty = physics.system.GetNumBodies();
+  const floor = Float32Array.of(-9, 0, -9, -9, 0, 9, 9, 0, -9, 9, 0, -9, -9, 0, 9, 9, 0, 9);
+  tiles.tiles.set(3, [staticMeshBody(physics, floor)]);
+  tiles.lampTiles.set(3, ['lampa']);
+  tiles.roadFurniture.load(3);
+  tiles.roadFurniture.step(0);
+  assert.equal(physics.system.GetNumBodies(), empty + 3);
+  const { ray } = tiles.exitHeightQuery;
+  const furniture = tiles.roadFurniture;
+  const destroy = t.mock.method(Jolt, 'destroy');
+  try {
+    tiles.dispose();
+    tiles.dispose();
+    assert.equal(physics.system.GetNumBodies(), empty);
+    assert.deepEqual(
+      [tiles.tiles.size, tiles.lampTiles.size, furniture.rails.size, furniture.loose.size],
+      [0, 0, 0, 0],
+    );
+    assert.deepEqual(unloaded, [['lampa'], 3]);
+    assert.equal(physics.managers.has(tiles) || physics.managers.has(furniture), false);
+    assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === furniture.rotation).length, 1);
+    assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === ray).length, 0);
+    assert.equal(physics.exitHeightQuery, tiles.exitHeightQuery);
+    physics.dispose();
+    assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === ray).length, 1);
+  } finally {
+    destroy.mock.restore();
+  }
+});
+
+test('ukončení světa zruší kolize dlaždic a vybavení ulic dřív než fyziku', (t) => {
+  const physics = new PhysicsWorld(Jolt);
+  const tiles = new TileColliders(physics, furnitureWorld(0), { heritage: { tiles: [] } });
+  tiles.roadFurniture.load(0);
+  tiles.roadFurniture.step(0);
+  const destroy = t.mock.method(Jolt, 'destroy');
+  physics.dispose();
+  const order = destroy.mock.calls.map((call) => call.arguments[0]);
+  const { position, vector, rotation } = tiles.roadFurniture;
+  for (const resource of [position, vector, rotation]) {
+    assert.equal(order.filter((value) => value === resource).length, 1);
+    assert.ok(order.indexOf(resource) < order.indexOf(physics.engine));
+  }
+  assert.equal(physics.managers.size, 0);
+});

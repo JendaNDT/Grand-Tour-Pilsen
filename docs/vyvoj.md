@@ -13,6 +13,7 @@ Nástroj `node tools/code_metrics.mjs` vypíše velikost a složitost herního k
 Výchozí pohledy, měření práce snímku a rozpočet vykreslování jsou v
 [protokolu E13](E13.md). Panel výkonu v režimu `?debug&adapt=0` otevřeš klávesou
 F9 nebo tlačítkem **Měření**. [Návod pro počítač a telefon](E13/mereni-na-zarizeni.md).
+Postup závěrečného měření práce snímku, startu a úklidu paměti na MacBooku (jízda, ranní špička, let, osm pohledů, srovnání dvou sestavení) je v [protokolu E130](E130.md) a ve [výchozím měření](E130/vychozi-mereni.md).
 
 Pro zkoušku zotavení otevři adresu hry s `?debug&chyba=jednorazova` a spusť hraní.
 První snímek vyvolá chybu a hra pokračuje. S `?debug&chyba=trvala` začnou po třech sekundách

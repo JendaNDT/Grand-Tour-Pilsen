@@ -101,6 +101,7 @@ export class TileColliders {
     this.structures = new RoadStructures(world);
     this.roofs = new Map();
     this.replaced = new Set();
+    physics.managers.add(this);
     // Pokud chybí odpovídající sada, běžné budovy včetně střech zůstanou fyzicky pevné.
     if (!data.heritage.tiles.length || data.heritage.sha256 !== data.collisionRoofs.source) return;
     const valid = new Map(data.heritage.tiles.map(([x, z, , , ids]) => [world.chunkIndex(x, z), ids]));
@@ -200,22 +201,32 @@ export class TileColliders {
         }
       }
     }
-    for (const [ci, bodies] of this.tiles)
-      if (!nearby.has(ci)) {
-        for (const body of bodies) {
-          const id = body.GetID();
-          this.physics.bodies.RemoveBody(id);
-          this.physics.bodies.DestroyBody(id);
-        }
-        if (this.lamps) {
-          this.lamps.unload(this.lampTiles.get(ci));
-          this.lampTiles.delete(ci);
-        }
-        this.trafficFurniture?.unload(ci);
-        this.roadFurniture.unload(ci);
-        this.tiles.delete(ci);
-        this.debug?.remove(ci);
-      }
+    for (const ci of this.tiles.keys()) if (!nearby.has(ci)) this.unload(ci);
     if (next >= 0) this.build(next);
+  }
+
+  unload(ci) {
+    for (const body of this.tiles.get(ci)) {
+      const id = body.GetID();
+      this.physics.bodies.RemoveBody(id);
+      this.physics.bodies.DestroyBody(id);
+    }
+    if (this.lamps) {
+      this.lamps.unload(this.lampTiles.get(ci));
+      this.lampTiles.delete(ci);
+    }
+    this.trafficFurniture?.unload(ci);
+    this.roadFurniture.unload(ci);
+    this.tiles.delete(ci);
+    this.debug?.remove(ci);
+  }
+
+  // Dotaz pro výstup z vozidla patří fyzikálnímu světu a uvolní se až s ním.
+  dispose() {
+    const { physics } = this;
+    if (!physics.managers.has(this)) return;
+    for (const ci of this.tiles.keys()) this.unload(ci);
+    this.roadFurniture.dispose();
+    physics.managers.delete(this);
   }
 }

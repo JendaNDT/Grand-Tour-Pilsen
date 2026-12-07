@@ -16,6 +16,8 @@ vysvětlení. Záložní vykreslování WebGL 2 ani verze v enginu Godot už nej
 
 ## Co ve hře je
 
+- **Rychlejší vykreslování v Ultra a menší hra.** Voda v Ultra opravdu odráží okolí a čas grafické karty při jízdě klesl z 20,8 na 14,7 ms (cíl 12 ms zatím nesplněn). Hra v nasazené podobě je o necelé 4 MB menší a nízká kvalita nestahuje stromy, které nepoužívá. Čísla, snímky před a po i otevřené otázky jsou v [protokolu E130](docs/E130.md).
+
 - **Nastavení a ovládání.** V pauze hned uvidíš změnu počasí i leteckého podkladu. Na telefonu máš za volantem tlačítko **R** pro návrat auta na silnici. Při zásahu hlídky vidíš průběh zatýkání a při hraní s ovladačem nápověda ukazuje jeho tlačítka. [Ukázky na počítači a telefonu (E129)](docs/E129.md)
 
 - **Auta, kolo a vrtulník.** Auto po zastavení v kopci drží na místě. Kola reagují na propružení a silný náraz do herní lampy nebo značky umožní průjezd. Elektrokolo s jezdcem kopíruje svah a vrtulník po vypnutí asistence postupně vyrovná boční náklon. [Měření a srovnání jízdy na svahu (E128)](docs/E128.md)
@@ -130,7 +132,7 @@ vysvětlení. Záložní vykreslování WebGL 2 ani verze v enginu Godot už nej
   déšť, řeka, jez, vrtulník a hamr hrají nahrávky. V tunelu je ozvěna a projíždějící vozidlo
   při míjení sníží tón; obojí lze v nastavení vypnout. Odměna, neúspěch a objevení místa hrají
   nahrávky. Hlasitosti jsou vyvážené podle měření a v nastavení má každá skupina vlastní posuvník:
-  vozidla, nárazy a klakson, město a voda, hlášení zastávek, odměny. Nahrávky si můžeš přehrát ve [zvukové zkušebně](docs/E96.md) (adresa hry s `?zvuky`).
+  vozidla, nárazy a klakson, město a voda, hlášení zastávek, odměny. Nahrávky si můžeš přehrát ve [zvukové zkušebně](docs/E96.md) (adresa hry s `?zvuky`). Nahrávky navíc (kandidáti, 3,8 MB) se do nasazené hry nekopírují, zkušebna je nabízí jen ve vývojové verzi.
   U vody je slyšet tok nebo jez. U hamru zní mechanismus během práce kol. Zvuk lze vypnout v nastavení.
 - **Auta**: zaparkovaná i v provozu, osm typů, jízdní fyzika se smykem a poškozením. Od střední
   kvality mají oblou karoserii s podběhy, okny a ráfky, na nízké kvalitě zůstávají jednodušší.

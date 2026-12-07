@@ -16,27 +16,60 @@ const TYPES = {
   f4: Float32Array,
 };
 
-async function fetchBuffer(url, onBytes, signal, request) {
-  const res = await request(url, { signal });
-  if (!res.ok) throw new Error(`Nepodařilo se načíst ${url} (${res.status})`);
-  if (!res.body || !onBytes) return res.arrayBuffer();
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    total += value.length;
-    onBytes(value.length);
+// Volitelná vrstva se vzdá, když server 12 s nepošle ani bajt, nebo když stahování trvá přes 90 s.
+// Pevný limit 12 s na celý soubor shazoval vrstvy na pomalé síti, i když data stále přicházela.
+const OPTIONAL_LIMITS = { idle: 12_000, total: 90_000 };
+
+export async function fetchBuffer(url, onBytes, limits, request) {
+  const controller = new AbortController();
+  const abort = (why) => controller.abort(new Error(`${url}: ${why}`));
+  let idleTimer;
+  const touch = () => {
+    clearTimeout(idleTimer);
+    if (limits) idleTimer = setTimeout(abort, limits.idle, `${limits.idle / 1000} s bez dat`);
+  };
+  const totalTimer = limits && setTimeout(abort, limits.total, `stahování trvá přes ${limits.total / 1000} s`);
+  touch();
+  try {
+    const res = await request(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`Nepodařilo se načíst ${url} (${res.status})`);
+    if (!res.body) return await res.arrayBuffer();
+    const reader = res.body.getReader();
+    // Bez Content-Encoding je Content-Length přesně délka dat: stačí jedna alokace a žádné kopírování.
+    // Komprimovaná odpověď má v hlavičce délku před rozbalením, tu nelze použít.
+    const length = Number(res.headers?.get('content-length'));
+    const sized = Number.isSafeInteger(length) && length > 0 && !res.headers.get('content-encoding');
+    let out = sized ? new Uint8Array(length) : null;
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      touch();
+      if (out && total + value.length > out.length) {
+        // Hlavička lhala (přenos přes mezičlánek): pokračovat s větším polem.
+        const bigger = new Uint8Array(Math.max(out.length * 2, total + value.length));
+        bigger.set(out.subarray(0, total));
+        out = bigger;
+      }
+      if (out) out.set(value, total);
+      else chunks.push(value);
+      total += value.length;
+      onBytes?.(value.length);
+    }
+    if (!out) {
+      out = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.length;
+      }
+    }
+    return total === out.length ? out.buffer : out.buffer.slice(0, total);
+  } finally {
+    clearTimeout(idleTimer);
+    clearTimeout(totalTimer);
   }
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    out.set(c, off);
-    off += c.length;
-  }
-  return out.buffer;
 }
 
 export function parsePack(buf) {
@@ -133,13 +166,9 @@ export async function loadStructureCore(
 ) {
   if (new URLSearchParams(search).get('structures') === '0') return null;
   try {
-    const signal = AbortSignal.timeout(12000);
-    const [manifest, core] = await Promise.all(
-      ['index.json', 'core.bin'].map((file) => request(structuresPath + file, { signal })),
+    const [manifestBytes, buffer] = await Promise.all(
+      ['index.json', 'core.bin'].map((file) => fetchBuffer(structuresPath + file, null, OPTIONAL_LIMITS, request)),
     );
-    if (!manifest.ok || !core.ok) return null;
-    const manifestBytes = await manifest.arrayBuffer(),
-      buffer = await core.arrayBuffer();
     if (!verifyIndex('detail/structures/index.json', manifestBytes)) return null;
     const index = JSON.parse(new TextDecoder().decode(manifestBytes));
     if (![1, 2].includes(index.version) || buffer.byteLength > 2 * 1024 * 1024 || !Array.isArray(index.tiles))
@@ -292,8 +321,56 @@ const optionalLayers = {
   landscape: (data) => ArrayBuffer.isView(data?.tiles) && ArrayBuffer.isView(data?.offsets),
 };
 
-export async function loadAll(onProgress, request = fetch) {
-  const totalSize = FILES.reduce((s, f) => s + f[2], 0);
+// Vrstvy, jejichž otisk (hash celého souboru) potvrzuje, že na sebe navazující soubory vznikly spolu.
+// Otisk se spočítá hned po stažení, aby se syrová data nemusela držet v paměti do konce načítání.
+const FINGERPRINTED = new Set([
+  'terrain',
+  'roads',
+  'rails',
+  'buildings',
+  'land',
+  'trees',
+  'landscape',
+  'gradeSeparations',
+]);
+const CANOPY_URL = 'data/canopy-trees.bin';
+
+/** Vrstva stromů podle výšky patří přesně k této verzi stromů, budov a land. */
+function canopyMatches(pack, treeCount, hashes) {
+  return (
+    validCanopy(pack, treeCount) &&
+    ['trees', 'buildings', 'land'].every((name) => pack.header.sources?.[name] === hashes[name])
+  );
+}
+
+/**
+ * Dotáhne vrstvu stromů podle výšky (E113) až při přepnutí z nízké předvolby na vyšší.
+ * Nikdy nevyhodí chybu: při výpadku sítě nebo neplatných datech vrátí null a hra běží dál bez ní.
+ */
+export async function loadCanopy(treeCount, hashes, request = fetch, base = import.meta.env?.BASE_URL || '/') {
+  try {
+    const pack = parsePack(await fetchBuffer(base + CANOPY_URL, null, OPTIONAL_LIMITS, request));
+    if (!canopyMatches(pack, treeCount, hashes)) throw new Error('neplatná struktura vrstvy');
+    return pack;
+  } catch (error) {
+    console.warn('Vynechávám volitelnou vrstvu ' + CANOPY_URL + ' · ' + error.message);
+    return null;
+  }
+}
+
+/**
+ * options.canopy === false: vrstva stromů podle výšky se nestahuje hned (nízká předvolba ji nepoužije,
+ * ušetří 2,3 MB); hra dostane `canopyLoader` a dotáhne ji, až bude potřeba.
+ */
+export async function loadAll(onProgress, request = fetch, options = {}) {
+  const canopyAllowed = canopyEnabled(searchParam('stromy'), searchParam('obraz') === 'puvodni');
+  const canopyNow = canopyAllowed && options.canopy !== false;
+  const skipped = (name) =>
+    // ?povrchy=0 vrstvu povrchu cest (E108) nenačte.
+    (name === 'roadSurfaces' && searchParam('povrchy') === '0') ||
+    // ?stromy=puvodni a ?obraz=puvodni vrstvu stromů podle výšky (E113) nenačtou, nízká předvolba ji odloží.
+    (name === 'canopyTrees' && !canopyNow);
+  const totalSize = FILES.reduce((s, [name, , size]) => s + (skipped(name) ? 0 : size), 0);
   let loaded = 0;
   const bump = (n) => {
     loaded += n;
@@ -302,35 +379,25 @@ export async function loadAll(onProgress, request = fetch) {
   const base = import.meta.env?.BASE_URL || '/';
   const structureRequest = loadStructureCore(undefined, matchesGraphicAsset, request);
   const out = {};
-  const results = await Promise.all(
+  const hashes = {};
+  await Promise.all(
     FILES.map(async ([name, url]) => {
       const validate = optionalLayers[name];
-      // ?povrchy=0 vrstvu povrchu cest (E108) nenačte.
-      if (name === 'roadSurfaces' && new URLSearchParams(globalThis.location?.search).get('povrchy') === '0')
-        return null;
-      // ?stromy=puvodni a ?obraz=puvodni vrstvu stromů podle výšky (E113) nenačtou.
-      if (name === 'canopyTrees' && !canopyEnabled(searchParam('stromy'), searchParam('obraz') === 'puvodni'))
-        return null;
+      if (skipped(name)) return;
       try {
-        const buffer = await fetchBuffer(base + url, bump, validate ? AbortSignal.timeout(12000) : undefined, request);
+        const buffer = await fetchBuffer(base + url, bump, validate ? OPTIONAL_LIMITS : undefined, request);
         if (signedLayers.has(name) && !matchesGraphicAsset(url, buffer)) throw new Error('nesouhlasí otisk');
         const value = url.endsWith('.json') ? JSON.parse(new TextDecoder().decode(buffer)) : parsePack(buffer);
         if (validate && !validate(value)) throw new Error('neplatná struktura vrstvy');
         out[name] = value;
-        return buffer;
+        if (FINGERPRINTED.has(name)) hashes[name] = assetFingerprint(buffer);
       } catch (error) {
         if (!validate) throw new Error('Chyba povinných dat ' + url + ' · ' + error.message, { cause: error });
         console.warn('Vynechávám volitelnou vrstvu ' + url + ' · ' + error.message);
-        return null;
       }
     }),
   );
-  const fingerprints = new Map();
-  const fingerprint = (name) => {
-    if (!fingerprints.has(name))
-      fingerprints.set(name, assetFingerprint(results[FILES.findIndex(([key]) => key === name)]));
-    return fingerprints.get(name);
-  };
+  const fingerprint = (name) => hashes[name];
   out.heritage ??= { tiles: [], districts: [] };
   out.collisionRoofs ??= { tiles: [] };
   if (
@@ -356,12 +423,12 @@ export async function loadAll(onProgress, request = fetch) {
     delete out.gradeSeparations;
   if (out.underpasses && (!out.gradeSeparations || out.underpasses.source !== fingerprint('gradeSeparations')))
     delete out.underpasses;
-  if (
-    out.canopyTrees &&
-    (!validCanopy(out.canopyTrees, out.trees.header.count) ||
-      !['trees', 'buildings', 'land'].every((name) => out.canopyTrees.header.sources?.[name] === fingerprint(name)))
-  )
-    delete out.canopyTrees;
+  if (out.canopyTrees && !canopyMatches(out.canopyTrees, out.trees.header.count, hashes)) delete out.canopyTrees;
+  if (canopyAllowed && !out.canopyTrees && !canopyNow) {
+    const treeCount = out.trees.header.count;
+    const sources = { trees: hashes.trees, buildings: hashes.buildings, land: hashes.land };
+    out.canopyLoader = () => loadCanopy(treeCount, sources, request, base);
+  }
   if (
     out.treeTypes &&
     (out.treeTypes.osm !== out.meta.osmTimestamp ||

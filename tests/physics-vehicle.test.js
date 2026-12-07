@@ -900,3 +900,36 @@ test('ukončení světa uklidí zbývající provoz před zničením fyziky', (t
   }
   assert.equal(traffic.owners.size, 0);
 });
+
+test('čtení kol v kroku fyziky nevytváří pomocná pole a drží původní hodnoty smyku a vzduchu', () => {
+  const { car, vehicle, tick, close } = track('hatch');
+  const wheels = vehicle.wheels;
+  const watched = ['filter', 'map', 'reduce', 'every'];
+  const calls = {};
+  for (const name of watched) {
+    calls[name] = 0;
+    wheels[name] = (...args) => {
+      calls[name]++;
+      return Array.prototype[name].apply(wheels, args);
+    };
+  }
+  let skidding = 0;
+  try {
+    for (let i = 0; i < 300; i++) {
+      tick(1, i < 120 ? 0 : 1, i > 240);
+      // Kopie pole se do sledování nepočítá. Porovnáváme s původním zápisem výpočtu.
+      const list = [...wheels];
+      const touching = Array.prototype.filter.call(list, (wheel) => wheel.HasContact());
+      const lateral = Array.prototype.map.call(list, (w) => (w.HasContact() ? Math.abs(w.mLateralSlip) : 0));
+      const skid = Math.min(1, Math.max(...lateral));
+      assert.equal(car.skid, skid, 'smyk v kroku ' + i);
+      assert.equal(car.air, touching.length === 0, 'vzduch v kroku ' + i);
+      assert.equal(vehicle.contactCount(), touching.length, 'dotyky v kroku ' + i);
+      if (skid > 0.05) skidding++;
+    }
+    assert.ok(skidding > 20, 'zkouška musí zahrnout smyk, naměřeno ' + skidding);
+    for (const name of watched) assert.equal(calls[name], 0, name);
+  } finally {
+    close();
+  }
+});

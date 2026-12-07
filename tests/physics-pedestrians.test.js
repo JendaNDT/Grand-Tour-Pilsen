@@ -95,9 +95,53 @@ test('stojící auta, chodci a MHD vynechají pohyb kolizního tělesa a po doje
     assert.ok(Math.abs(transit.sections.get(mesh).body.GetPosition().GetX() - mesh.position.x) < 1e-6);
   } finally {
     traffic.dispose();
-    const entry = transit.sections.get(mesh);
-    if (entry) transit.remove(mesh, entry);
-    for (const value of [transit.pos, transit.rotation]) physics.Jolt.destroy(value);
+    transit.dispose();
     physics.dispose();
   }
+});
+
+test('ukončení MHD odstraní těla všech článků a pomocné objekty uvolní právě jednou', async (t) => {
+  const physics = new PhysicsWorld(await loadJolt());
+  const transit = new TransitBodies(physics);
+  const sections = [10, 6, 10].map((length, index) => {
+    const mesh = new Object3D();
+    mesh.position.set(index * 11, 0, 0);
+    return { mesh, length };
+  });
+  const tram = { visible: true, isTram: true, meshes: sections.map((s) => s.mesh), sections };
+  const bus = { visible: true, meshes: [new Object3D()], sections: [{ length: 12 }] };
+  bus.meshes[0].position.set(0, 0, 20);
+  const empty = physics.system.GetNumBodies();
+  transit.update([tram, bus], { x: 0, z: 0 }, 1 / 60);
+  physics.update(1 / 60);
+  assert.equal(transit.sections.size, 4);
+  assert.equal(physics.system.GetNumBodies(), empty + 4);
+  const destroy = t.mock.method(physics.Jolt, 'destroy');
+  try {
+    transit.dispose();
+    transit.dispose();
+    assert.equal(transit.sections.size, 0);
+    assert.equal(physics.system.GetNumBodies(), empty);
+    assert.equal(physics.managers.has(transit), false);
+    for (const resource of [transit.pos, transit.rotation]) {
+      assert.equal(destroy.mock.calls.filter((call) => call.arguments[0] === resource).length, 1);
+    }
+  } finally {
+    destroy.mock.restore();
+    physics.dispose();
+  }
+});
+
+test('ukončení světa uklidí soupravy MHD před zničením fyziky', async (t) => {
+  const physics = new PhysicsWorld(await loadJolt());
+  const transit = new TransitBodies(physics);
+  const mesh = new Object3D();
+  transit.update([{ visible: true, meshes: [mesh], sections: [{ length: 12 }] }], { x: 0, z: 0 }, 1 / 60);
+  const destroy = t.mock.method(physics.Jolt, 'destroy');
+  physics.dispose();
+  const order = destroy.mock.calls.map((call) => call.arguments[0]);
+  for (const resource of [transit.pos, transit.rotation]) {
+    assert.ok(order.includes(resource) && order.indexOf(resource) < order.indexOf(physics.engine));
+  }
+  assert.equal(transit.sections.size, 0);
 });

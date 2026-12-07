@@ -232,8 +232,7 @@ test('výstup hledá jen blízkou pevnou podlahu a po minutí zahodí předchoz�
       physics.bodies.RemoveBody(id);
       physics.bodies.DestroyBody(id);
     }
-    const { vector, position, rotation } = tiles.roadFurniture;
-    for (const object of [vector, position, rotation]) Jolt.destroy(object);
+    tiles.dispose();
     physics.dispose();
   }
   const calls = cast.mock.calls;
