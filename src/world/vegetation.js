@@ -247,7 +247,7 @@ const color = new THREE.Color();
 /** Vzdálenost, do které se strom kreslí plným modelem (m). */
 export const NEAR_TREE = 150;
 /** Výběr podle prostorové vzdálenosti včetně výšky kamery (E114); ?lodStromu=0 ho vypne. */
-export const TREE_LOD_HEIGHT = new URLSearchParams(globalThis.location?.search ?? '').get('lodStromu') !== '0';
+export const TREE_LOD_HEIGHT = PARAMS.get('lodStromu') !== '0';
 
 /** Šířka pásu kolem NEAR_TREE (m), v němž se stromy mění z plného modelu na siluetu jeden po druhém. */
 export const NEAR_BAND = 30;

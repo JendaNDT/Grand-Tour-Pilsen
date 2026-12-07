@@ -2,12 +2,12 @@
 // leží ve stejném kvádru jako díl fyzikální postavy (physics/ragdoll.js), takže pády a nárazy
 // pracují beze změny. Díl se staví kolem svého středu (0, 0, 0); předek postavy míří na +z.
 // Původní kvádrovou postavu vrátí adresa ?postava=puvodni.
+import { PARAMS } from '../config.js';
 import { clamp01 } from '../util/math.js';
 
-const search = globalThis.location?.search ?? '';
-export const ORIGINAL_CHARACTER = new URLSearchParams(search).get('postava') === 'puvodni';
+export const ORIGINAL_CHARACTER = PARAMS.get('postava') === 'puvodni';
 // Jemné zastínění v barvách postavy (podpaží, rozkrok, pod bradou); vypne ho ?zastineni=0.
-export const CHARACTER_SHADING = new URLSearchParams(search).get('zastineni') !== '0';
+export const CHARACTER_SHADING = PARAMS.get('zastineni') !== '0';
 
 export const HAIR_STYLES = ['krátké', 'dlouhé', 'drdol', 'nakrátko'];
 

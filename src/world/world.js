@@ -141,8 +141,8 @@ export class World {
     this.breakables = new Breakables();
     this.traffic = new Traffic(this, data.meta.traffic);
     this.improvedWater = PARAMS.get('voda') !== 'puvodni';
-    this.gardenWaterLand = PARAMS.get('sady') === 'puvodni' ? null : new Set();
-    this.fountainLand = PARAMS.get('kasny') === 'puvodni' ? null : new Set();
+    this.gardenWaterLand = new Set();
+    this.fountainLand = new Set();
     this._initLand(data.land);
     this._initRails(data.rails);
     this.gradeRails = this._applyGradeProfiles(grades?.rails, (index) => {
@@ -170,16 +170,16 @@ export class World {
     this._initRoadGrades();
     this._initCorners();
     this.forecourtWalls = stationRetainingWalls(this);
-    this.fountainTiles = this.fountainLand ? createFountainSites(this) : new Map();
-    this.bory = PARAMS.get('bory') === 'puvodni' ? null : createBorySite(this);
-    this.pavilion = PARAMS.get('pavilonek') === 'puvodni' ? null : createPavilionSite(this);
+    this.fountainTiles = createFountainSites(this);
+    this.bory = createBorySite(this);
+    this.pavilion = createPavilionSite(this);
     for (const rail of this.pavilion?.rails ?? []) {
       if (!this.streetFixtures.has(rail.tile)) this.streetFixtures.set(rail.tile, []);
       this.streetFixtures.get(rail.tile).push(rail);
     }
     this.plagueColumn = createColumnSite(this);
     if (this.plagueColumn) this.streetFixtures.set(this.plagueColumn.tile, this.plagueColumn.fixtures.slice());
-    this.sady = PARAMS.get('sady') === 'puvodni' ? null : createSady(this);
+    this.sady = createSady(this);
     for (const tile of this.sady?.tiles.values() ?? []) {
       for (const bench of [...tile.benches, ...tile.rails]) {
         if (!this.streetFixtures.has(bench.tile)) this.streetFixtures.set(bench.tile, []);

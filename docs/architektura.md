@@ -130,4 +130,4 @@ Po spuštění s parametrem `?debug` vytvoří konstruktor `window.__game` s ins
 
 ## Jak ověřit změnu napříč celou hrou
 
-Po sestavení spusť základní herní zkoušky v obou vykreslovačích. Značka `@dlouhy` provede tři odjezdy a návraty na náměstí. Minutový otisk simulace a otisky dlaždic ve dvanácti místech pomohou rozlišit změnu chování od kolísání doby snímku. Čas hry a práci grafické karty porovnávej na stejném zařízení a při stejné kvalitě. [Závěrečný protokol po auditu](E95.md)
+Po sestavení spusť základní herní zkoušky ve WebGPU (jiný vykreslovač hra nemá, viz [rozhodnutí o jen WebGPU](jen-webgpu.md)). Značka `@dlouhy` provede tři odjezdy a návraty na náměstí. Minutový otisk simulace a otisky dlaždic ve dvanácti místech pomohou rozlišit změnu chování od kolísání doby snímku. Čas hry a práci grafické karty porovnávej na stejném zařízení a při stejné kvalitě. [Závěrečný protokol po auditu](E95.md)

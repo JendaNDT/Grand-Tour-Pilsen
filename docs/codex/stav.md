@@ -23,13 +23,19 @@ Prošlo 835 testů JavaScriptu (nový soubor `tests/zvuk-e131.test.js`), lint, f
 
 Prošlo 844 testů JavaScriptu, lint, formát a sestavení. V Chromiu prošly nové zkoušky (`landmark-snow.spec.js`, dvě v `street-lamps.spec.js`) a dotčené soubory `heritage`, `night-city`, `terrain-detail`, `ground-detail`, `vegetation`, `weather`, `postfx`, `materials`, `city-icons`, `budget`, `pamet`. Snímky před a po jsou v `docs/E131/`. V `heritage.spec.js` se po odjezdu volá `landmarkTextures.flush()`, protože textura teď čeká 30 s (počty uvolněných položek zůstaly stejné).
 
-## Krok 3 · Mrtvá před-Jolt fyzika a duplicity (rozpracováno)
+## Krok 3 · Mrtvá před-Jolt fyzika a duplicity (hotovo, širší zkoušky se ověřují)
 
 - **Arkádová fyzika:** `stepDynamic` je pryč. Zadání se mýlilo, že je celá mrtvá: auta bez tělesa Jolt (hlavně na nízké kvalitě, nad limit 10/20/40 aut) a odložená auta stále jedou po starém kódu. Zůstává proto `coastLoose` (doběh vozu bez tělesa) a `_collideWorld`, `_resolveCars`, `_resolveHeavy`.
+- **Nalezená chyba:** převod zkoušky závory ukázal, že auto hráče na Joltu nemělo žádný okraj světa (v sondě dojelo 277 m za hranici). Rezervu 30 m (`EDGE_MARGIN.car`) vynucoval jen starý kód pro auta bez tělesa. Nová `PlayerVehicle.keepInside` ji vrací, volá se po čtení fyziky v `simulation-step.js`. Závora samotná je na Joltu rozbitná a auto ji při rychlosti odstrčí, zkouška v `game.spec.js` proto ověřuje dojezd k okraji, ne „neprojede závorou“.
 - **Duplicity sjednoceny:** `roundToFive`, `boxesOverlap` (`util/math.js`), `formatDistance`, `formatKilometres`, `formatMinutesSeconds` (`util/format.js`), `matchLandmark` (`game/landmark-match.js`), `bodyKey`, `readPose` (`physics/body-pose.js`), `clearWaypoint()` v `missions.js`.
-- **Zkoušky v prohlížeči:** sedm volání `stepDynamic` ve zkouškách se převádí na jízdu přes Jolt (`__setInput` + `game.update`): podjezd, Rondel, Dobřív (most, závora), Valík, zakázka autem, brzdy. Zatím ověřeno jen sestavení, lint, formát a 850 jednotkových testů; zkoušky v prohlížeči se teprve spouštějí.
+- **Zkoušky v prohlížeči:** sedm volání `stepDynamic` převedeno na jízdu přes Jolt (`__setInput` + `game.update`). Prošly podjezd D5, Rondel, rozvoz autem, taxi a brzdy (nově se ověřuje 18 % brzdné síly přímo ve `vehicleSpec`), Dobřív s mostem a závorou a tubusy Valíku. Zkouška zakázky u cíle auto jen zastaví (jede po AI trase bez Joltu). Širší dávka (mapy, taxi, pizza, doprava, rozbitné předměty) běží.
+
+## Krok 4 · PARAMS, přepínače a dokumentace (rozpracováno)
+
+- **`PARAMS`:** deset míst (`vegetation`, `world-roads` ×4, `image-quality`, `character-shape` ×2, jedno v `data.js`) čte adresu přes sdílené `PARAMS`. Tři zůstávají a hlídá je `tests/url-params.test.js`: `config.js` samo, `daylight.js` (`pageLook()` musí sledovat adresu při každém volání, zkouška ji mění) a `data.js` (`searchParam` a `loadStructureCore(search)`, které zkouška také mění). V `data.js` zůstává i jedno čtení kvůli zkoušce `data-loading.test.js`, která adresu za běhu mění (kruhová závislost mezi `config.js` a `data.js` není, ověřeno průchodem importů).
+- **Přepínače `=puvodni`:** odstraněno 13 přepínačů bez odkazu v README, testech i nástrojích: `sady`, `kasny`, `bory`, `pavilonek`, `katedrala`, `muzeum`, `radnice`, `divadlo`, `stity`, `synagoga`, `pruceli`, `dominanty`, `noveDivadlo`. Zůstává `stromy`, `voda`, `vzhled`, `teren`, `obraz`, `trava`, `silnice`, `postava` (odkaz v README, testu nebo nástroji). Staré protokoly (`docs/E25/…`) se nepřepisují.
+- **Dokumentace:** opraveny `architektura.md` (jen WebGPU), `data.md` (37 MB, 15 MB, datum OSM 15. 11. 2026), `vyvoj.md` (už ne „na větvi“), `jen-webgpu.md` (název a adresa repozitáře). Historické přehledy `fyzika-a-grafika.md` a `plan-presnost-a-vzhled.md` jsou datované snímky stavu, ponechány.
 
 ## Další kroky
 
-4. Sjednocení `PARAMS`, úklid přepínačů a dokumentace.
 5. Závěrečná přejímka E126–E131 a protokol `docs/E131.md`.
