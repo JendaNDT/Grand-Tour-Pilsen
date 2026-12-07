@@ -1,6 +1,7 @@
 import { expect, test, devices } from '@playwright/test';
 import packageInfo from '../../package.json' with { type: 'json' };
 import { gameUrl } from './game-url.js';
+import { EDGE_MARGIN } from '../../src/world/travel-bounds.js';
 
 // Pevné datum a hodina pro zkoušky s herní smyčkou nebo jízdou auta: podle dne se mění
 // jízdní řád MHD, hustota provozu a přilnavost kol na mokru a sněhu.
@@ -539,15 +540,17 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
     for (let k = 0; k < 6; k++) g.chunks.update(car.x, car.z, 620, 100);
     const startDistance = Math.hypot(car.x - cx, car.z - cz);
     let closest = startDistance,
-      escaped = false;
+      furthestX = car.x;
     for (let i = 0; i < 420; i++) {
       window.__setInput(0, 0.7);
       g.update(1 / 60);
       if (i % 20 === 0) g.chunks.update(car.x, car.z, 620, 40);
       const distance = Math.hypot(car.x - cx, car.z - cz);
       closest = Math.min(closest, distance);
-      escaped ||= (car.x - cx) * tx + (car.z - cz) * tz > 0;
+      furthestX = Math.max(furthestX, car.x);
     }
+    // Závora na Joltu je rozbitná, auto ji při rychlosti odstrčí. Za okraj světa ale nejede dál.
+    const carMargin = w.playMaxX - furthestX;
     window.__setInput(0, 0);
     car.speed = 0;
     g._exitCar();
@@ -580,7 +583,7 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
       arrived,
       bridges,
       closest,
-      escaped,
+      carMargin,
       footMargin,
       heliCrossed,
       heliMargin: w.playMaxX - heli.x,
@@ -602,7 +605,9 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
     expect(drive.maxStep).toBeLessThan(0.3);
   }
   expect(result.closest).toBeLessThan(5);
-  expect(result.escaped).toBe(false);
+  // Auto dojede až k okraji (rezerva 30 m) a dál ho fyzika nepustí.
+  expect(result.carMargin).toBeGreaterThan(EDGE_MARGIN.car - 0.01);
+  expect(result.carMargin).toBeLessThan(EDGE_MARGIN.car + 1);
   expect(result.footMargin).toBeCloseTo(20);
   expect(result.heliCrossed).toBe(true);
   expect(result.heliMargin).toBeCloseTo(40);
