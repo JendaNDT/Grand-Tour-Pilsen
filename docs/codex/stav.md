@@ -43,6 +43,6 @@ V Chromiu s limitem 300 s prošly paměťová zkouška E93, otisk simulace a vš
 
 Revize `60cf03d`, `09266a0`, `9ff3509`. Hra v `dist/` je menší o 3 951 547 bajtů (99 022 073 → 95 070 526), bez `kandidati.mp3` a `graphics-manifest.json`. Balík hry klesl z 2,37 na 1,34 MB, sestavení nevarují. Nízká předvolba nestahuje `canopy-trees.bin`: při startu se stáhne o 2 321 078 bajtů méně (42 199 708 → 39 878 630), vyšší předvolba ji dotáhne při přepnutí. Mapa při tažení neměří text (59,8 → 0 měření na snímek), čas snímku se prokazatelně nezměnil. [Měření a odchylky](../E130/krok-4.md)
 
-Prošlo 818 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení.
+Prošlo 818 testů JavaScriptu, lint, formát, kontrola velikosti kódu a sestavení. V Chromiu s limitem 300 s prošlo 29 zkoušek (zvuková zkušebna, všechny mapy, paměť E93, nový přechod kvality se stromy) a znovu všech 15 základních scénářů.
 
 Následuje krok 5 (závěrečné měření a protokol `docs/E130.md`).

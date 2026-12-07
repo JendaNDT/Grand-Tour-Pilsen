@@ -56,7 +56,7 @@ Počet měření textu klesl na nulu. Čas snímku se ale prokazatelně nezměni
 
 - `npm test`: 818 testů JavaScriptu prošlo. Nové jsou v `tests/build-config.test.js` (vynechání podkladů, hlídání velikosti balíku), `tests/data-loading.test.js` (limity stahování, jedna alokace, odložené stromy, dotažení, `ensureCanopy`, volání před přestavbou grafiky) a `tests/map-drawing.test.js` (paměť šířek a seřazených ploch).
 - `npm run lint`, `npm run format:check`, `node tools/code_metrics.mjs` a `npm run build` bez výhrad a bez varování.
-- Prohlížeč (Chromium, softwarové WebGPU, limit 300 s jako na GitHubu): nový `tests/e2e/stromy-low.spec.js` prošel (nízká předvolba stromy nestahuje, vyšší je dotáhne jednou, při výpadku sítě se přepne a po obnovení sítě dotáhne). Výsledky zbývajících zkoušek jsou ve [stavu etapy](../codex/stav.md).
+- Prohlížeč (Chromium, softwarové WebGPU, limit 300 s jako na GitHubu): nový `tests/e2e/stromy-low.spec.js` prošel (nízká předvolba stromy nestahuje, vyšší je dotáhne jednou, při výpadku sítě se přepne a po obnovení sítě dotáhne). Ve stejné dávce prošlo celkem 29 zkoušek: zvuková zkušebna (8), přechod kvality se stromy (2), paměťová zkouška E93 (1) a všech sedm souborů zkoušek mapy `area-map*` (18). Znovu prošlo i všech 15 základních scénářů (`@zaklad`) včetně rozpočtu volání a trojúhelníků. Základní scénáře se napoprvé nespustily, protože po předchozím běhu zůstal v paměti server; po jeho ukončení prošly.
 - Do `tests/e2e/sound-lab.spec.js` přibyla kontrola, že nasazená hra ukáže hlášku o chybějících nahrávkách navíc.
 
 ## Odchylky a otevřené otázky
