@@ -263,12 +263,6 @@ export class VehicleManager {
     if (car.mesh.userData.beacons) for (const b of car.mesh.userData.beacons) b.material.dispose();
   }
 
-  countMode(mode) {
-    let n = 0;
-    for (const c of this.cars) if (c.mode === mode) n++;
-    return n;
-  }
-
   // ------------------------------------------- doběh vozu bez tělesa Jolt ----
   /**
    * Zjednodušený doběh „volného“ auta, které nemá těleso Jolt (po nárazu, vyhození řidiče nebo
