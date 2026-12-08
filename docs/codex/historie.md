@@ -4,7 +4,10 @@
 lokálně šestkrát za sebou. Ve hře se nezměnilo nic, opravy jsou jen ve zkouškách. Zkouška lavičky a skla
 uvolňovala pomocné objekty fyziky dvakrát a poškozovala paměť. Tramvaj potřebuje na úsek 333 s, ne 283 s.
 Otisk dlaždic změnilo sloučení štítů značek z E130, data zůstala stejná. Čtyři zkoušky čekaly na pomalé
-snímky nebo na přípravu okolí kratší dobu, než trvají na softwarovém WebGPU a na GitHubu.
+snímky nebo na přípravu okolí kratší dobu, než trvají na softwarovém WebGPU a na GitHubu. Zkouška ovladače
+padala ještě z druhé příčiny: stisk držený přes dva pomalé snímky hra zopakuje.
+Úplná sada na GitHubu zůstává červená kvůli zkouškám mimo rozsah: `pizza`, `renderer` a `orthophoto`.
+Zkouška rozvozu pizzy padá na současném kódu hry asi ve třetině běhů, na revizi `8c5ab4f` téměř nikdy.
 [Příčiny, měření a návrhy mimo rozsah](../oprava-uplnych-testu.md)
 
 # E130 · Výkon vykreslení a rychlost startu
