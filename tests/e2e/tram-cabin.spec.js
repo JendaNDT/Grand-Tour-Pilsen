@@ -4,8 +4,15 @@ import { action, approach, boot } from './transit-steps.js';
 import { waitForGame } from './ready.js';
 import { testTimeout } from './test-timeout.js';
 
+// Rozpočet simulačního času na jednu jízdu. Úsek z Hlavní pošty na Pod Záhorskem trvá 333 s (6 běhů
+// po sobě dojelo ve stejném čase): tramvaj čeká na odjezd podle jízdního řádu a u signalizované křižovatky
+// ztratí zelenou, protože dodávka čekající na červenou na křižující ulici zůstane v její dráze
+// (důvod „obsazený výjezd“), a čeká na další cyklus. Rozpočet 600 s nechává rezervu a skutečné uvíznutí
+// se dál projeví podrobnou chybou.
+const TRAVEL_SECONDS = 600;
+
 test('E59 – první vůz Tatry přes Hlavní poštu do zastávky Pod Záhorskem', async ({ page }, info) => {
-  test.setTimeout(testTimeout(240_000));
+  test.setTimeout(testTimeout(420_000));
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const seed = Number(process.env.E59_SEED ?? 1729);
@@ -16,37 +23,41 @@ test('E59 – první vůz Tatry přes Hlavní poštu do zastávky Pod Záhorskem
 
   // Čas běží po malých krocích. Po nástupu nepřesouváme vůz ani cestujícího.
   async function travel(until) {
-    const result = await page.evaluate(async (until) => {
-      const g = __game,
-        v = g.ride,
-        mesh = v.meshes[0],
-        start = v.s,
-        yaw = mesh.rotation.y;
-      let turn = 0,
-        braking = false,
-        reached = false;
-      const waits = [];
-      for (let i = 0; i < 8500; i++) {
-        const speed = v.v;
-        g.update(1 / 30);
-        if (i % 90 === 89) await new Promise((resolve) => setTimeout(resolve, 0));
-        braking ||= speed > 1 && v.v < speed;
-        turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(mesh.rotation.y - yaw), Math.cos(mesh.rotation.y - yaw))));
-        reached = until === 'rozjezd' ? v.v > 1 : v.stopTarget?.[1] === until && v.canAlight && v.doorFraction >= 0.85;
-        if (reached) break;
-        if (i % 450 === 449 && !v.doorsOpen && v.v < 0.4) {
-          waits.push({ seconds: (i + 1) / 30, metres: v.s - start, chain: g.trafficWaits.chain(v) });
+    const result = await page.evaluate(
+      async ({ until, steps }) => {
+        const g = __game,
+          v = g.ride,
+          mesh = v.meshes[0],
+          start = v.s,
+          yaw = mesh.rotation.y;
+        let turn = 0,
+          braking = false,
+          reached = false;
+        const waits = [];
+        for (let i = 0; i < steps; i++) {
+          const speed = v.v;
+          g.update(1 / 30);
+          if (i % 90 === 89) await new Promise((resolve) => setTimeout(resolve, 0));
+          braking ||= speed > 1 && v.v < speed;
+          turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(mesh.rotation.y - yaw), Math.cos(mesh.rotation.y - yaw))));
+          reached =
+            until === 'rozjezd' ? v.v > 1 : v.stopTarget?.[1] === until && v.canAlight && v.doorFraction >= 0.85;
+          if (reached) break;
+          if (i % 450 === 449 && !v.doorsOpen && v.v < 0.4) {
+            waits.push({ seconds: (i + 1) / 30, metres: v.s - start, chain: g.trafficWaits.chain(v) });
+          }
         }
-      }
-      const wait = reached ? null : { samples: waits, final: g.trafficWaits.chain(v) };
-      g.promptTimer = 0;
-      window.__step(0);
-      return { stop: v.stopTarget?.[1], metres: v.s - start, speed: v.v, turn, braking, wait };
-    }, until);
+        const wait = reached ? null : { samples: waits, final: g.trafficWaits.chain(v) };
+        g.promptTimer = 0;
+        window.__step(0);
+        return { stop: v.stopTarget?.[1], metres: v.s - start, speed: v.v, turn, braking, wait };
+      },
+      { until, steps: TRAVEL_SECONDS * 30 },
+    );
     if (result.wait) {
       const details = JSON.stringify({ seed, cíl: until, ...result }, null, 2);
       await info.attach('Čekání tramvaje', { body: details, contentType: 'application/json' });
-      throw new Error('Tramvaj nedosáhla cíle během 283 sekund simulace. ' + details);
+      throw new Error(`Tramvaj nedosáhla cíle během ${TRAVEL_SECONDS} sekund simulace. ` + details);
     }
     return result;
   }

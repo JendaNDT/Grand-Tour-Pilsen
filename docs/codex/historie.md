@@ -1,3 +1,15 @@
+# Oprava úplné sady prohlížečových zkoušek
+
+Šest zkoušek, které v úplné sadě na GitHubu padaly nezávisle na E131, má zapsanou příčinu a prochází
+lokálně šestkrát za sebou. Ve hře se nezměnilo nic, opravy jsou jen ve zkouškách. Zkouška lavičky a skla
+uvolňovala pomocné objekty fyziky dvakrát a poškozovala paměť. Tramvaj potřebuje na úsek 333 s, ne 283 s.
+Otisk dlaždic změnilo sloučení štítů značek z E130, data zůstala stejná. Čtyři zkoušky čekaly na pomalé
+snímky nebo na přípravu okolí kratší dobu, než trvají na softwarovém WebGPU a na GitHubu. Zkouška ovladače
+padala ještě z druhé příčiny: stisk držený přes dva pomalé snímky hra zopakuje.
+Úplná sada na GitHubu zůstává červená: všech šest opravených zkoušek na ní prošlo, padají `pizza`, `renderer`, `orthophoto` a jednou i `area-map-e124`, žádná z nich nesouvisí s touto opravou.
+Zkouška rozvozu pizzy padá na současném kódu hry asi ve třetině běhů, na revizi `8c5ab4f` téměř nikdy.
+[Příčiny, měření a návrhy mimo rozsah](../oprava-uplnych-testu.md)
+
 # E131 · Zvukové a vizuální dočištění, úklid starých větví a dokumentace
 
 Zvuk kol se řídí skutečným povrchem silnice, zvukový index se stahuje jednou místo pětkrát, start motoru

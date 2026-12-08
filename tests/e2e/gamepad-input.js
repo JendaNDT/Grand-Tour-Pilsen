@@ -15,7 +15,13 @@ export async function installPad(page) {
   });
 }
 
-export async function samplePad(page, { axes = [0, 0, 0, 0], mask = 0, rt = 0, lt = 0, connected = true } = {}) {
+// `waitReads` je počet čtení ovladače hrou, na která se čeká po změně stavu. Směrové tlačítko držené déle
+// než 330 ms hra bere jako držení a krok opakuje. Při snímcích delších než 300 ms (otevřený dialog na
+// softwarovém WebGPU) by proto dvojité čtení stisku udělalo druhý krok; zkouška pak použije `waitReads: 1`.
+export async function samplePad(
+  page,
+  { axes = [0, 0, 0, 0], mask = 0, rt = 0, lt = 0, connected = true, waitReads = 2 } = {},
+) {
   const reads = await page.evaluate(
     ({ axes, mask, rt, lt, connected }) => {
       window.__pads = connected
@@ -37,10 +43,13 @@ export async function samplePad(page, { axes = [0, 0, 0, 0], mask = 0, rt = 0, l
     },
     { axes, mask, rt, lt, connected },
   );
-  await page.waitForFunction((previous) => window.__padReads >= previous + 2, reads);
+  await page.waitForFunction(({ previous, count }) => window.__padReads >= previous + count, {
+    previous: reads,
+    count: waitReads,
+  });
 }
 
-export async function tapPad(page, mask) {
-  await samplePad(page, { mask });
+export async function tapPad(page, mask, { waitReads = 2 } = {}) {
+  await samplePad(page, { mask, waitReads });
   await samplePad(page);
 }

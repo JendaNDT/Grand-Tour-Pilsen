@@ -49,7 +49,9 @@ test('nastavení ukáže skutečné rozlišení a pamatuje volbu pro ruční př
   await adaptive.uncheck();
   await expect(resolution).toHaveText('960 × 600 px');
   await page.setViewportSize({ width: 1000, height: 640 });
-  await expect(resolution).toHaveText('1000 × 640 px');
+  // Událost resize dorazí s dalším snímkem stránky. Na Ultra v softwarovém WebGPU trvá snímek
+  // sekundy (měřeno 0,9 s lokálně), na GitHubu déle než výchozích 5 s.
+  await expect(resolution).toHaveText('1000 × 640 px', { timeout: 30_000 });
 });
 
 test.describe('dotykový telefon', () => {
