@@ -1,6 +1,6 @@
 import { coveredHeight } from './covered-roads.js';
 import { forecourtBounds } from './station-forecourt.js';
-import { COLL_CELL, DRIVABLE_MAX, RF, RC, CHUNK } from '../config.js';
+import { COLL_CELL, DRIVABLE_MAX, RF, RC, CHUNK, PARAMS } from '../config.js';
 import { prazdrojDeck, identifyPrazdrojBridge } from './prazdroj-bridge.js';
 import { approachHeight } from './underpasses.js';
 import {
@@ -238,7 +238,7 @@ export const roadMethods = {
   _initRoadGrades() {
     this.roadGrade = null;
     this.roadTerrain = null;
-    if (new URLSearchParams(globalThis.location?.search ?? '').get('silnice') === 'puvodni') return;
+    if (PARAMS.get('silnice') === 'puvodni') return;
     const R = this.r;
     const raised = (road) =>
       (R.flags[road] & (RF.BRIDGE | RF.SHARED_DECK)) !== 0 ||
@@ -299,13 +299,13 @@ export const roadMethods = {
     // Sjízdné silnice bez profilu (ručně doladěné nájezdy): navazující silnice k nim přejdou do terénu.
     const foreign = (road) => R.cls[road] <= DRIVABLE_MAX && !raised(road) && !includeRoad(road);
     // Příčný sklon podle svahu a klopení zatáček mimo obytné ulice a kruhové objezdy (?sklon=0 vypne).
-    const cross = new URLSearchParams(globalThis.location?.search ?? '').get('sklon') !== '0';
+    const cross = PARAMS.get('sklon') !== '0';
     const bank = (road) =>
       R.cls[road] <= RC.UNCLASSIFIED && !(R.flags[road] & RF.ROUNDABOUT) && !this.rondel?.ring.has(road);
     const built = (x, z, r) => this.nearBuilding(x, z, r);
     // Silnice podél břehu leží na terase nad nábřežní zdí, kterou výškový model rozmazal (?nabrezi=0 vypne).
     const shore =
-      new URLSearchParams(globalThis.location?.search ?? '').get('nabrezi') !== '0' && this.shoreCells?.size
+      PARAMS.get('nabrezi') !== '0' && this.shoreCells?.size
         ? (road, x, z, nx, nz) => this.shoreLiftAt(road, x, z, nx, nz)
         : null;
     this.roadGrade = buildRoadGrades(
@@ -722,7 +722,7 @@ export const roadMethods = {
     this.cornerTiles = new Map();
     this._cornerCells = new Map();
     this.sidewalkCuts = new Map();
-    if (new URLSearchParams(globalThis.location?.search ?? '').get('rohy') === '0') return;
+    if (PARAMS.get('rohy') === '0') return;
     const R = this.r;
     const special = new Set([this.roadApproach?.road, 155, 33139, 33140, ...this.tunnelApproaches.keys()]);
     const usable = (road) =>

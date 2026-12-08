@@ -79,7 +79,7 @@ test('E96 – auto hráče hraje nahrávky motoru podle otáček a kola podle po
       const voice = g.audio.loops.get(car);
       const loudest = voice.mix.reduce((best, entry, i) => (entry.gain > voice.mix[best].gain ? i : best), 0);
       return {
-        recorded: voice.recorded,
+        hasLayers: voice.layers.length > 0,
         own: voice.own,
         layers: voice.layers.map((layer) => layer.rpm),
         tires: Object.keys(voice.tires).sort(),
@@ -97,7 +97,7 @@ test('E96 – auto hráče hraje nahrávky motoru podle otáček a kola podle po
     return { idle, fast, skid };
   });
   const { idle, fast, skid } = result;
-  expect(idle.recorded).toBe(true);
+  expect(idle.hasLayers).toBe(true);
   expect(idle.own).toBe(true);
   expect(idle.layers.length).toBeGreaterThan(2);
   expect(idle.tires).toEqual(expect.arrayContaining(['asfalt', 'piskani']));
@@ -136,6 +136,17 @@ test('E96 – bez balíku nahrávek hra pokračuje bez zvuku motoru', async ({ p
     return g.audio.loops.has(car);
   });
   expect(voice).toBe(false);
+  // Po obnovení spojení se balík načte při dalším pokusu (návrat z pauzy, zapnutí zvuku nebo časovač).
+  await page.unroute('**/audio/auta/**');
+  await page.evaluate(() => window.__game.audio.retryPacks());
+  await page.waitForFunction(() => window.__game.audio.samplesReady);
+  const recovered = await page.evaluate(() => {
+    const g = window.__game;
+    g.audio.timer = 0;
+    g.audio.update(0.1);
+    return g.audio.loops.has(g.car);
+  });
+  expect(recovered).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -173,10 +184,10 @@ test('E97 – nárazy, rozbíjení, klakson, dveře a siréna hrají nahrávky',
     audio.timer = 0;
     audio.update(0.1);
     const siren = audio.loops.get(police)?.siren;
-    const recordedSiren = Boolean(siren?.recorded);
+    const playingSiren = Boolean(siren?.running);
     g.vehicles.remove(police);
     g.wanted = 0;
-    return { names, recordedSiren };
+    return { names, playingSiren };
   });
   const { names } = result;
   expect(names.weak).toMatch(/^naraz-slaby-/);
@@ -191,7 +202,7 @@ test('E97 – nárazy, rozbíjení, klakson, dveře a siréna hrají nahrávky',
   expect(names.splash).toMatch(/^splouchnuti-/);
   expect(names.horn).toMatch(/^klakson-/);
   expect(names.door).toMatch(/^dvere-/);
-  expect(result.recordedSiren).toBe(true);
+  expect(result.playingSiren).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -221,7 +232,7 @@ test('E98 – tramvaj, trolejbus a autobus hrají jízdu, dveře, zvonek a klaks
         audio.timer = 0;
         audio.update(0.1);
         const voice = audio.loops.get(v);
-        return { recorded: voice?.recorded, layers: voice?.layers?.map((layer) => layer.druh), mix: voice?.mix };
+        return { playing: Boolean(voice), layers: voice?.layers?.map((layer) => layer.druh), mix: voice?.mix };
       };
       const still = at(0);
       const moving = at(11);
@@ -243,7 +254,7 @@ test('E98 – tramvaj, trolejbus a autobus hrají jízdu, dveře, zvonek a klaks
   });
   for (const type of ['tram', 'trolleybus', 'bus']) {
     const { still, moving, names } = result[type];
-    expect(still.recorded, type).toBe(true);
+    expect(still.playing, type).toBe(true);
     expect(still.layers, type).toEqual(expect.arrayContaining(['stani', 'jizda']));
     const drive = still.layers.indexOf('jizda');
     expect(moving.mix[drive].gain, type).toBeGreaterThan(still.mix[drive].gain);
@@ -356,7 +367,7 @@ test('E99 – město podle denní doby, ozvěna v tunelu a změna tónu projíž
     const heli = { x: p.x + 20, y: p.y + 10, z: p.z, rotor: 30 };
     g.helis = [heli];
     step();
-    out.rotor = audio.loops.get(heli)?.recorded;
+    out.rotor = Boolean(audio.loops.get(heli));
     g.helis = [];
     audio.remove(heli);
     return out;

@@ -94,6 +94,8 @@ test('D5 navazuje u Šlovic a má volný prostor pod mosty v Černicích, Ejpovi
       world = game.world,
       car = game.player.lastCar;
     game._enterCar(car);
+    game.paused = false;
+    game.vehicles.spawnTimer = game.peds.timer = 100000;
     for (const other of [...game.vehicles.cars]) if (other !== car) game.vehicles.remove(other);
 
     function approachGrade(from, to) {
@@ -121,7 +123,8 @@ test('D5 navazuje u Šlovic a má volný prostor pod mosty v Černicích, Ejpovi
     let travelled = 0,
       airTicks = 0;
     for (let tick = 0; tick < 1300 && travelled < length + 5; tick++) {
-      game.vehicles.stepDynamic(car, 1 / 60, car.speed < 5 ? 0.38 : 0, 0, false);
+      window.__setInput(0, car.speed < 5 ? 0.38 : 0);
+      game.update(1 / 60);
       travelled = (car.x - x) * dx + (car.z - z) * dz;
       airTicks += Number(car.air);
     }

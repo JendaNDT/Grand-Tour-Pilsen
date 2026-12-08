@@ -6,11 +6,12 @@
 // Vzor proto plynule mizí, když promítnutý pixel dosáhne čtvrtiny buňky, a zmizí úplně u poloviny.
 // Původní (pozdější) mizení vrací adresa ?obraz=puvodni kvůli porovnání.
 
+import { PARAMS } from '../config.js';
+
 export const FADE_START = 0.25; // podíl buňky vzoru, od kterého vzor slábne
 export const FADE_END = 0.5; // podíl buňky, u kterého vzor zmizí (dva pixely na buňku)
 
-const search = globalThis.location?.search ?? '';
-export const ORIGINAL_IMAGE = new URLSearchParams(search).get('obraz') === 'puvodni';
+export const ORIGINAL_IMAGE = PARAMS.get('obraz') === 'puvodni';
 
 /**
  * Rozmezí velikosti promítnutého pixelu v metrech [začátek, konec], ve kterém vzor s buňkou cell

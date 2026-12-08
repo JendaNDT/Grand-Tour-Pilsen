@@ -1,15 +1,10 @@
 // Čisté skládání údajů pro kartu vybraného místa na 2D mapě (památky, rekordy, odjezdy MHD, vozidla).
 import { LANDMARK_INFO } from './landmarks.js';
+import { matchLandmark } from './landmark-match.js';
 import { CAR_PRICE } from './garage.js';
 import { SERIES_LENGTH } from './target-practice.js';
 import { TRANSIT_LABELS } from './map-live.js';
-
-export function formatMapDistance(metres) {
-  if (!Number.isFinite(metres)) return '';
-  return metres < 1000
-    ? Math.round(metres) + ' m'
-    : (metres / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) + ' km';
-}
+import { formatDistance } from '../util/format.js';
 
 export function formatTravelTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '';
@@ -36,13 +31,13 @@ function formatDepartureWait(row, now) {
 }
 
 function routeSummary(airDistance, preview) {
-  const airText = formatMapDistance(airDistance);
+  const airText = formatDistance(airDistance);
   if (!preview) return `${airText} od tebe`;
   if (!preview.found) return `${airText} od tebe · trasu se nepodařilo najít`;
   const timeText = formatTravelTime(preview.seconds);
-  if (preview.mode === 'heli') return `Let ${formatMapDistance(preview.distance)} · ${timeText}`;
+  if (preview.mode === 'heli') return `Let ${formatDistance(preview.distance)} · ${timeText}`;
   const label = preview.mode === 'foot' ? 'Pěšky' : preview.mode === 'bike' ? 'Na kole' : 'Trasa';
-  return `${label} ${formatMapDistance(preview.distance)} · ${timeText}`;
+  return `${label} ${formatDistance(preview.distance)} · ${timeText}`;
 }
 
 function activityCard(place, stats = {}) {
@@ -152,11 +147,6 @@ function ownedCarCard(garage) {
   };
 }
 
-function findLandmark(place, landmarks = []) {
-  if (place.landmark) return landmarks.find((l) => l.name === place.name) ?? place;
-  return landmarks.find((l) => l.name === place.name && Math.hypot(l.x - place.x, l.z - place.z) < 60) ?? null;
-}
-
 export function buildPlaceCard(
   place,
   {
@@ -175,7 +165,7 @@ export function buildPlaceCard(
   const navPoint = place.transitVehicle && place.nextStop ? place.nextStop : place;
   const airDistance = Math.hypot(navPoint.x - focus.x, navPoint.z - focus.z);
   const title = allowed ? (place.title ?? place.name) : 'Mimo herní oblast';
-  const summary = allowed ? routeSummary(airDistance, preview) : `${formatMapDistance(airDistance)} od tebe`;
+  const summary = allowed ? routeSummary(airDistance, preview) : `${formatDistance(airDistance)} od tebe`;
   if (!allowed)
     return { title, badge: '', badgeTone: '', summary, detail: '', rows: [], access: '', goLabel: 'Navigovat sem' };
 
@@ -210,7 +200,7 @@ export function buildPlaceCard(
     badge = 'Ulice';
     badgeTone = 'muted';
   } else {
-    const landmark = findLandmark(place, landmarks);
+    const landmark = matchLandmark(place, landmarks);
     if (landmark) {
       if (landmark.found) {
         badge = 'Objeveno';

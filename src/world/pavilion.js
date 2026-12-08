@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture, landmarkTextureOwner } from './landmark-materials.js';
 import {
   pavilionFaces,
   pavilionParts,
@@ -104,15 +106,15 @@ export function pavilionGeometry(site) {
 export function buildPavilion(world, woodMaterial, owner) {
   const site = world.pavilion;
   const geometry = pavilionGeometry(site);
-  const map = new THREE.TextureLoader().load(new URL('./pavilion.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  const map = landmarkTexture(new URL('./pavilion.svg', import.meta.url).href);
   const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.86, side: THREE.DoubleSide });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Lochotínský pavilonek';
   mesh.castShadow = mesh.receiveShadow = true;
   owner.group.add(mesh);
-  owner.disposables.push(geometry, material, map);
+  owner.disposables.push(geometry, material, landmarkTextureOwner(map));
   const buffer = new SolidBuf(),
     ranges = [],
     brown = [0.13, 0.065, 0.034];

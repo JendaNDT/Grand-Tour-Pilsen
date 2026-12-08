@@ -454,7 +454,7 @@ export async function loadAll(onProgress, request = fetch, options = {}) {
   }
   const streets = out.streetDetails;
   if (
-    new URLSearchParams(globalThis.location?.search).get('streets') === '0' ||
+    searchParam('streets') === '0' ||
     !out.heritage.tiles.length ||
     !streets ||
     streets.version !== 1 ||

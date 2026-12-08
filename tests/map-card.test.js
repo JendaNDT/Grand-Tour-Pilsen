@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildPlaceCard, formatMapDistance, formatTravelTime, landmarkProgress } from '../src/game/map-card.js';
+import { buildPlaceCard, formatTravelTime, landmarkProgress } from '../src/game/map-card.js';
+import { formatDistance } from '../src/util/format.js';
 
 test('formátování vzdálenosti, času a postupu památek', () => {
-  assert.equal(formatMapDistance(340), '340 m');
-  assert.equal(formatMapDistance(1450), '1,5 km');
+  assert.equal(formatDistance(340), '340 m');
+  assert.equal(formatDistance(1450), '1,5 km');
   assert.equal(formatTravelTime(20), 'do 1 min');
   assert.equal(formatTravelTime(185), 'asi 3 min');
   assert.equal(formatTravelTime(4320), 'asi 1 h 12 min');

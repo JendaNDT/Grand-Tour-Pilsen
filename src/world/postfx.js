@@ -306,6 +306,10 @@ export class PostFX {
 
 export function createPostFX(renderer, scene, camera, world, environment) {
   if (PARAMS.get('postfx') === '0') return null;
+  // `compatibilityMode` je režim kompatibility samotného WebGPU (zařízení bez funkce
+  // `core-features-and-limits`), nikoli záložní WebGL 2. V něm nejde nastavit míchání barev po
+  // jednotlivých cílech, takže se vynechají cíle normál a rychlosti (vyhlazení v čase, okolní
+  // zastínění, odrazy vody, kontaktní stíny). Hra běží dál, jen bez těchto efektů.
   const independentBlending = !renderer.backend.compatibilityMode;
   return new PostFX(renderer, scene, camera, world, independentBlending, environment);
 }

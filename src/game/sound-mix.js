@@ -26,6 +26,22 @@ export const GROUP_BASE = { vozidla: 1, efekty: 0.8, prostredi: 0.8, hlaseni: 0.
 // skupiny efektů o 2,6 dB nad ním.
 export const VOICE_TRIM = { ciziAuto: 2.15, mhd: 1.7, klakson: 0.75 };
 
+// Kolikrát hlasitěji je třeba zvuk pustit, když se přesune z jedné skupiny do druhé, aby při výchozích
+// posuvnících zněl stejně jako dřív.
+export function regroupGain(from, to, base = GROUP_BASE) {
+  return (base[from] ?? 1) / (base[to] ?? 1);
+}
+
+// Start a vypnutí motoru patří do skupiny Vozidla (dřív zněly přes Efekty s hlasitostí 0,9),
+// policejní siréna do skupiny Efekty (dřív zněla přes Vozidla s hlasitostí 0,32).
+export const ENGINE_CLIP_GAIN = 0.9 * regroupGain('efekty', 'vozidla');
+export const SIREN_GAIN = 0.32 * regroupGain('vozidla', 'efekty');
+
+// Doladění jednorázového zvuku uvnitř skupiny: klakson osobních aut i MHD je ztlumený.
+export function effectTrim(kind) {
+  return kind === 'horn' || kind === 'horn-mhd' ? VOICE_TRIM.klakson : 1;
+}
+
 function clamp01(value) {
   return Math.min(1, Math.max(0, Number.isFinite(value) ? value : 1));
 }
@@ -41,7 +57,8 @@ export function groupGain(group, volumes, base = GROUP_BASE) {
 
 // Do které skupiny patří jednorázový zvuk a smyčka s místem.
 export function effectGroup(kind) {
-  return kind === 'speech' ? 'hlaseni' : 'efekty';
+  if (kind === 'speech') return 'hlaseni';
+  return kind === 'engine' ? 'vozidla' : 'efekty';
 }
 
 export function loopGroup(kind) {

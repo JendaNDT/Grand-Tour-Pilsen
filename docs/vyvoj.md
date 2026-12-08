@@ -65,9 +65,9 @@ V E20 můžeš autem odstrčit zaparkovaný vůz nebo pocítit náraz tramvaje. 
 
 Při zkoušce ranní špičky lze sledovat, které auto nebo linka MHD zadržuje další účastníky. [Výsledky pokusu s rozjezdem a postup pro sledování kolon](E20/rozjezd-a-kolony.md).
 
-Na vývojové větvi E21 reagují na náraz také lampy, dopravní značky, semafory a zábradlí. Auto se promáčkne v místě nárazu a může ztratit díl. Garáž si pamatuje poškození vlastního vozu a umí ho opravit. [Protokol E21 a snímky](E21.md).
+Od E21 reagují na náraz také lampy, dopravní značky, semafory a zábradlí. Auto se promáčkne v místě nárazu a může ztratit díl. Garáž si pamatuje poškození vlastního vozu a umí ho opravit. [Protokol E21 a snímky](E21.md).
 
-Na větvi E22 mají Wilsonův most a vybrané lávky a železniční mosty půdorys podle městského měření. Na nábřeží a ve svazích přibyly zdi, pilíře a protihlukové stěny. U vody se vykreslují čtyři části jezů. Měřenou vrstvu lze vypnout parametrem `?structures=0`. [Srovnávací snímky, inventura a ověření E22](E22.md).
+Od E22 mají Wilsonův most a vybrané lávky a železniční mosty půdorys podle městského měření. Na nábřeží a ve svazích přibyly zdi, pilíře a protihlukové stěny. U vody se vykreslují čtyři části jezů. Měřenou vrstvu lze vypnout parametrem `?structures=0`. [Srovnávací snímky, inventura a ověření E22](E22.md).
 
 Regresní testy kolizí, terénu, silničního grafu a distribuovaných dat:
 

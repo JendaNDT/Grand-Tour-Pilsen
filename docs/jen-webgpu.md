@@ -2,7 +2,7 @@
 
 Datum rozhodnutí: 1. 12. 2026
 
-Autor rozhodl, že Plzeň naplno poběží **výhradně přes WebGPU** a že ze hry a repozitáře zmizí jak záložní vykreslování **WebGL 2**, tak archivní verze v enginu **Godot**.
+Autor rozhodl, že hra (tehdy ještě Plzeň naplno, dnes Grand Tour Pilsen) poběží **výhradně přes WebGPU** a že ze hry a repozitáře zmizí jak záložní vykreslování **WebGL 2**, tak archivní verze v enginu **Godot**.
 
 ## Co se změnilo
 
@@ -22,7 +22,7 @@ Autor rozhodl, že Plzeň naplno poběží **výhradně přes WebGPU** a že ze 
 
 - Odstraněna složka `godot/` (81 MB, 1 568 souborů), exportní nástroje `tools/godot/` i testy `tests/godot-export.test.js` a `tests/test_godot_check.py`.
 - Vyčištěny odkazy v [`eslint.config.js`](../eslint.config.js), [`.prettierignore`](../.prettierignore) a [`tools/node-shim.mjs`](../tools/node-shim.mjs).
-- Celá původní verze v Godotu zůstává beze změny v historii Gitu pod anotovanou značkou [`godot-archiv-2026-11-20`](https://github.com/JendaNDT/GTA-Pilsen/tree/godot-archiv-2026-11-20/godot). Relativní odkazy ze starších protokolů a auditu byly přesměrovány na tuto značku, aby zůstaly funkční.
+- Celá původní verze v Godotu zůstává beze změny v historii Gitu pod anotovanou značkou [`godot-archiv-2026-11-20`](https://github.com/JendaNDT/Grand-Tour-Pilsen/tree/godot-archiv-2026-11-20/godot). Relativní odkazy ze starších protokolů a auditu byly přesměrovány na tuto značku, aby zůstaly funkční.
 
 ### Testy a automatické kontroly
 

@@ -10,7 +10,8 @@ import { PAD } from './gamepad.js';
 import { markPadFocus, navigatePad, visibleControl } from './gamepad-ui.js';
 import { drawAreaMap } from './map-drawing.js';
 import { pickMapTarget, siteLayer } from './map-targets.js';
-import { buildPlaceCard, formatMapDistance, landmarkProgress } from './map-card.js';
+import { buildPlaceCard, landmarkProgress } from './map-card.js';
+import { formatDistance } from '../util/format.js';
 import { computeRoutePreview } from './map-route-preview.js';
 import { nearestUnfoundLandmark, pickSurpriseTarget } from './map-exploration.js';
 import { formatPursuitStatus } from './map-live.js';
@@ -89,10 +90,7 @@ export class AreaMap {
     this._initToolbar();
     this.bindGestures();
     el('map-cancel').onclick = () => {
-      game.jobs.waypoint = null;
-      game.jobs.walking.clear();
-      game.jobs.cycling.clear();
-      if (!game.jobs.job) game.jobs.route = null;
+      game.jobs.clearWaypoint();
       this.clearPreview();
       this.redraw();
     };
@@ -465,7 +463,7 @@ export class AreaMap {
     const magnitude = 10 ** Math.floor(Math.log10(length));
     const metres = ([5, 2, 1].find((n) => n * magnitude <= length) ?? 1) * magnitude;
     const bar = el('map-scale');
-    bar.textContent = formatMapDistance(metres);
+    bar.textContent = formatDistance(metres);
     bar.style.width = metres * this.view.scale + 'px';
   }
 

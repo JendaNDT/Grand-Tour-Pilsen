@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { color, smoothstep, step, texture, uv } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 
 export const townHallTile = '128--128.bin';
 // Osa v sleduje zaměřenou jižní stěnu, kladné d míří do náměstí.
@@ -280,12 +281,11 @@ export function townHallGeometry(pack, shell) {
 }
 
 export function townHallMaterial(night) {
-  const map = new THREE.TextureLoader().load(new URL('./town-hall.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  const map = landmarkTexture(new URL('./town-hall.svg', import.meta.url).href);
   const material = new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.87 });
   // Modrošedé tabulky mají v kresbě vyšší modrou složku než kámen a okenní rámy.
   const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
   const glazing = smoothstep(0.003, 0.019, painted.b.sub(painted.r));
   const x = uv().x.mul(840),
     y = uv().y.oneMinus().mul(850);

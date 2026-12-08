@@ -16,6 +16,8 @@ vysvětlení. Záložní vykreslování WebGL 2 ani verze v enginu Godot už nej
 
 ## Co ve hře je
 
+- **Přesnější zvuk a zimní památky.** Zvuk kol se řídí skutečným povrchem silnice (dlažba mimo náměstí zní jako dlažba), start motoru a siréna mají správné posuvníky a zvukové balíky se po výpadku sítě stáhnou znovu. V noci leží kruhy světla pod lampami na chodnících a mostech na povrchu a v zimě leží sníh i na střechách katedrály, Borů a dalších památek. Auto hráče se u okraje světa zastaví 30 m před hranicí, což dřív hlídal jen starý kód. Čísla, snímky před a po i odchylky jsou v [protokolu E131](docs/E131.md).
+
 - **Rychlejší vykreslování v Ultra a menší hra.** Voda v Ultra opravdu odráží okolí a čas grafické karty při jízdě klesl z 20,8 na 14,7 ms (cíl 12 ms zatím nesplněn). Hra v nasazené podobě je o necelé 4 MB menší a nízká kvalita nestahuje stromy, které nepoužívá. Čísla, snímky před a po i otevřené otázky jsou v [protokolu E130](docs/E130.md).
 
 - **Nastavení a ovládání.** V pauze hned uvidíš změnu počasí i leteckého podkladu. Na telefonu máš za volantem tlačítko **R** pro návrat auta na silnici. Při zásahu hlídky vidíš průběh zatýkání a při hraní s ovladačem nápověda ukazuje jeho tlačítka. [Ukázky na počítači a telefonu (E129)](docs/E129.md)

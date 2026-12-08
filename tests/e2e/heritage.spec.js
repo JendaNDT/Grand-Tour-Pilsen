@@ -152,7 +152,8 @@ test('Hlavní nádraží načte vlastní průčelí i v nízké kvalitě a po od
     const g = window.__game;
     g.chunks.update(696, 496, 340, 40, g.player.y);
     const ch = g.chunks.chunks.get(g.world.chunkIndex(896, 384));
-    const atlas = ch?.disposables.find((item) => item.isTexture && item.image?.src?.includes('station-front'));
+    // Textura je ve sdílené paměti památek, dlaždice ji drží přes svého vlastníka (`item.map`).
+    const atlas = ch?.disposables.find((item) => item.map?.image?.src?.includes('station-front'))?.map;
     return ch?.heritage?.group.getObjectByName('Průčelí hlavního nádraží') && atlas?.image.naturalWidth > 0;
   });
   const observed = await page.evaluate(() => {
@@ -162,12 +163,13 @@ test('Hlavní nádraží načte vlastní průčelí i v nízké kvalitě a po od
     const front = ch.heritage.group.getObjectByName('Průčelí hlavního nádraží');
     const dome = ch.heritage.group.getObjectByName('Kupole hlavního nádraží');
     let disposed = 0;
-    const atlas = ch.disposables.find((item) => item.isTexture && item.image?.src?.includes('station-front'));
+    const atlas = ch.disposables.find((item) => item.map?.image?.src?.includes('station-front')).map;
     const assets = [front.geometry, dome.geometry, front.material, dome.material, atlas];
     for (const asset of assets) asset.addEventListener('dispose', () => disposed++);
     window.__view(694, 6, 496, 727, 12, 482);
     const visible = front.visible && dome.visible && front.parent.visible;
     g.chunks.update(-1200, -2600, 340, 0);
+    g.landmarkTextures.flush();
     return { visible, disposed, unloaded: !g.chunks.chunks.has(key) };
   });
   expect(observed).toEqual({ visible: true, disposed: 5, unloaded: true });
@@ -200,6 +202,7 @@ test('Velká synagoga a oba domy se v nízké kvalitě načtou a po odjezdu uvol
     }
     const visible = mesh.visible && mesh.parent.visible;
     g.chunks.update(-1200, -2600, 340, 0);
+    g.landmarkTextures.flush();
     return { visible, disposed };
   });
   expect(result).toEqual({ visible: true, disposed: 3 });
@@ -253,6 +256,7 @@ test('Velké divadlo na telefonu načte terasu i zábradlí a obnoví je po náv
           for (const asset of [mesh.geometry, mesh.material, mesh.material.map])
             asset.addEventListener('dispose', () => disposed++);
           g.chunks.update(-1200, -2600, 340, 0);
+          g.landmarkTextures.flush();
           return {
             touch: navigator.maxTouchPoints,
             terrace,
@@ -320,6 +324,7 @@ test('Nové divadlo na telefonu dovolí projít portálem a pod spojovací chodb
       for (const asset of [mesh.geometry, mesh.material, mesh.material.map])
         asset.addEventListener('dispose', () => disposed++);
       g.chunks.update(-1200, -2600, 340, 0);
+      g.landmarkTextures.flush();
       return { door, pier, ball, bridge, disposed };
     });
     expect(result.door).toBeGreaterThan(3);
@@ -372,6 +377,7 @@ test('radnice na dotykovém displeji ukáže herní čas také po návratu na n�
         asset.addEventListener('dispose', () => released++);
       }
       g.chunks.update(-1200, -2600, 340, 0);
+      g.landmarkTextures.flush();
       window.__setClock(null, 6.25);
       return { angles, released, unloaded: !g.scene.getObjectByName('Radniční hodiny') };
     });
@@ -424,6 +430,7 @@ test('katedrála i radnice ukážou stejný čas a po návratu obnoví hodiny na
         asset.addEventListener('dispose', () => disposed++);
       }
       g.chunks.update(-1200, -2600, 340, 0);
+      g.landmarkTextures.flush();
       window.__setClock(null, 12);
       return { hour, tip, disposed, unloaded: !g.scene.getObjectByName('Hodiny katedrály') };
     });
@@ -530,6 +537,7 @@ test('muzeum na dotykovém displeji načte průčelí i po odjezdu a návratu', 
       for (const asset of [mesh.geometry, mesh.material, mesh.material.map])
         asset.addEventListener('dispose', () => count++);
       game.chunks.update(-1200, -2600, 340, 0);
+      game.landmarkTextures.flush();
       return count;
     });
     expect(released).toBe(3);
@@ -571,6 +579,7 @@ test('pavilonek v parku má na nízké kvalitě rozdílné střechy a obnoví z�
         a.addEventListener('dispose', () => freed++);
       const diff = w.roofAt(-800, -1533) - w.roofAt(-814, -1532);
       g.chunks.update(0, 0, 340, 0);
+      g.landmarkTextures.flush();
       return { diff, freed, broken };
     });
     expect(result.diff).toBeGreaterThan(2.5);
@@ -667,6 +676,7 @@ test('šest severních domů a radnice se na telefonu znovu načtou po návratu'
         }
       }
       __game.chunks.update(-1200, -2600, 340, 0);
+      __game.landmarkTextures.flush();
       return count;
     });
     expect(disposed).toBe(6);
@@ -706,6 +716,7 @@ test('tři další strany náměstí mají na dotykovém displeji všech 33 adre
             part.addEventListener('dispose', () => disposed++);
       });
       __game.chunks.update(-1200, -2600, 340, 0);
+      __game.landmarkTextures.flush();
       return disposed;
     });
     expect(released).toBe(12);
@@ -740,6 +751,7 @@ test('Bory na nízké kvalitě obnoví celý model i jeho kopuli po návratu z p
     const roof = w.roofAt(s.cx, s.cz),
       peak = s.roofs.heightAt(s.cx, s.cz);
     g.chunks.update(0, 0, 340, 0);
+    g.landmarkTextures.flush();
     return { released, roof, peak, wings: s.wings.size };
   });
   expect(result.released).toBe(3);

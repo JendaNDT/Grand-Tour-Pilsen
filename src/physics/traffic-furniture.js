@@ -1,17 +1,8 @@
 import { Group } from 'three/webgpu';
 import { trafficFurniture } from '../world/traffic-furniture.js';
 import { trafficFragment } from '../world/traffic-meshes.js';
+import { bodyKey, readPose } from './body-pose.js';
 import { layers } from './world.js';
-
-function bodyKey(body) {
-  return body.GetID().GetIndexAndSequenceNumber();
-}
-
-function readPose(body) {
-  const p = body.GetPosition(),
-    q = body.GetRotation();
-  return { x: p.GetX(), y: p.GetY(), z: p.GetZ(), qx: q.GetX(), qy: q.GetY(), qz: q.GetZ(), qw: q.GetW() };
-}
 
 export class TrafficFurnitureBodies {
   constructor(physics, world, scene) {

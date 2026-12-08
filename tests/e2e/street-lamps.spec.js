@@ -113,3 +113,119 @@ test('pod mosty zůstanou zaměřené lampy celé pod deskou', async ({ page }) 
     expect(lamp.collisionHeight).toBeCloseTo(lamp.height, 4);
   }
 });
+
+test('noční světelné louže lamp leží nad chodníkem, ne pod ním', async ({ page }) => {
+  // Chodníky se staví od střední kvality. Na tomto místě stojí zaměřené sloupy na chodníku, který
+  // je o 7 až 12 cm výš než terén.
+  const spot = [-1500.8, -2904.7];
+  await page.goto(gameUrl('/?debug&quality=medium&view=350&hour=22'));
+  await page.waitForFunction(() => window.__ready);
+  await page.evaluate(([x, z]) => {
+    window.__freeze(true);
+    window.__game.player.place(x + 30, z + 30);
+  }, spot);
+  await page.waitForFunction(([x, z]) => {
+    const g = window.__game;
+    g.chunks.update(x, z, 350, 40, g.world.heightAt(x, z));
+    // Výšky louží nad chodníky se dopočítávají po částech, zkouška čeká na všechny.
+    const tiles = [...g.chunks.chunks.values()];
+    return (
+      Boolean(g.chunks.chunks.get(g.world.chunkIndex(x, z))?.lamps?.pools) && tiles.every((t) => !t.lamps?.poolsPending)
+    );
+  }, spot);
+  const result = await page.evaluate(() => {
+    const g = window.__game,
+      w = g.world;
+    const lampTiles = [...g.chunks.chunks.values()].filter((tile) => tile.lamps?.pools);
+    let vertices = 0,
+      onSidewalk = 0,
+      belowSidewalk = 0,
+      belowGround = 0,
+      worst = Infinity;
+    for (const tile of lampTiles) {
+      const position = tile.lamps.pools.geometry.getAttribute('position');
+      const lamps = tile.lamps.entries;
+      for (let i = 0; i < lamps.length; i++) {
+        const lamp = lamps[i];
+        // Každá lampa má 4 × 4 uzly sítě.
+        for (let k = 0; k < 16; k++) {
+          const at = i * 16 + k;
+          const x = position.getX(at),
+            y = position.getY(at),
+            z = position.getZ(at);
+          const ground = w.groundY(x, z, lamp.y + 1);
+          const walk = w.sidewalkY(x, z);
+          vertices++;
+          if (Number.isFinite(walk) && walk > ground) onSidewalk++;
+          if (Number.isFinite(walk) && y < walk + 0.1) belowSidewalk++;
+          if (y < ground + 0.1) belowGround++;
+          worst = Math.min(worst, y - Math.max(ground, Number.isFinite(walk) ? walk : -Infinity));
+        }
+      }
+    }
+    return { tiles: lampTiles.length, vertices, onSidewalk, belowSidewalk, belowGround, worst };
+  });
+  console.log(`Louže lamp: ${JSON.stringify(result)}`);
+  expect(result.tiles).toBeGreaterThan(0);
+  expect(result.vertices).toBeGreaterThan(100);
+  // Bez chodníků ve výběru by zkouška nic neověřila.
+  expect(result.onSidewalk).toBeGreaterThan(0);
+  expect(result.belowSidewalk).toBe(0);
+  expect(result.belowGround).toBe(0);
+  expect(result.worst).toBeGreaterThanOrEqual(0.1);
+});
+
+test('světelná louže lampy pod mostem leží na zemi, ne na mostovce nad ní', async ({ page }) => {
+  await page.goto(gameUrl('/?debug&quality=low&view=300&hour=22'));
+  await page.waitForFunction(() => window.__ready);
+  // Zaměřený sloup pod severním koncem mostu Generála Pattona (stejný jako v zkoušce výše).
+  await page.evaluate(() => {
+    window.__freeze(true);
+    window.__game.player.place(-187, -456);
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    g.chunks.update(-187, -456, 300, 40, g.world.heightAt(-187, -456));
+    const tile = g.chunks.chunks.get(g.world.chunkIndex(-187, -456));
+    return Boolean(tile?.lamps?.pools) && !tile.lamps.poolsPending;
+  });
+  const result = await page.evaluate(() => {
+    const g = window.__game,
+      w = g.world;
+    const tile = g.chunks.chunks.get(w.chunkIndex(-187, -456));
+    const index = tile.lamps.entries.findIndex((l) => Math.hypot(-187.01 - l.x, -455.98 - l.z) < 0.25);
+    if (index < 0) return null;
+    const lamp = tile.lamps.entries[index];
+    const position = tile.lamps.pools.geometry.getAttribute('position');
+    const deck = w.deckAt(lamp.x, lamp.z, Infinity, 0);
+    let top = -Infinity,
+      bottom = Infinity;
+    for (let k = 0; k < 16; k++) {
+      top = Math.max(top, position.getY(index * 16 + k));
+      bottom = Math.min(bottom, position.getY(index * 16 + k));
+    }
+    return { footY: lamp.y, deck, top, bottom };
+  });
+  expect(result).not.toBeNull();
+  // Mostovka je nad lampou výš než metr, louže tedy musí zůstat u paty sloupu.
+  expect(result.deck).toBeGreaterThan(result.footY + 1.5);
+  expect(result.bottom).toBeGreaterThanOrEqual(result.footY - 0.5);
+  expect(result.top).toBeLessThan(result.footY + 1);
+  expect(result.top).toBeLessThan(result.deck - 0.5);
+});
+
+test('za chodu hry se výšky louží nad chodníky dopočítají samy po částech', async ({ page }) => {
+  await page.goto(gameUrl('/?debug&quality=medium&view=350&hour=22'));
+  await page.waitForFunction(() => window.__ready);
+  await page.getByRole('button', { name: 'Hrát', exact: true }).click();
+  // Postava stojí v okolí, kde jsou zaměřené lampy na chodnících; hra běží a dlaždice se staví po snímcích.
+  await page.evaluate(() => window.__game.player.place(-1500.8, -2904.7));
+  await page.waitForFunction(
+    () => {
+      const tiles = [...window.__game.chunks.chunks.values()].filter((tile) => tile.lamps);
+      return tiles.length >= 4 && tiles.every((tile) => !tile.lamps.poolsPending);
+    },
+    null,
+    { timeout: 240_000 },
+  );
+});

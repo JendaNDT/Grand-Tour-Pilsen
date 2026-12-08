@@ -1,10 +1,14 @@
 // Zvuk aut ze skutečných nahrávek: motor podle otáček, kola podle povrchu, smyk a vítr.
 // Nahrávky jsou v jednom balíku public/audio/auta/auta.mp3 s časovým indexem index.json.
+import { ROAD_SURFACE } from '../world/road-surfaces.js';
 import { engineLevel, engineMix, estimateRpm, soundRpm } from './engine-mix.js';
+import { loopSource, QuietLoop } from './loops.js';
 import { soundChannel } from './sound-design.js';
+import { SIREN_GAIN } from './sound-mix.js';
 
 const BASE = `${import.meta.env?.BASE_URL || '/'}audio/auta/`;
 const FALLBACK_PROFILE = 'bezny';
+const MAX_ATTEMPTS = 5;
 
 // Povaha motoru podle typu auta (src/entities/models.js).
 export function carProfile(typeId) {
@@ -58,6 +62,44 @@ export function tireMix(speed, surface, skid, braking = 0) {
   return { roll, squeal, wind, rate: 0.85 + rolling * 0.35 };
 }
 
+// Všech pět balíků (auta, efekty, mhd, prostředí, rozhraní) sdílí jeden index.json. Stahuje se
+// jednou na adresu; po chybě se zapomene, aby další pokus začal znovu.
+const manifests = new Map();
+
+export function clearManifestCache() {
+  manifests.clear();
+}
+
+function loadManifest(base) {
+  let pending = manifests.get(base);
+  if (!pending) {
+    pending = fetch(base + 'index.json').then((response) => {
+      if (!response.ok) throw new Error(`Zvuky aut ${response.status}`);
+      return response.json();
+    });
+    manifests.set(base, pending);
+    pending.catch(() => {
+      if (manifests.get(base) === pending) manifests.delete(base);
+    });
+  }
+  return pending;
+}
+
+// Povrch pro nahrávky kol z kódu OpenStreetMap (E108). Hra má tři nahrávky: asfalt, dlažbu a štěrk.
+// Tráva zní jako štěrk (viz tireMix), dřevěná paluba jako dlažba.
+const WHEEL_SURFACE = new Map([
+  [ROAD_SURFACE.asfalt, 'asfalt'],
+  [ROAD_SURFACE.beton, 'asfalt'],
+  [ROAD_SURFACE.dlazba, 'dlazba'],
+  [ROAD_SURFACE.kostky, 'dlazba'],
+  [ROAD_SURFACE.drevo, 'dlazba'],
+  [ROAD_SURFACE.trava, 'trava'],
+]);
+
+export function wheelSurface(code) {
+  return code === ROAD_SURFACE.neznamo ? 'asfalt' : (WHEEL_SURFACE.get(code) ?? 'sterk');
+}
+
 export class CarSamples {
   // pack: 'auta' pro hru, 'kandidati' jen pro zvukovou zkušebnu.
   constructor(ctx, base = BASE, pack = 'auta') {
@@ -66,15 +108,21 @@ export class CarSamples {
     this.pack = pack;
     this.data = null;
     this.failed = false;
+    this.final = false;
+    this.attempts = 0;
+    this.loading = null;
   }
 
+  // Po neúspěchu zavolání load() zkusí stažení znovu; po úspěchu vrací načtená data.
   load() {
-    this.loading ??= (async () => {
-      const response = await fetch(this.base + 'index.json');
-      if (!response.ok) throw new Error(`Zvuky aut ${response.status}`);
-      const manifest = await response.json();
+    if (this.data) return Promise.resolve(this.data);
+    if (this.loading) return this.loading;
+    this.failed = false;
+    this.attempts++;
+    this.loading = (async () => {
+      const manifest = await loadManifest(this.base);
       const index = manifest[this.pack];
-      if (!index) throw new Error(`Balík ${this.pack} chybí`);
+      if (!index) throw Object.assign(new Error(`Balík ${this.pack} chybí`), { final: true });
       const bytes = await fetch(this.base + index.soubor).then((r) => {
         if (!r.ok) throw new Error(`Zvuky aut ${r.status}`);
         return r.arrayBuffer();
@@ -85,10 +133,19 @@ export class CarSamples {
       return this.data;
     })().catch((error) => {
       this.failed = true;
+      this.final = Boolean(error?.final);
+      this.loading = null;
       console.warn(`Zvukový balík ${this.pack} se nepodařilo načíst.`, error);
       return null;
     });
     return this.loading;
+  }
+
+  // Další pokus po výpadku sítě. Balík, který v indexu chybí, ani pátý neúspěšný pokus se nezkouší znovu.
+  retry() {
+    if (!this.failed || this.final || this.attempts >= MAX_ATTEMPTS) return false;
+    this.load();
+    return true;
   }
 
   clip(name) {
@@ -102,31 +159,21 @@ export class CarSamples {
   }
 }
 
-let phase = 0;
-
-function loopSource(ctx, data, layer, output) {
-  const source = ctx.createBufferSource();
-  source.buffer = data.buffer;
-  source.loop = true;
-  source.loopStart = layer.zacatek + data.offset;
-  source.loopEnd = layer.konec + data.offset;
-  const gain = ctx.createGain();
-  gain.gain.value = 0;
-  source.connect(gain).connect(output);
-  // Každá smyčka začne jinde (řada se zlatým řezem), aby dvě stejná auta nezněla jako ozvěna.
-  phase = (phase + 0.618034) % 1;
-  source.start(0, source.loopStart + phase * (layer.konec - layer.zacatek));
-  return { source, gain, layer };
-}
-
 export class SampleCarVoice {
   // own: auto, které řídí hráč. Ostatní auta mají jen dvě vrstvy motoru a žádné pneumatiky.
   // view: 'zvenku' nebo 'zevnitr'. Hra zatím používá pohled zvenku, zkušebna oba.
-  // sirenData: načtený balík efektů se smyčkou sirény (druh "sirena").
-  constructor(ctx, master, samples, { typeId, own, maxRpm = 6200, view = 'zvenku', sirenData = null, trim = 1 }) {
+  // sirenData: načtený balík efektů se smyčkou sirény (druh "sirena"), effects: skupina Efekty, kam siréna
+  // patří (bez ní hraje siréna přes kanál auta).
+  constructor(
+    ctx,
+    master,
+    samples,
+    { typeId, own, maxRpm = 6200, view = 'zvenku', sirenData = null, trim = 1, effects = null },
+  ) {
     this.channel = soundChannel(ctx, master);
     this.trim = trim;
     this.sirenData = sirenData;
+    this.effects = effects;
     this.ctx = ctx;
     this.own = own;
     this.maxRpm = maxRpm;
@@ -147,7 +194,7 @@ export class SampleCarVoice {
       for (const [name, layer] of Object.entries(data.index.vrstvy)) {
         if (layer.druh === 'kola' || layer.druh === 'piskani' || layer.druh === 'vitr') {
           const key = layer.druh === 'kola' ? layer.povrch : layer.druh;
-          if (!this.tires[key]) this.tires[key] = loopSource(ctx, data, { name, ...layer }, this.channel.input);
+          if (!this.tires[key]) this.tires[key] = new QuietLoop(ctx, data, { name, ...layer }, this.channel.input);
         }
       }
     }
@@ -185,39 +232,35 @@ export class SampleCarVoice {
       const tires = tireMix(speed, surface, skid, braking);
       this.tireLevels = tires;
       for (const kind of ['asfalt', 'dlazba', 'sterk']) {
-        const voice = this.tires[kind];
-        if (!voice) continue;
-        target(voice.gain.gain, 0.32 * tires.roll[kind], 0.12);
-        target(voice.source.playbackRate, tires.rate, 0.2);
+        this.tires[kind]?.set(0.32 * tires.roll[kind], t, 0.12, tires.rate, 0.2);
       }
-      if (this.tires.piskani) target(this.tires.piskani.gain.gain, 0.42 * tires.squeal, 0.05);
-      if (this.tires.vitr) target(this.tires.vitr.gain.gain, 0.3 * tires.wind, 0.3);
+      this.tires.piskani?.set(0.42 * tires.squeal, t, 0.05);
+      this.tires.vitr?.set(0.3 * tires.wind, t, 0.3);
     }
     if (siren && !this.siren && this.sirenData) {
       const entry = Object.entries(this.sirenData.index.vrstvy).find(([, layer]) => layer.druh === 'sirena');
       if (entry) {
-        const voice = loopSource(ctx, this.sirenData, { name: entry[0], ...entry[1] }, this.channel.input);
-        this.siren = { ...voice, recorded: true };
+        // Siréna je jeden ze zvuků skupiny Efekty, ale slyší se z místa auta jako jeho motor.
+        this.sirenChannel = this.effects ? soundChannel(ctx, this.effects) : null;
+        const output = this.sirenChannel?.input ?? this.channel.input;
+        this.siren = new QuietLoop(ctx, this.sirenData, { name: entry[0], ...entry[1] }, output);
       }
     }
     if (this.siren) {
-      target(this.siren.gain.gain, siren ? 0.32 : 0, 0.075);
-      target(this.siren.source.playbackRate, pitch, 0.1);
+      this.sirenChannel?.apply(field, t, true);
+      this.siren.set(siren ? SIREN_GAIN : 0, t, 0.075, pitch, 0.1);
     }
   }
 
   dispose() {
-    const voices = [...this.engine, ...Object.values(this.tires)];
-    for (const { source, gain } of voices) {
+    for (const { source, gain } of this.engine) {
       source.stop();
       source.disconnect();
       gain.disconnect();
     }
-    if (this.siren) {
-      this.siren.source.stop();
-      this.siren.source.disconnect();
-      this.siren.gain.disconnect();
-    }
+    for (const loop of Object.values(this.tires)) loop.dispose();
+    this.siren?.dispose();
+    this.sirenChannel?.disconnect();
     this.engineBus.disconnect();
     this.channel.disconnect();
   }

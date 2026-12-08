@@ -20,24 +20,19 @@ import { townHallClock, townHallGeometry, townHallMaterial, townHallTile } from 
 import { synagogueMaterial, synagogueSurface, synagogueTile } from './synagogue.js';
 import { forecourtBounds } from './station-forecourt.js';
 import * as THREE from 'three/webgpu';
-import { CHUNK, PARAMS, QUALITY } from '../config.js';
+import { CHUNK, QUALITY } from '../config.js';
 import { SolidBuf } from './solid-buffer.js';
 import { attachRoadFurniture } from './road-furniture.js';
 import { drawStreetFixture, installStreetPaving, streetFixtures } from './street-furniture.js';
 import { StreetDetails } from './street-details.js';
 import { loadCityTile } from '../data.js';
 import { HeritageRoofs } from './heritage-geometry.js';
+import { landmarkTextureOwner } from './landmark-materials.js';
 import { env, makeBuildingMaterial, makeMillraceMaterial, makeSurfaceMaterial } from './materials.js';
 import { SURFACE } from './material-table.js';
 import { FORGE, buildForge, forgeRoofHeight } from './mill.js';
 
-const showCathedral = PARAMS.get('katedrala') !== 'puvodni';
-const showMuseum = PARAMS.get('muzeum') !== 'puvodni';
-const showTownHall = PARAMS.get('radnice') !== 'puvodni';
-const showTheatre = PARAMS.get('divadlo') !== 'puvodni';
-const showNorthSquare = PARAMS.get('stity') !== 'puvodni';
-const showSynagogue = PARAMS.get('synagoga') !== 'puvodni';
-const stationTiles = new Set(PARAMS.get('pruceli') === 'puvodni' ? [] : [stationTile, canopyTile]);
+const stationTiles = new Set([stationTile, canopyTile]);
 
 export const detailRequestLimit = () => (QUALITY.groundTex === 256 ? 2 : 4);
 
@@ -70,10 +65,9 @@ function cityMesh(pack, prefix) {
 export class Heritage {
   constructor(world, manifest) {
     this.world = world;
-    this.iconsEnabled = PARAMS.get('dominanty') !== 'puvodni';
-    this.breweryGate = this.iconsEnabled ? gateSite(world) : null;
+    this.breweryGate = gateSite(world);
     registerGate(world.sites, this.breweryGate);
-    this.outerSites = this.iconsEnabled ? outerTiles(world) : new Map();
+    this.outerSites = outerTiles(world);
     this.streets = world.streetDetails ? new StreetDetails(world.streetDetails) : null;
     world.heritage = this;
     this.cells = new Map();
@@ -105,10 +99,10 @@ export class Heritage {
       const group = override(ci);
       for (const i of buildings) group.add(i);
     }
-    if (showTheatre && manifest.tiles.some((tile) => tile[2] === theatreTile)) {
+    if (manifest.tiles.some((tile) => tile[2] === theatreTile)) {
       this.theatreTerrace = alignTheatreTerrace(world);
     }
-    this.modernTheatre = PARAMS.get('noveDivadlo') === 'puvodni' ? null : modernTheatreSite(world, manifest);
+    this.modernTheatre = modernTheatreSite(world, manifest);
     const forge = world.buildingAt(FORGE.x, FORGE.z);
     this.forgeIndex = forge;
     this.forgeWorking = false;
@@ -156,14 +150,15 @@ export class Heritage {
       const tile = this.cells.get(ch.ci);
       const hasStreet = this.streets?.tiles.has(tile.name);
       const customFacade =
-        (this.iconsEnabled && !!sheets[tile.name]) ||
-        (showNorthSquare && (hasNorthSquare(tile.name) || hasSquareFronts(tile.name))) ||
+        !!sheets[tile.name] ||
+        hasNorthSquare(tile.name) ||
+        hasSquareFronts(tile.name) ||
         stationTiles.has(tile.name) ||
-        (showSynagogue && tile.name === synagogueTile) ||
-        (showMuseum && tile.name === museumTile) ||
-        (showCathedral && tile.name === cathedralTile) ||
-        (showTownHall && tile.name === townHallTile) ||
-        (showTheatre && tile.name === theatreTile) ||
+        tile.name === synagogueTile ||
+        tile.name === museumTile ||
+        tile.name === cathedralTile ||
+        tile.name === townHallTile ||
+        tile.name === theatreTile ||
         (this.modernTheatre && tile.name === modernTheatreTile);
       loadCityTile(tile.name, controller.signal, hasStreet || customFacade)
         .then(async (pack) => {
@@ -256,7 +251,7 @@ export class Heritage {
       const pack = owner.cityData;
       const geometry = cityMesh(pack, '');
       const sections = [...(pack.scenery ?? [])];
-      if (showCathedral && entry.name === cathedralTile) {
+      if (entry.name === cathedralTile) {
         const stone = cathedralGeometry(pack, geometry);
         if (stone) {
           const material = cathedralMaterial();
@@ -265,18 +260,18 @@ export class Heritage {
           hands.setTime(this.hour ?? 0);
           add(hands.geometry, material, detail).name = 'Hodiny katedrály';
           owner.cathedralClock = this.cathedralClock = hands;
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
-      if (showMuseum && entry.name === museumTile) {
+      if (entry.name === museumTile) {
         const facade = museumGeometry(pack, geometry);
         if (facade) {
           const material = museumMaterial();
           add(facade, material).name = 'Západočeské muzeum';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
-      if (showTownHall && entry.name === townHallTile) {
+      if (entry.name === townHallTile) {
         const facade = townHallGeometry(pack, geometry);
         if (facade) {
           const material = townHallMaterial(env.night);
@@ -286,29 +281,32 @@ export class Heritage {
           this.clock = clock;
           owner.townHallClock = clock;
           group.add(clock);
-          owner.disposables.push(material, material.map, ...clock.children.map((hand) => hand.geometry));
+          owner.disposables.push(
+            material,
+            landmarkTextureOwner(material.map),
+            ...clock.children.map((hand) => hand.geometry),
+          );
         }
       }
-      const north =
-        showNorthSquare && hasNorthSquare(entry.name)
-          ? northSquareGeometry(entry.name, pack, geometry, QUALITY.heritageDetail)
-          : null;
-      if (showSynagogue && entry.name === synagogueTile) {
+      const north = hasNorthSquare(entry.name)
+        ? northSquareGeometry(entry.name, pack, geometry, QUALITY.heritageDetail)
+        : null;
+      if (entry.name === synagogueTile) {
         const front = synagogueSurface(pack, geometry);
         if (front) {
           const material = synagogueMaterial();
           add(front, material).name = 'Velká synagoga a sousední domy';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
-      if (showTheatre && entry.name === theatreTile) {
+      if (entry.name === theatreTile) {
         const theatre = theatreSurfaces(pack, geometry, this.world, this.theatreTerrace);
         if (theatre) {
           owner.facadeBuildings = new Set([this.theatreTerrace]);
           const material = theatreMaterial();
           add(theatre.geometry, material).name = 'Velké divadlo';
           sections.push({ id: 'divadlo-zabradli', fixtures: theatre.fixtures, paving: [] });
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (this.modernTheatre && entry.name === modernTheatreTile) {
@@ -317,7 +315,7 @@ export class Heritage {
           owner.facadeBuildings = this.modernTheatre.hidden;
           const material = modernTheatreMaterial();
           add(modern, material).name = 'Nové divadlo';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       if (stationTiles.has(entry.name)) {
@@ -326,15 +324,15 @@ export class Heritage {
           const materials = stationMaterials(env.night);
           add(station.front, materials.front).name = 'Průčelí hlavního nádraží';
           add(station.copper, materials.copper).name = 'Kupole hlavního nádraží';
-          owner.disposables.push(materials.front, materials.copper, materials.map);
+          owner.disposables.push(materials.front, materials.copper, landmarkTextureOwner(materials.map));
         }
       }
-      if (showNorthSquare && hasSquareFronts(entry.name)) {
+      if (hasSquareFronts(entry.name)) {
         const front = squareFrontGeometry(entry.name, pack, geometry, QUALITY.heritageDetail, north);
         if (front) {
           const material = squareFrontMaterial(entry.name, env.night);
           add(front, material).name = north ? 'Severní průčelí náměstí' : 'Domy na náměstí Republiky';
-          owner.disposables.push(material, material.map);
+          owner.disposables.push(material, landmarkTextureOwner(material.map));
         }
       }
       const layers = [
@@ -372,7 +370,7 @@ export class Heritage {
         add(props, material, detail);
         owner.streetVisuals.push(...attachRoadFurniture(this.world.breakables, group, props, material, ranges));
       }
-      if (this.iconsEnabled && sheets[entry.name]) {
+      if (sheets[entry.name]) {
         const buf = new Exterior();
         if (dressSurvey(buf, this.world, pack, geometry, entry.name)) {
           measuredDetails(buf, this.world, entry.name);

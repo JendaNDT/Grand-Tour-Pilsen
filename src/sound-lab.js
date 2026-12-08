@@ -3,7 +3,15 @@ import { AmbienceVoice, ambienceMix, dopplerFactor, SampleLoopVoice, TunnelEcho 
 import { CarSamples, SampleCarVoice } from './game/car-sound.js';
 import { pickEffect } from './game/effect-sound.js';
 import { SampleTransitVoice } from './game/transit-sound.js';
-import { GROUP_BASE, GROUPS, loopGroup, VOICE_TRIM } from './game/sound-mix.js';
+import {
+  effectTrim,
+  ENGINE_CLIP_GAIN,
+  GROUP_BASE,
+  GROUPS,
+  loopGroup,
+  SIREN_GAIN,
+  VOICE_TRIM,
+} from './game/sound-mix.js';
 import { DRIVE_DEMO, driveDemoAt, labSummary, PASS_DEMO, passByAt } from './game/sound-lab-plan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,7 +61,7 @@ function saveChoices() {
 function makeVoice() {
   voice?.dispose();
   voice = null;
-  if (mode === 'new' && samples.data) {
+  if (mode === 'on' && samples.data) {
     const typeId = $('car-type').value;
     voice = new SampleCarVoice(ctx, groups.vozidla, samples, {
       typeId,
@@ -100,7 +108,10 @@ function playClip(name) {
   }
   const source = ctx.createBufferSource();
   source.buffer = clip.buffer;
-  source.connect(master);
+  // Start a vypnutí motoru patří do skupiny Vozidla, stejně jako ve hře.
+  const gain = ctx.createGain();
+  gain.gain.value = ENGINE_CLIP_GAIN;
+  source.connect(gain).connect(groups.vozidla);
   source.start(0, clip.offset, clip.duration);
 }
 
@@ -228,7 +239,7 @@ for (const button of document.querySelectorAll('[data-voice]'))
     mode = button.dataset.voice;
     makeVoice();
   });
-for (const id of ['car-type', 'view']) $(id).addEventListener('change', () => mode === 'new' && makeVoice());
+for (const id of ['car-type', 'view']) $(id).addEventListener('change', () => mode === 'on' && makeVoice());
 for (const [id, key] of [
   ['rpm', 'rpm'],
   ['load', 'power'],
@@ -243,7 +254,7 @@ for (const [id, key] of [
 $('surface').addEventListener('change', () => (state.surface = $('surface').value));
 $('drive').addEventListener('click', () => {
   if (mode === 'off') {
-    mode = 'new';
+    mode = 'on';
     makeVoice();
   }
   demoStart = ctx.currentTime;
@@ -284,7 +295,7 @@ for (const button of document.querySelectorAll('[data-effect]'))
       source.buffer = effects.data.buffer;
       source.playbackRate.value = pick.rate;
       const gain = ctx.createGain();
-      gain.gain.value = pick.gain * 0.9;
+      gain.gain.value = pick.gain * 0.9 * effectTrim(kind);
       source.connect(gain).connect(groups.efekty);
       source.start(0, pick.zacatek + effects.data.offset, pick.konec - pick.zacatek);
       status.textContent = `Hraje: ${pick.name}`;
@@ -306,7 +317,7 @@ function toggleSiren() {
       source.loopStart = entry.zacatek + effects.data.offset;
       source.loopEnd = entry.konec + effects.data.offset;
       const gain = ctx.createGain();
-      gain.gain.value = 0.5;
+      gain.gain.value = SIREN_GAIN;
       source.connect(gain).connect(groups.efekty);
       source.start(0, source.loopStart);
       siren = source;
@@ -321,7 +332,7 @@ function makeTransitVoice() {
   transitVoice?.dispose();
   transitVoice = null;
   const [type, model] = $('transit-type').value.split(':');
-  if (transitMode === 'new' && transit?.data)
+  if (transitMode === 'on' && transit?.data)
     transitVoice = new SampleTransitVoice(ctx, groups.vozidla, transit, type, model);
   for (const button of document.querySelectorAll('[data-transit-mode]'))
     button.setAttribute('aria-pressed', String(button.dataset.transitMode === transitMode));
@@ -349,7 +360,7 @@ for (const button of document.querySelectorAll('[data-transit-effect]'))
       source.buffer = transit.data.buffer;
       source.playbackRate.value = pick.rate;
       const gain = ctx.createGain();
-      gain.gain.value = 0.9;
+      gain.gain.value = pick.gain * 0.9 * effectTrim(kind);
       source.connect(gain).connect(groups.efekty);
       source.start(0, pick.zacatek + transit.data.offset, pick.konec - pick.zacatek);
       status.textContent = `Hraje: ${pick.name}`;
@@ -366,7 +377,7 @@ function stopAmbience() {
 function makeAmbience() {
   stopAmbience();
   const place = $('env-place').value;
-  if (envMode === 'new' && ambience?.data)
+  if (envMode === 'on' && ambience?.data)
     envVoice =
       place === 'mesto'
         ? new AmbienceVoice(ctx, groups.prostredi, ambience)

@@ -1,5 +1,7 @@
 // Souřadnice v metrech před průčelím (u), podél ulice doleva (v) a nad městskou nulou (h).
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 
 export const synagogueTile = '-384-128.bin';
 const axis = Math.hypot(122, 35);
@@ -230,8 +232,9 @@ export function synagogueSurface(pack, shell) {
 }
 
 export function synagogueMaterial() {
-  const map = new THREE.TextureLoader().load(new URL('./synagogue-front.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return new THREE.MeshStandardNodeMaterial({ map, roughness: 0.85, side: THREE.DoubleSide });
+  const map = landmarkTexture(new URL('./synagogue-front.svg', import.meta.url).href);
+  const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.85, side: THREE.DoubleSide });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
+  return material;
 }

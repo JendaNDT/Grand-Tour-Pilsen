@@ -172,19 +172,21 @@ test('E10 – taxi, příjem ze zakázek a vlastní auto po obnovení hry', asyn
   const after = await page.evaluate(() => {
     const g = window.__game,
       car = g.garage.active;
-    // Mez pro brzdění z 15 m/s je změřená na suchu. Počasí ve hře se řídí datem.
     g.setWeatherMode('clear');
     g.player.place(car.x + 2, car.z);
     g.doAction();
-    const vx = 15 * Math.sin(car.yaw),
-      vz = 15 * Math.cos(car.yaw);
-    car.vx = vx;
-    car.vz = vz;
-    g.vehicles.stepDynamic(car, 0.1, -1, 0, false);
-    return { money: g.money, brakes: car.upgrades.brakes, own: g.car === car, speed: car.speed };
+    // Brzdy ve hře řídí Jolt: vylepšení zvedne brzdnou sílu o 18 % proti stejnému vozu bez něj.
+    g.paused = false;
+    g.update(1 / 60);
+    return {
+      money: g.money,
+      brakes: car.upgrades.brakes,
+      own: g.car === car,
+      ratio: g.driver.spec.brake / g.driver.spec.mass,
+    };
   });
   expect(after).toMatchObject({ money: record.money, brakes: true, own: true });
-  expect(after.speed).toBeLessThan(13);
+  expect(after.ratio).toBeCloseTo(1.18, 5);
   expect(errors).toEqual([]);
 });
 
@@ -321,7 +323,8 @@ test('E10 – rozvoz autem vyžaduje průjezd Lochotínem a Bolevcem a pěší p
       for (let i = 0; i < 13_500 && j.phase === 'drive' && g.jobs.job; i++) {
         w.traffic.tick(dt, null);
         if (routeIndex === route.length - 1 && car.s >= park.along - 5) braking = true;
-        if (braking) vehicles.stepDynamic(car, dt, car.speed > 1 ? -1 : 0, 0, false);
+        // Vůz řídí zkouška sama, bez fyziky Jolt: u cíle se prostě zastaví.
+        if (braking) car.speed = car.vx = car.vz = 0;
         else vehicles.stepAI(car, dt);
         g.jobs.update(dt);
       }

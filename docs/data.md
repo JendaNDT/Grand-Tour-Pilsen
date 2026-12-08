@@ -1,7 +1,7 @@
 # Odkud jsou data a jak je obnovit
 
-Hotová herní data jsou v repozitáři ve složce `public/data/` (asi 29 MB včetně jízdního řádu PMDP).
-Měřené centrum se načítá po 256metrových dlaždicích z `public/detail/city/` (asi 15,8 MB celkem). Všechny soubory jsou připravené ke spuštění. Skripty ve složce `tools/` je umí vyrobit znovu z aktuálních zdrojů
+Hotová herní data jsou v repozitáři ve složce `public/data/` (asi 37 MB včetně jízdního řádu PMDP).
+Měřené centrum se načítá po 256metrových dlaždicích z `public/detail/city/` (asi 15 MB celkem). Všechny soubory jsou připravené ke spuštění. Skripty ve složce `tools/` je umí vyrobit znovu z aktuálních zdrojů
 (potřebují Python 3.10+ a balíčky z `tools/requirements.txt`):
 
 ```bash
@@ -84,6 +84,6 @@ ukládá se do `extract.pkl` a odtud do `meta.json` jako `osmTimestamp` (UTC) se
 nenahrazují. PBF bez data nebo starší výřez bez této položky se odmítne; výřez je třeba
 znovu vytvořit příkazem `python3 tools/extract_osm.py`.
 
-U přiložené historické datové sady není původní datum doloženo. Proto má
-`osmTimestamp: null` a `osmTimestampSource: "unknown-legacy"`; menu „O hře“ tuto skutečnost
-zobrazuje. Nové sestavení dat již musí obsahovat ověřené datum.
+Přiložená datová sada má `osmTimestamp: "2026-11-15T01:07:22Z"` a zdroj `"pbf-header"`; menu „O hře“
+datum zobrazí. U starší sady bez data menu napíše, že datum není doloženo. Nové sestavení dat
+musí obsahovat ověřené datum.

@@ -1,4 +1,5 @@
 import { findPizzaChoices, PIZZERIAS, pizzaOrder } from './pizza-offers.js';
+import { formatDistance, formatMinutesSeconds } from '../util/format.js';
 
 export function initPizzaMenu() {
   const shop = document.getElementById('pizza-shop');
@@ -28,10 +29,7 @@ export function initPizzaMenu() {
       return;
     }
     const { metres, reward, bonus, limit } = selected;
-    const length =
-      metres < 1000 ? metres + ' m' : (metres / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) + ' km';
-    const time = Math.floor(limit / 60) + ':' + String(limit % 60).padStart(2, '0');
-    summary.textContent = `${length} na kole · ${reward} Kč + ${bonus} Kč za předání do ${time} od vyzvednutí`;
+    summary.textContent = `${formatDistance(metres)} na kole · ${reward} Kč + ${bonus} Kč za předání do ${formatMinutesSeconds(limit)} od vyzvednutí`;
   }
 
   function showPartners() {
