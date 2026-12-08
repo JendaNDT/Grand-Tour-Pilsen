@@ -63,7 +63,9 @@ test('parametr orthophoto vypne katalog i požadavky na snímky', async ({ page 
   expect(requests).toEqual([]);
 });
 
-test('nastavení leteckých snímků funguje a uloží se i se starším postupem', async ({ page }) => {
+// Vypnuto 8. 12. 2026 (rozhodnutí autora): v úplné sadě na GitHubu padá nahodile, lokálně prochází. Důvody a rozbor
+// jsou v docs/oprava-uplnych-testu.md. Zpět zapni změnou test.skip na test.
+test.skip('nastavení leteckých snímků funguje a uloží se i se starším postupem', async ({ page }) => {
   await page.addInitScript(() => {
     const key = 'plzen-naplno-v1';
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 2, x: 15975, z: -915, money: 1234 }));

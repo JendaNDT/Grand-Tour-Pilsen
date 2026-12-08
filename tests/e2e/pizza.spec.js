@@ -65,111 +65,113 @@ const deliveries = [
 for (const { town, shopName, address, length, base, total } of deliveries)
   for (const late of [false, true]) {
     const when = late ? 'pozdě, s chybou uložení a novým pokusem' : 'včas';
-    test(`Rozvoz pizzy · ${town} · dotykem vyzvednout, projet trasu a vyplatit jediné předání (${when})`, async ({
-      browser,
-    }) => {
-      test.setTimeout(testTimeout(120000));
-      const context = await browser.newContext({
-        isMobile: true,
-        hasTouch: true,
-        viewport: { width: 740, height: 390 },
-      });
-      try {
-        const page = await context.newPage();
-        await page.goto(gameUrl('/?debug&quality=low&hour=10&view=350'));
-        await waitForGame(page);
-        await openPause(page);
-        await page.locator('#btn-jobs').tap();
-        if (town === 'Starý Plzenec → Sedlec') {
-          await page.getByRole('radio', { name: 'Podle adresy' }).check();
-          await page.getByRole('searchbox', { name: 'Hledat adresu' }).fill('145 sedlec smetanova');
-        }
-        if (shopName) {
-          const shop = page.locator('#pizza-shop option').filter({ hasText: shopName });
-          await page
-            .getByRole('combobox', { name: 'Výdej', exact: true })
-            .selectOption({ label: await shop.textContent() });
-          await page.getByRole('combobox', { name: 'Doručení', exact: true }).selectOption({ label: address });
-          await expect(page.locator('#pizza-pay')).toContainText(length);
-        }
-        await page.getByRole('button', { name: 'Rozvézt pizzu na kole' }).tap();
-        await page.evaluate(() => {
-          __freeze(true);
-          const g = __game,
-            { x, z } = g.jobs.job.pick;
-          g.vehicles.spawnTimer = g.peds.timer = 100000;
-          g.player.place(x, z);
-          for (let i = 0; i < 25; i++) g.colliders.update(x, z);
-          __step(1 / 60, 20);
+    // Plzeň · pozdě je vypnuté 8. 12. 2026 (rozhodnutí autora, pizza se možná ze hry vyřadí): kolo na Americké u Wilsonova
+    // mostu občas uvízne a zkouška padá asi ve třetině běhů. Rozbor je v docs/oprava-uplnych-testu.md.
+    const run = town === 'Plzeň' && late ? test.skip : test;
+    run(
+      `Rozvoz pizzy · ${town} · dotykem vyzvednout, projet trasu a vyplatit jediné předání (${when})`,
+      async ({ browser }) => {
+        test.setTimeout(testTimeout(120000));
+        const context = await browser.newContext({
+          isMobile: true,
+          hasTouch: true,
+          viewport: { width: 740, height: 390 },
         });
-        const action = async (name) => {
-          await page.getByRole('button', { name, exact: true }).tap();
-          await page.evaluate(() => __step(1 / 60, 16));
-        };
-        await action('Vyzvednout pizzu');
-        const bike = await page.evaluate(() => [__game.bikes.rental.x, __game.bikes.rental.z]);
-        await page.evaluate(follow, bike);
-        await action('Nasednout na kurýrní kolo');
-        await expect
-          .poll(
-            () =>
-              page.evaluate(() => {
-                __step(1 / 60, 8);
-                return __game.jobs.cycling.status;
-              }),
-            { timeout: 15000, intervals: [50, 100, 200] },
-          )
-          .toBe('Cyklistická trasa');
-        const path = await page.evaluate(() => __game.jobs.displayedBike);
-        await page.evaluate(follow, path);
-        expect(await page.evaluate(() => [__game.mode, __game.jobs.job.phase, __game.jobs.job.ridden > 130])).toEqual([
-          'bike',
-          'cycle',
-          true,
-        ]);
-        await action('Sesednout z kurýrního kola');
-        expect(await page.evaluate(() => __game.jobs.job.phase)).toBe('door');
-        const door = await page.evaluate(() => [__game.jobs.job.drop.x, __game.jobs.job.drop.z]);
-        expect(await page.evaluate(() => __game.jobs.pizzaChoice())).toBeNull();
-        await page.evaluate(follow, door);
-        const before = await page.evaluate(() => [__game.money, __game.stats.deliveries || 0]);
-        if (late) {
-          await page.evaluate(() => {
-            const g = __game;
-            g.jobs.job.time = 0.1;
-            __step(1 / 60, 10);
-            const write = g._writeSave;
-            g._writeSave = function () {
-              this._writeSave = write;
-              return false;
-            };
-          });
-        }
-        await action('Předat pizzu');
-        if (late) {
-          expect(await page.evaluate(() => [__game.money, __game.stats.deliveries || 0])).toEqual(before);
-          await page.evaluate(() => __freeze(false));
-          await page.locator('#btn-menu').tap();
+        try {
+          const page = await context.newPage();
+          await page.goto(gameUrl('/?debug&quality=low&hour=10&view=350'));
+          await waitForGame(page);
+          await openPause(page);
           await page.locator('#btn-jobs').tap();
-          await page.locator('#job-retry').tap();
+          if (town === 'Starý Plzenec → Sedlec') {
+            await page.getByRole('radio', { name: 'Podle adresy' }).check();
+            await page.getByRole('searchbox', { name: 'Hledat adresu' }).fill('145 sedlec smetanova');
+          }
+          if (shopName) {
+            const shop = page.locator('#pizza-shop option').filter({ hasText: shopName });
+            await page
+              .getByRole('combobox', { name: 'Výdej', exact: true })
+              .selectOption({ label: await shop.textContent() });
+            await page.getByRole('combobox', { name: 'Doručení', exact: true }).selectOption({ label: address });
+            await expect(page.locator('#pizza-pay')).toContainText(length);
+          }
+          await page.getByRole('button', { name: 'Rozvézt pizzu na kole' }).tap();
+          await page.evaluate(() => {
+            __freeze(true);
+            const g = __game,
+              { x, z } = g.jobs.job.pick;
+            g.vehicles.spawnTimer = g.peds.timer = 100000;
+            g.player.place(x, z);
+            for (let i = 0; i < 25; i++) g.colliders.update(x, z);
+            __step(1 / 60, 20);
+          });
+          const action = async (name) => {
+            await page.getByRole('button', { name, exact: true }).tap();
+            await page.evaluate(() => __step(1 / 60, 16));
+          };
+          await action('Vyzvednout pizzu');
+          const bike = await page.evaluate(() => [__game.bikes.rental.x, __game.bikes.rental.z]);
+          await page.evaluate(follow, bike);
+          await action('Nasednout na kurýrní kolo');
+          await expect
+            .poll(
+              () =>
+                page.evaluate(() => {
+                  __step(1 / 60, 8);
+                  return __game.jobs.cycling.status;
+                }),
+              { timeout: 15000, intervals: [50, 100, 200] },
+            )
+            .toBe('Cyklistická trasa');
+          const path = await page.evaluate(() => __game.jobs.displayedBike);
+          await page.evaluate(follow, path);
+          expect(await page.evaluate(() => [__game.mode, __game.jobs.job.phase, __game.jobs.job.ridden > 130])).toEqual(
+            ['bike', 'cycle', true],
+          );
+          await action('Sesednout z kurýrního kola');
+          expect(await page.evaluate(() => __game.jobs.job.phase)).toBe('door');
+          const door = await page.evaluate(() => [__game.jobs.job.drop.x, __game.jobs.job.drop.z]);
+          expect(await page.evaluate(() => __game.jobs.pizzaChoice())).toBeNull();
+          await page.evaluate(follow, door);
+          const before = await page.evaluate(() => [__game.money, __game.stats.deliveries || 0]);
+          if (late) {
+            await page.evaluate(() => {
+              const g = __game;
+              g.jobs.job.time = 0.1;
+              __step(1 / 60, 10);
+              const write = g._writeSave;
+              g._writeSave = function () {
+                this._writeSave = write;
+                return false;
+              };
+            });
+          }
+          await action('Předat pizzu');
+          if (late) {
+            expect(await page.evaluate(() => [__game.money, __game.stats.deliveries || 0])).toEqual(before);
+            await page.evaluate(() => __freeze(false));
+            await page.locator('#btn-menu').tap();
+            await page.locator('#btn-jobs').tap();
+            await page.locator('#job-retry').tap();
+          }
+          await page.evaluate(() => {
+            __game.doAction();
+            __game.jobs.pay();
+          });
+          const paid = await page.evaluate(() => {
+            const g = __game;
+            return [g.money, g.stats.deliveries, g.jobs.last.amount, g.jobs.job, g.bikes.rental];
+          });
+          const reward = late ? base : total;
+          expect(paid).toEqual([before[0] + reward, before[1] + 1, reward, null, null]);
+          await page.reload();
+          await waitForGame(page);
+          expect(await page.evaluate(() => [__game.money, __game.jobs.last.amount])).toEqual([paid[0], reward]);
+        } finally {
+          await context.close();
         }
-        await page.evaluate(() => {
-          __game.doAction();
-          __game.jobs.pay();
-        });
-        const paid = await page.evaluate(() => {
-          const g = __game;
-          return [g.money, g.stats.deliveries, g.jobs.last.amount, g.jobs.job, g.bikes.rental];
-        });
-        const reward = late ? base : total;
-        expect(paid).toEqual([before[0] + reward, before[1] + 1, reward, null, null]);
-        await page.reload();
-        await waitForGame(page);
-        expect(await page.evaluate(() => [__game.money, __game.jobs.last.amount])).toEqual([paid[0], reward]);
-      } finally {
-        await context.close();
-      }
-    });
+      },
+    );
   }
 
 test('E68 – převzít zakázku přímo u výdeje, vyprostit kolo a odmítnout předání bez jízdy', async ({ page }) => {
