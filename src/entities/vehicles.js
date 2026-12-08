@@ -20,7 +20,7 @@ import {
 import * as THREE from 'three/webgpu';
 import { CAR_TYPES, CAR_COLORS, makeCarMesh } from './models.js';
 import { QUALITY, RC, RF } from '../config.js';
-import { clamp } from '../util/math.js';
+import { boxesOverlap, clamp } from '../util/math.js';
 
 const _pt = { x: 0, z: 0, tx: 0, tz: 1 };
 const _pt2 = { x: 0, z: 0, tx: 0, tz: 1 };
@@ -263,17 +263,17 @@ export class VehicleManager {
     if (car.mesh.userData.beacons) for (const b of car.mesh.userData.beacons) b.material.dispose();
   }
 
-  countMode(mode) {
-    let n = 0;
-    for (const c of this.cars) if (c.mode === mode) n++;
-    return n;
-  }
-
-  // ------------------------------------------------------ fyzika hráče ----
-  /** Dynamický krok auta (hráč nebo „volné“ auto po nárazu). */
-  stepDynamic(car, dt, throttle, steerIn, handbrake) {
+  // ------------------------------------------- doběh vozu bez tělesa Jolt ----
+  /**
+   * Zjednodušený doběh „volného“ auta, které nemá těleso Jolt (po nárazu, vyhození řidiče nebo
+   * mimo limit těles a okruh od hráče). Hráčovo auto a auta s tělesem řídí Jolt (`PlayerVehicle`);
+   * tenhle krok jen dobrzdí, srazí boční smyk a udrží auto mimo budovy.
+   */
+  coastLoose(car, dt) {
     const w = this.world,
       t = car.type;
+    // Pomalu se valící vůz brzdí ručně, aby se zastavil.
+    const handbrake = Math.abs(car.speed) < 4;
     // povrch (jen občas, je to drahé)
     car.offroadCheck -= dt;
     if (car.offroadCheck <= 0) {
@@ -286,13 +286,13 @@ export class VehicleManager {
       fz = Math.cos(car.yaw);
     let vF = car.vx * fx + car.vz * fz;
 
-    // řízení
+    // Kola drží jen tah poškozeného podvozku (steeringPull), řidič nezatáčí.
     const sp = Math.abs(vF);
-    car.brakeLights = handbrake || (throttle * vF < 0 && sp > 0.65);
+    car.brakeLights = handbrake;
     // čím rychleji auto jede, tím méně se dají stočit kola (omezení bočního přetížení)
     const wb = t.len * 0.62;
     const maxSteer = Math.min(0.62, Math.atan((wb * (handbrake ? 26 : 17)) / Math.max(1, sp * sp)));
-    const target = clamp(steerIn + steeringPull(car), -1, 1) * maxSteer;
+    const target = clamp(steeringPull(car), -1, 1) * maxSteer;
     car.steer += (target - car.steer) * Math.min(1, dt * (Math.abs(target) > Math.abs(car.steer) ? 7 : 11));
     const wheelbase = t.len * 0.62;
     const yawRate = (vF / wheelbase) * Math.tan(car.steer) * (handbrake && sp > 6 ? 1.35 : 1);
@@ -304,20 +304,10 @@ export class VehicleManager {
     vF = car.vx * fx + car.vz * fz;
     let vL = car.vx * lx + car.vz * lz;
 
-    // motor a brzdy
+    // valivý odpor, odpor vzduchu a brzda
     const surfaceGrip = this.game.weather?.surfaceGrip(car.x, car.z) ?? 1;
-    const brake = (car.upgrades?.brakes ? 21 : 16) * surfaceGrip;
-    if (throttle > 0) {
-      if (vF < -0.6) vF = Math.min(0, vF + brake * dt * throttle);
-      else if (damage)
-        vF += t.accel * throttle * damage * Math.max(0, 1 - Math.pow(Math.max(0, vF) / maxSpeed, 1.6)) * dt;
-    } else if (throttle < 0) {
-      if (vF > 0.6) vF = Math.max(0, vF + brake * dt * throttle);
-      else if (vF > -9) vF += t.accel * damage * 0.7 * throttle * dt;
-    } else {
-      const dec = 1.1 * dt;
-      vF = Math.abs(vF) < dec ? 0 : vF - Math.sign(vF) * dec;
-    }
+    const rolling = 1.1 * dt;
+    vF = Math.abs(vF) < rolling ? 0 : vF - Math.sign(vF) * rolling;
     vF -= vF * (0.06 + 0.0028 * Math.abs(vF) + (car.offroad ? 0.5 : 0)) * dt;
     if (vF > maxSpeed) vF -= (vF - maxSpeed) * Math.min(1, dt * 2);
     if (handbrake) {
@@ -1418,11 +1408,8 @@ export class VehicleManager {
         dz = _pt.z - section.z;
       const tx = Math.sin(section.yaw),
         tz = Math.cos(section.yaw);
-      const parallel = Math.abs(_pt.tx * tx + _pt.tz * tz),
-        across = Math.abs(_pt.tx * tz - _pt.tz * tx);
       if (
-        Math.abs(dx * tx + dz * tz) < section.halfLen + half * parallel + (CAR_TYPES[type].wid / 2) * across + 3 &&
-        Math.abs(dx * tz - dz * tx) < section.radius + half * across + (CAR_TYPES[type].wid / 2) * parallel
+        boxesOverlap(dx, dz, tx, tz, section.halfLen, section.radius, _pt.tx, _pt.tz, half, CAR_TYPES[type].wid / 2, 3)
       )
         return null;
     }
@@ -1747,7 +1734,7 @@ export class VehicleManager {
         }
       } else if (c.mode === 'loose') {
         if (!c.physical && !c.floodTime) {
-          this.stepDynamic(c, dt, 0, 0, Math.abs(c.speed) < 4);
+          this.coastLoose(c, dt);
           c.vx *= Math.exp(-1.2 * dt);
           c.vz *= Math.exp(-1.2 * dt);
         }

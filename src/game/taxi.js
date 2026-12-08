@@ -1,4 +1,5 @@
 import { DRIVABLE_MAX } from '../config.js';
+import { roundToFive } from '../util/math.js';
 import { curbStop } from './work-sites.js';
 
 export const TAXI_RIDES = {
@@ -20,7 +21,6 @@ const REFERENCE = {
   ],
 };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const five = (amount) => Math.round(amount / 5) * 5;
 
 export function taxiStop(world, place, acceptsWaiting) {
   const station = place === STATION;
@@ -99,7 +99,7 @@ export function taxiFare(id, pick, drop, firstLeg, trip) {
     len: trip.len,
     pickupTime: Math.max(180, Math.ceil(firstLeg.seconds * 1.5 + 70)),
     limit: Math.ceil(trip.seconds * 1.5 + 70),
-    reward: five(125 + trip.len * 0.15),
+    reward: roundToFive(125 + trip.len * 0.15),
   };
 }
 
@@ -198,10 +198,10 @@ export function atTaxiStop(car, stop, speed) {
 
 export function taxiBonus(job) {
   const maximum = TAXI_RIDES[job.id].bonus;
-  if (job.id === 'quiet') return five(job.comfort);
+  if (job.id === 'quiet') return roundToFive(job.comfort);
   if (job.id === 'train') {
     const grace = Math.max(45, job.limit / 3);
-    return five(maximum * Math.max(0, 1 + Math.min(0, job.time) / grace));
+    return roundToFive(maximum * Math.max(0, 1 + Math.min(0, job.time) / grace));
   }
   return 0;
 }

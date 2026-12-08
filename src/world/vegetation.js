@@ -247,15 +247,29 @@ const color = new THREE.Color();
 /** Vzdálenost, do které se strom kreslí plným modelem (m). */
 export const NEAR_TREE = 150;
 /** Výběr podle prostorové vzdálenosti včetně výšky kamery (E114); ?lodStromu=0 ho vypne. */
-export const TREE_LOD_HEIGHT = new URLSearchParams(globalThis.location?.search ?? '').get('lodStromu') !== '0';
+export const TREE_LOD_HEIGHT = PARAMS.get('lodStromu') !== '0';
+
+/** Šířka pásu kolem NEAR_TREE (m), v němž se stromy mění z plného modelu na siluetu jeden po druhém. */
+export const NEAR_BAND = 30;
+
+/**
+ * Stálé číslo −0,5 až 0,5 podle polohy stromu. Posouvá mez jeho přechodu o až ± NEAR_BAND / 2,
+ * takže se stromy nepřepnou všechny na jediné hranici a přechod není vidět jako kruh.
+ */
+export function treeSpread(x, z) {
+  const hash = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return hash - Math.floor(hash) - 0.5;
+}
 
 /**
  * Zda strom kreslit plným modelem: kamera je od něj vodorovně dx, dz a dy výš (m). Výška se
- * započítá jen nad stromem a jen s useHeight (E114); bez ní platí vodorovná vzdálenost.
+ * započítá jen nad stromem a jen s useHeight (E114); bez ní platí vodorovná vzdálenost. spread
+ * (treeSpread) posouvá hranici přechodu stromu; bez něj leží přesně na NEAR_TREE.
  */
-export function nearTree(dx, dz, dy = 0, useHeight = true) {
+export function nearTree(dx, dz, dy = 0, useHeight = true, spread = 0) {
   const up = useHeight ? Math.max(0, dy) : 0;
-  return dx * dx + dz * dz + up * up <= NEAR_TREE * NEAR_TREE;
+  const limit = NEAR_TREE + spread * NEAR_BAND;
+  return dx * dx + dz * dz + up * up <= limit * limit;
 }
 
 export function vegetationBatch(rows) {
@@ -314,7 +328,11 @@ export function vegetationBatch(rows) {
       // Výška podle měření (E113), jinak podle velikosti a náhodného pootočení.
       const sy = t.sy ?? t.size * (0.9 + t.rotation * 0.3),
         angle = t.rotation * 2 * Math.PI;
-      if (shared.ready && (band === 'far' || !nearTree(t.x - x, t.z - z, height - t.y, !Number.isNaN(height)))) {
+      t.spread ??= treeSpread(t.x, t.z);
+      if (
+        shared.ready &&
+        (band === 'far' || !nearTree(t.x - x, t.z - z, height - t.y, !Number.isNaN(height), t.spread))
+      ) {
         roots.setXYZW(n, t.x, t.y, t.z, t.size);
         layout.setXYZ(n++, angle, sy, t.type);
       } else {

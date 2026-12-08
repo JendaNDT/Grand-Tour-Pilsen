@@ -7,6 +7,7 @@ import {
 } from '../game/traffic-grid.js';
 import { boardingDoor, CABIN_SERVICES } from '../game/tram-cabin.js';
 import { Vector3 } from 'three/webgpu';
+import { boxesOverlap } from '../util/math.js';
 import { STOP_DWELL, Timetable } from '../game/timetable.js';
 import { installTransitStops } from '../world/transit-stops.js';
 import { nextLaneOffset, canYieldAtPullout, pulloutGap, stopBerth } from '../game/bus-departure.js';
@@ -336,13 +337,20 @@ export class TransitManager {
       if (Math.abs(car.y - v.y) > 3) continue;
       const dx = car.x - centerX,
         dz = car.z - centerZ;
-      const fx = Math.sin(car.yaw),
-        fz = Math.cos(car.yaw);
-      const parallel = Math.abs(fx * tx + fz * tz),
-        across = Math.abs(fx * tz - fz * tx);
       if (
-        Math.abs(dx * tx + dz * tz) < v.halfLen + car.halfLen * parallel + car.radius * across + 1 &&
-        Math.abs(dx * tz - dz * tx) < v.radius + car.halfLen * across + car.radius * parallel
+        boxesOverlap(
+          dx,
+          dz,
+          tx,
+          tz,
+          v.halfLen,
+          v.radius,
+          Math.sin(car.yaw),
+          Math.cos(car.yaw),
+          car.halfLen,
+          car.radius,
+          1,
+        )
       )
         return false;
     }

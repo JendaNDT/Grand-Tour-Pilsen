@@ -132,7 +132,7 @@ skutečný krátký stisk prstem. Očekávané zaostření je stejné.
 
 **Ověření.** Zkouška prošla 6 z 6 bez zátěže a 3 z 3 při plné zátěži procesoru (čtvrtý běh se nevešel do časového
 limitu příkazu, ne kvůli chybě). Před úpravou selhal při stejné zátěži 1 ze 4 běhů dočasné zkoušky, která opakovala
-tentýž krok. Že na GitHubu nově prochází, ukáže druhý běh úplné sady (viz „Úplná sada na GitHubu“).
+tentýž krok. Na GitHubu prošla v druhém běhu úplné sady (viz „Úplná sada na GitHubu“).
 
 **Co to znamená pro ostatní zkoušky.** Stejná pomocná funkce se používá ve všech zkouškách s ovladačem. Směrová
 tlačítka (nahoru, dolů, vlevo, vpravo) jsou jediná, která hra opakuje, takže stejné riziko mají ostatní stisky
@@ -188,11 +188,26 @@ zkoušky mimo rozsah: `orthophoto.spec.js:66`, `pizza.spec.js:68` a `renderer.sp
 
 ### Běh 48074776765 (revize `7cecf64`, s opravou 4b)
 
-Běh jsem spustil 8. 12. 2026 ve 13:51 UTC (`workflow_dispatch` na větvi `claude/modest-brahmagupta-moq73k`).
-V okamžiku psaní tohoto protokolu ještě neskončil, takže jeho výsledek zde **není**. Úplná sada trvá kolem 2,7 h.
-Stav běhu je v záložce Actions na GitHubu (běh 48074776765). Podle něj se ukáže hlavně to, jestli
-`gamepad-screens.spec.js:111` už na GitHubu prochází. Očekávaně zůstanou červené `orthophoto`, `renderer` a podle
-měření i `pizza`.
+Běh jsem spustil 8. 12. 2026 ve 13:51 UTC (`workflow_dispatch` na větvi `claude/modest-brahmagupta-moq73k`) a skončil
+červeně: část 4/4 prošla (118 zkoušek), části 1/4, 2/4 a 3/4 mají dohromady čtyři selhání.
+
+**Všech šest zkoušek z této opravy prošlo**, včetně `gamepad-screens.spec.js:111`, `otisk-dlazdic.spec.js:23`
+(low i high), `street-collision.spec.js:7`, `tram-cabin.spec.js:7` a `foot-controls.spec.js:32`. Noční běh hlavní
+větve téhož dne (48072405600, bez oprav) na nich padal.
+
+| Část | Zkouška, která selhala | Zařazení |
+| --- | --- | --- |
+| 1/4 | `area-map-e124.spec.js:149` | **nová**, viz níže |
+| 2/4 | `orthophoto.spec.js:66` | mimo rozsah, popsaná níže |
+| 3/4 | `pizza.spec.js:68` | mimo rozsah, popsaná níže |
+| 3/4 | `renderer.spec.js:44` | mimo rozsah, popsaná níže |
+
+**`area-map-e124.spec.js:149` (E126, rychlý přesun z pauzové mapy).** Po zavření mapy se do pěti sekund neobjevila
+hláška „Přenesl ses k místu: Velká synagoga“ (řádek 194, výchozí čekání `expect.poll`, zatímco zavření mapy se
+čeká 30 s). Tato oprava soubor nemění a zkouška nepoužívá pomocnou funkci ovladače, kterou měním. V nočním běhu hlavní
+větve téhož dne prošla. Vypadá to na stejný druh příčiny jako u ostatních oprav, tedy příliš krátké čekání na pomalém
+softwarovém WebGPU, ale z jednoho selhání to **nepotvrzuji** a zkoušku jsem neopravoval. Pokud padne znovu, je
+nejlevnější první krok prodloužit čekání na řádku 194.
 
 ## Zbylé červené zkoušky, které jsem neopravoval
 

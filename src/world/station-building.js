@@ -2,6 +2,7 @@
 // Místní souřadnice jsou vzdálenost od dveří, šířka průčelí a výška nad dlažbou.
 import * as THREE from 'three/webgpu';
 import { atan, color, float, mix, positionWorld, smoothstep, texture, uv } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 import { stationPaving } from './station-forecourt.js';
 
 export const stationTile = '896-384.bin';
@@ -199,12 +200,10 @@ export function stationSurfaces(pack, shell) {
 }
 
 export function stationMaterials(night) {
-  const map = new THREE.TextureLoader().load(new URL('./station-front.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  const map = landmarkTexture(new URL('./station-front.svg', import.meta.url).href);
   const painted = texture(map);
   const front = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.89 });
-  front.colorNode = painted.rgb;
+  front.colorNode = landmarkSnow(painted.rgb, painted.a);
   const glass = smoothstep(0.005, 0.025, painted.b.sub(painted.r)).mul(smoothstep(0.14, 0.16, uv().y));
   const letters = smoothstep(0.075, 0.08, uv().y)
     .mul(float(1).sub(smoothstep(0.13, 0.14, uv().y)))
@@ -218,6 +217,6 @@ export function stationMaterials(night) {
   const seam = smoothstep(0.025, 0.1, panel.fract()).mul(float(1).sub(smoothstep(0.94, 0.99, panel.fract())));
   const course = smoothstep(0.0, 0.085, positionWorld.y.mul(1.2).add(panel.floor().mod(2).mul(0.5)).fract());
   const copper = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.72, metalness: 0.19 });
-  copper.colorNode = mix(color(0x87aaa1), color(0xafcdc3), seam.mul(0.8).add(course.mul(0.2)));
+  copper.colorNode = landmarkSnow(mix(color(0x87aaa1), color(0xafcdc3), seam.mul(0.8).add(course.mul(0.2))));
   return { front, copper, map };
 }

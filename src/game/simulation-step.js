@@ -8,6 +8,7 @@ import { HelicopterBody } from '../physics/heli.js';
 import { PlayerVehicle } from '../physics/vehicle.js';
 import { QUALITY, DEBUG } from '../config.js';
 import { env } from '../world/materials.js';
+import { travelBounds } from '../world/travel-bounds.js';
 import { input, pollInput, endFrame } from './input.js';
 import { HOUR_SECONDS } from './clock.js';
 import { latestWaterRipple, waterRipples } from '../world/water-optics.js';
@@ -62,6 +63,7 @@ export function stepSimulation(game, dt) {
   const panelBudget = game.lampBodies.step(game.clock.now, remaining);
   game.fragments.step(panelBudget, game.focus);
   game.driver?.read();
+  game.driver?.keepInside(travelBounds(game.world, 'car'));
   game.trafficBodies.read(game);
   for (const h of game.helis)
     if (h.physical) {

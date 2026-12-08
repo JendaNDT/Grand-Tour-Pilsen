@@ -1,6 +1,7 @@
 import { updateCarWheels, wheelStepSpin } from '../entities/car-wheels.js';
 import { dentCar, enginePower, steeringPull } from '../entities/damage.js';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
+import { clamp } from '../util/math.js';
 import { BodyPose, STEP_SECONDS } from './step.js';
 import { layers } from './world.js';
 
@@ -271,6 +272,29 @@ export class PlayerVehicle {
     this.impactSpeed = 0;
     this.impactBody = null;
     return speed;
+  }
+
+  /**
+   * Auto nesmí ujet za okraj světa. Poloha se vrátí na hranici a rychlost směrem ven se obrátí
+   * a zeslabí na 30 % (stejně jako dřív u vozů bez tělesa Jolt). Volá se po `read()`.
+   */
+  keepInside({ minX, maxX, minZ, maxZ }) {
+    const { car } = this;
+    const x = clamp(car.x, minX, maxX),
+      z = clamp(car.z, minZ, maxZ);
+    if (x === car.x && z === car.z) return false;
+    const body = this.body.GetPosition();
+    this.pos.Set(x, body.GetY(), z);
+    this.physics.bodies.SetPosition(this.body.GetID(), this.pos, this.physics.Jolt.EActivation_Activate);
+    if (x !== car.x && (x < car.x ? car.vx > 0 : car.vx < 0)) car.vx *= -0.3;
+    if (z !== car.z && (z < car.z ? car.vz > 0 : car.vz < 0)) car.vz *= -0.3;
+    car.x = x;
+    car.z = z;
+    this.velocity.Set(car.vx, car.vy, car.vz);
+    this.body.SetLinearVelocity(this.velocity);
+    car.speed =
+      (car.vx * Math.sin(car.yaw) + car.vz * Math.cos(car.yaw)) * Math.cos(car.pitch) - car.vy * Math.sin(car.pitch);
+    return true;
   }
 
   setArcade(enabled) {

@@ -452,7 +452,7 @@ export function drawGround(mgr, ci, S, tile, bitmap) {
       }
     }
   };
-  if (mgr.heritage.iconsEnabled && cx0 < 595 && cx0 + CHUNK > 495 && cz0 < -215 && cz0 + CHUNK > -341) paintStadium(g);
+  if (cx0 < 595 && cx0 + CHUNK > 495 && cz0 < -215 && cz0 + CHUNK > -341) paintStadium(g);
   stroke(0);
   paintStreetPaving(g, world.streetPaving?.get(ci));
   stroke(1);

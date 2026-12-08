@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { color, smoothstep, texture, uv } from 'three/tsl';
+import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
 import houses from './square-fronts/houses.json' with { type: 'json' };
 import { hasNorthSquare } from './north-square.js';
 import { cellWidth, cellHeight, columns, crownLine, facadeY } from './square-gables.js';
@@ -149,11 +150,10 @@ export function squareFrontGeometry(file, pack, shell, detailed, north = null) {
 
 export function squareFrontMaterial(file, night) {
   const tile = tiles.get(file);
-  const map = new THREE.TextureLoader().load(atlases[tile.path]);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  const map = landmarkTexture(atlases[tile.path]);
   const mat = new THREE.MeshStandardNodeMaterial({ map, side: THREE.DoubleSide, roughness: 0.88, alphaTest: 0.4 });
   const glass = texture(map);
+  mat.colorNode = landmarkSnow(glass.rgb, glass.a);
   const coordinate = uv();
   const bandsHeight = Math.ceil((tile.houses.length + 1) / columns) * cellHeight;
   const wholeHeight = bandsHeight + (hasNorthSquare(file) ? 640 : 0);

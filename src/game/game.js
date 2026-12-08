@@ -33,6 +33,7 @@ import { RC, IS_TOUCH, DEBUG, PARAMS } from '../config.js';
 import { env } from '../world/materials.js';
 import { waterLevelAt } from '../world/water-profile.js';
 import { setFoliageEffects } from '../world/vegetation.js';
+import { clearLandmarkTextures, flushLandmarkTextures, landmarkTextureCount } from '../world/landmark-materials.js';
 import { snowDepth, weatherFog, cloudCover } from '../world/weather-surfaces.js';
 import { TRANSIT_NAME } from '../entities/transit.js';
 import { Jobs } from './missions.js';
@@ -69,12 +70,17 @@ export class Game {
     if (!this.car) this._spawnStarterCar();
     this.hud.money(this.money);
     this.syncClock(true);
-    if (DEBUG) window.__game = this;
+    if (DEBUG) {
+      window.__game = this;
+      // Zkoušky potřebují uvolnit sdílené textury památek bez čekání na lhůtu.
+      this.landmarkTextures = { flush: flushLandmarkTextures, count: landmarkTextureCount };
+    }
   }
 
   stopSimulation() {
     void this.renderer.setAnimationLoop(null).catch(console.error);
     this.physics.disposeManagers();
+    clearLandmarkTextures();
   }
 
   get hour() {

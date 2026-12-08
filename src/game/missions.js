@@ -13,7 +13,9 @@ import { makeBeacon, makePedMesh } from '../entities/models.js';
 import { LANDMARK_INFO } from './landmarks.js';
 import { curbStop, DEMO_ADDRESS, DEMO_DRIVE, DEMO_DROP, DEMO_FOOT, DEMO_NAME, DEMO_STOPS } from './work-sites.js';
 import { atTaxiStop, scoreTaxiMotion, TAXI_RIDES, taxiBonus, taxiOffers, taxiRoadPosition, taxiRoute } from './taxi.js';
+import { formatMinutesSeconds } from '../util/format.js';
 import { escapeHtml } from '../util/html.js';
+import { roundToFive } from '../util/math.js';
 
 const _road = {};
 const FOOD_KIND = ['restaurace', 'rychlé občerstvení', 'kavárna', 'hospoda'];
@@ -25,11 +27,6 @@ export const JOB_NAMES = {
   transit: DEMO_NAME,
 };
 const RESULT = { paid: 'Dokončeno', cancelled: 'Zrušeno', interrupted: 'Přerušeno', expired: 'Vypršel čas' };
-const clock = (seconds) => {
-  const s = Math.max(0, Math.ceil(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-const five = (amount) => Math.round(amount / 5) * 5;
 
 function taxiName(job) {
   return job.regional ? 'Jízda po regionu' : TAXI_RIDES[job.id].name;
@@ -209,7 +206,7 @@ export class Jobs {
       label: `${meta.roadNames[addr[2]]} ${addr[3]}`,
       len,
       limit: Math.round(len / 8.5 + 40),
-      reward: five(90 + len * 0.11),
+      reward: roundToFive(90 + len * 0.11),
     };
   }
 
@@ -379,7 +376,7 @@ export class Jobs {
     if (j.type === 'pizza') j.pending = pizzaResult(j);
     else if (j.type === 'taxi') j.pending = taxiResult(j);
     else {
-      const tip = five((Math.max(0, j.time) / j.limit) * (j.type === 'car' || j.type === 'transit' ? 100 : 80));
+      const tip = roundToFive((Math.max(0, j.time) / j.limit) * (j.type === 'car' || j.type === 'transit' ? 100 : 80));
       j.pending = {
         type: j.type,
         state: 'paid',
@@ -416,6 +413,14 @@ export class Jobs {
     g.audio.coin();
     g.hud.toast(resultText(this.last), 'big', 6200);
     return null;
+  }
+
+  /** Zruší vlastní cíl včetně vedení pěšky a na kole. Cesta zakázky zůstane. */
+  clearWaypoint() {
+    this.waypoint = null;
+    this.walking.clear();
+    this.cycling.clear();
+    if (!this.job) this.route = null;
   }
 
   setWaypoint(x, z, name, stop = false, approach, bikeStation) {
@@ -540,7 +545,7 @@ export class Jobs {
     switch (j.phase) {
       case 'pickup':
         if (j.type === 'pizza') {
-          instruction = `Přijď pěšky k výdeji · <b>${escapeHtml(j.name)}</b><br>Čas na bonus od převzetí · ${clock(j.limit)}`;
+          instruction = `Přijď pěšky k výdeji · <b>${escapeHtml(j.name)}</b><br>Čas na bonus od převzetí · ${formatMinutesSeconds(j.limit)}`;
           break;
         }
         instruction =
@@ -610,7 +615,11 @@ export class Jobs {
           ? `${j.reward} Kč + ${j.time !== null && j.time < 0 ? 0 : j.bonus} Kč za čas`
           : `odměna od ${j.reward} Kč`;
       const time =
-        j.time === null ? '' : j.time <= 0 ? ' · po termínu' : ` · <span class="timer">${clock(j.time)}</span>`;
+        j.time === null
+          ? ''
+          : j.time <= 0
+            ? ' · po termínu'
+            : ` · <span class="timer">${formatMinutesSeconds(j.time)}</span>`;
       g.hud.mission(`<b>${title}</b><br>${instruction}<br>${Math.round(d)} m${time} · ${pay}`);
     }
   }

@@ -6,9 +6,29 @@ uvolňovala pomocné objekty fyziky dvakrát a poškozovala paměť. Tramvaj pot
 Otisk dlaždic změnilo sloučení štítů značek z E130, data zůstala stejná. Čtyři zkoušky čekaly na pomalé
 snímky nebo na přípravu okolí kratší dobu, než trvají na softwarovém WebGPU a na GitHubu. Zkouška ovladače
 padala ještě z druhé příčiny: stisk držený přes dva pomalé snímky hra zopakuje.
-Úplná sada na GitHubu zůstává červená kvůli zkouškám mimo rozsah: `pizza`, `renderer` a `orthophoto`.
+Úplná sada na GitHubu zůstává červená: všech šest opravených zkoušek na ní prošlo, padají `pizza`, `renderer`, `orthophoto` a jednou i `area-map-e124`, žádná z nich nesouvisí s touto opravou.
 Zkouška rozvozu pizzy padá na současném kódu hry asi ve třetině běhů, na revizi `8c5ab4f` téměř nikdy.
 [Příčiny, měření a návrhy mimo rozsah](../oprava-uplnych-testu.md)
+
+# E131 · Zvukové a vizuální dočištění, úklid starých větví a dokumentace
+
+Zvuk kol se řídí skutečným povrchem silnice, zvukový index se stahuje jednou místo pětkrát, start motoru
+a siréna mají správné posuvníky a balík, který se při výpadku sítě nestáhl, se zkusí znovu. Noční kruhy
+světla pod lampami leží na chodnících a mostech na povrchu (dřív 697 uzlů z 8 048 pod chodníkem, teď
+žádný) a v zimě leží sníh i na střechách katedrály, Borů a dalších památek (jas střech katedrály 84 → 184).
+Z `vehicles.js` zmizela stará arkádová dynamika auta hráče, sjednotily se zkopírované pomocné funkce
+(formátování, překrytí obdélníků, zaokrouhlení, hledání památky, čtení pózy těles, rušení cíle), deset míst čte adresu přes jedno `PARAMS` a odstranilo se 13 nepoužívaných přepínačů
+`=puvodni`. Opravily se čtyři dokumenty s neaktuálními údaji. Při převodu zkoušek se našla chyba: auto
+hráče na fyzice Jolt nemělo okraj světa, který mu dával jen starý kód. Okraj je zpět (30 m).
+
+Zadání se v několika předpokladech mýlilo (`independentBlending` není zbytek WebGL 2, stará fyzika aut
+není celá mrtvá, kopií testu překrývání bylo dvě místo osmi), vše je v protokolu. Úplná sada na GitHubu
+není zelená: 8 zkoušek ze 478 padá, z toho sedm nezávisle na etapě. Jedinou zkoušku, kterou nepřiřadím ke staré
+chybě, je nastavení leteckých snímků: padla jednou na GitHubu a u mě prošla 8× z 8×. Měřeno v cloudovém Chromiu, na MacBooku nic.
+
+Prošlo 853 testů JavaScriptu, 66 testů Pythonu, lint, formát, kontrola velikosti kódu a sestavení.
+V Chromiu prošlo 32 zkoušek závěrečné dávky včetně rozpočtu a paměti a 62 zkoušek kroku 4.
+[Protokol s měřením, snímky před a po a známými odchylkami](../E131.md)
 
 # E130 · Výkon vykreslení a rychlost startu
 

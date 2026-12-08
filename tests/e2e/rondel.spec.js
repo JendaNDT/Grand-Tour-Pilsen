@@ -15,6 +15,8 @@ test('Rondel má průjezdný okruh i obě úrovně u mostů', async ({ page }) =
       car = game.player.lastCar;
     const { rOff, rpx, rpz, r } = world;
     game._enterCar(car);
+    game.paused = false;
+    game.vehicles.spawnTimer = game.peds.timer = 100000;
     for (const other of [...game.vehicles.cars]) if (other !== car) game.vehicles.remove(other);
 
     const point = (node) => [rpx[node], rpz[node]];
@@ -53,7 +55,8 @@ test('Rondel má průjezdný okruh i obě úrovně u mostů', async ({ page }) =
         const diff = Math.atan2(Math.sin(car.yaw - target), Math.cos(car.yaw - target));
         const oldY = car.y;
         const throttle = car.speed > 8 ? 0 : 0.48;
-        game.vehicles.stepDynamic(car, 1 / 60, throttle, Math.max(-1, Math.min(1, diff * 1.6)), false);
+        window.__setInput(Math.max(-1, Math.min(1, diff * 1.6)), throttle);
+        game.update(1 / 60);
         step = Math.max(step, Math.abs(oldY - car.y));
         min = Math.min(min, car.y);
         max = Math.max(max, car.y);

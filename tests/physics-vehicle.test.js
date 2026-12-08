@@ -67,6 +67,10 @@ test('poháněné nápravy a rychlost na omezovači odpovídají typu auta', () 
   for (const type of Object.values(CAR_TYPES)) {
     const s = vehicleSpec(type);
     assert.ok(vehicleSpec(type, { tires: true }).grip > s.grip);
+    // Lepší brzdy zvedají brzdnou sílu o 18 % a nic jiného nemění.
+    const braked = vehicleSpec(type, { brakes: true });
+    assert.ok(Math.abs(braked.brake / s.brake - 1.18) < 1e-9);
+    assert.equal(braked.mass, s.mass);
     const speed = (s.rpm * Math.PI * s.radius) / (30 * s.finalRatio * s.gears.at(-1));
     assert.ok(Math.abs(speed - type.maxSpeed) < 0.01);
     const expected = ['pickup', 'police', 'suv'].includes(type.id)
@@ -151,6 +155,47 @@ test('malé auto při držení arkádové brzdy rychle dobrzdí z městské rych
     } finally {
       close();
     }
+  }
+});
+
+test('auto nepřejede okraj světa: zůstane na hranici a rychlost ven se obrátí a zeslabí', () => {
+  const bounds = { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 80 };
+  const drive = (limit) => {
+    const { car, tick, vehicle, close } = track('hatch');
+    try {
+      let furthest = car.z,
+        bounced = 0,
+        speedAtEdge = 0;
+      for (let n = 0; n < 900; n++) {
+        tick(1);
+        if (limit && vehicle.keepInside(bounds)) {
+          bounced++;
+          speedAtEdge = Math.max(speedAtEdge, Math.abs(car.vz));
+        }
+        furthest = Math.max(furthest, car.z);
+      }
+      return { furthest, bounced, speedAtEdge, vz: car.vz };
+    } finally {
+      close();
+    }
+  };
+  const free = drive(false);
+  assert.ok(free.furthest > 120, 'bez omezení auto okraj přejede: ' + free.furthest);
+  const limited = drive(true);
+  assert.ok(limited.bounced > 0, 'omezení zasáhlo');
+  assert.ok(limited.furthest <= 80 + 0.5, 'nejdál ' + limited.furthest);
+  assert.ok(limited.speedAtEdge < 40, 'po odrazu je rychlost slabá');
+  // Vně hranic se nic nemění: stejná jízda s volnou hranicí dopadne jako bez omezení.
+  const roomy = { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 5000 };
+  const { car, tick, vehicle, close } = track('hatch');
+  try {
+    for (let n = 0; n < 200; n++) {
+      tick(1);
+      assert.equal(vehicle.keepInside(roomy), false);
+    }
+    assert.ok(car.z > 0);
+  } finally {
+    close();
   }
 });
 

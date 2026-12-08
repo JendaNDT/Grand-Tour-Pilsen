@@ -1,6 +1,7 @@
 import { expect, test, devices } from '@playwright/test';
 import packageInfo from '../../package.json' with { type: 'json' };
 import { gameUrl } from './game-url.js';
+import { EDGE_MARGIN } from '../../src/world/travel-bounds.js';
 
 // Pevné datum a hodina pro zkoušky s herní smyčkou nebo jízdou auta: podle dne se mění
 // jízdní řád MHD, hustota provozu a přilnavost kol na mokru a sněhu.
@@ -506,15 +507,25 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
               const length = Math.hypot(dx, dz),
                 tx = dx / length,
                 tz = dz / length;
+              // Jízda proběhne na Joltu: hráč nastoupí a svět kolem mostu se musí postavit i do fyziky.
+              if (g.car !== car) g._enterCar(car);
+              g.paused = false;
+              g.vehicles.spawnTimer = g.peds.timer = 100000;
               car.place(w.rpx[start] - tx * 6 - tz * 1.6, w.rpz[start] - tz * 6 + tx * 1.6, Math.atan2(tx, tz));
+              for (let k = 0; k < 6; k++) g.chunks.update(car.x, car.z, 620, 100);
               let crossed = false,
                 maxStep = 0;
               for (let i = 0; i < 1200 && !crossed; i++) {
                 const oldY = car.y;
-                g.vehicles.stepDynamic(car, 1 / 60, 0.55, 0, false);
+                // Řízení k opačnému konci mostu, stejně jako v ostatních zkouškách jízdy na Joltu.
+                const turn = Math.atan2(w.rpx[end] - car.x, w.rpz[end] - car.z) - car.yaw;
+                window.__setInput(Math.max(-1, Math.min(1, -Math.atan2(Math.sin(turn), Math.cos(turn)) * 1.4)), 0.55);
+                g.update(1 / 60);
+                if (i % 20 === 0) g.chunks.update(car.x, car.z, 620, 40);
                 maxStep = Math.max(maxStep, Math.abs(car.y - oldY));
                 crossed = (car.x - w.rpx[end]) * tx + (car.z - w.rpz[end]) * tz > 4;
               }
+              window.__setInput(0, 0);
               return { crossed, maxStep };
             })
           : [];
@@ -522,16 +533,27 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
     });
 
     const [cx, cz, tx, tz] = w.roadClosures.find(([x, z]) => x > w.playMaxX - 50 && z > 2400 && z < 2500);
+    if (g.car !== car) g._enterCar(car);
+    g.paused = false;
+    g.vehicles.spawnTimer = g.peds.timer = 100000;
     car.place(cx - tx * 12, cz - tz * 12, Math.atan2(tx, tz));
+    for (let k = 0; k < 6; k++) g.chunks.update(car.x, car.z, 620, 100);
     const startDistance = Math.hypot(car.x - cx, car.z - cz);
     let closest = startDistance,
-      escaped = false;
+      furthestX = car.x;
     for (let i = 0; i < 420; i++) {
-      g.vehicles.stepDynamic(car, 1 / 60, 0.7, 0, false);
+      window.__setInput(0, 0.7);
+      g.update(1 / 60);
+      if (i % 20 === 0) g.chunks.update(car.x, car.z, 620, 40);
       const distance = Math.hypot(car.x - cx, car.z - cz);
       closest = Math.min(closest, distance);
-      escaped ||= (car.x - cx) * tx + (car.z - cz) * tz > 0;
+      furthestX = Math.max(furthestX, car.x);
     }
+    // Závora na Joltu je rozbitná, auto ji při rychlosti odstrčí. Za okraj světa ale nejede dál.
+    const carMargin = w.playMaxX - furthestX;
+    window.__setInput(0, 0);
+    car.speed = 0;
+    g._exitCar();
 
     player.place(w.playMaxX - 29, 2100);
     for (let i = 0; i < 180; i++) player.update(1 / 60, 1, 0, true, false);
@@ -561,7 +583,7 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
       arrived,
       bridges,
       closest,
-      escaped,
+      carMargin,
       footMargin,
       heliCrossed,
       heliMargin: w.playMaxX - heli.x,
@@ -583,7 +605,9 @@ test('E03 – pěší přístup k hamru, mosty a hranice pro chůzi, jízdu a le
     expect(drive.maxStep).toBeLessThan(0.3);
   }
   expect(result.closest).toBeLessThan(5);
-  expect(result.escaped).toBe(false);
+  // Auto dojede až k okraji (rezerva 30 m) a dál ho fyzika nepustí.
+  expect(result.carMargin).toBeGreaterThan(EDGE_MARGIN.car - 0.01);
+  expect(result.carMargin).toBeLessThan(EDGE_MARGIN.car + 1);
   expect(result.footMargin).toBeCloseTo(20);
   expect(result.heliCrossed).toBe(true);
   expect(result.heliMargin).toBeCloseTo(40);
@@ -666,12 +690,16 @@ test(
         w = g.world,
         car = g.player.lastCar;
       g._enterCar(car);
+      g.paused = false;
+      g.vehicles.spawnTimer = g.peds.timer = 100000;
+      for (const other of [...g.vehicles.cars]) if (other !== car) g.vehicles.remove(other);
       return w.tunnels.map((tube) => {
         const [first, last] = tube.portals;
         const start = { x: first.x - first.dx * 49, z: first.z - first.dz * 49 };
         const end = { x: last.x - last.dx * 49, z: last.z - last.dz * 49 };
         const target = [...tube.points, end];
         car.place(start.x, start.z, Math.atan2(first.dx, first.dz));
+        for (let k = 0; k < 6; k++) g.chunks.update(start.x, start.z, 620, 100);
         let i = 0,
           maxStep = 0,
           totalUnder = 0,
@@ -691,7 +719,9 @@ test(
           const yaw = Math.atan2(dx, dz),
             diff = Math.atan2(Math.sin(car.yaw - yaw), Math.cos(car.yaw - yaw));
           const oldY = car.y;
-          g.vehicles.stepDynamic(car, 1 / 60, 0.66, Math.max(-1, Math.min(1, diff * 1.4)), false);
+          window.__setInput(Math.max(-1, Math.min(1, diff * 1.4)), car.speed < 11 ? 0.66 : 0);
+          g.update(1 / 60);
+          if (tick % 20 === 0) g.chunks.update(car.x, car.z, 620, 40);
           maxStep = Math.max(maxStep, Math.abs(oldY - car.y));
           const under = w.tunnelAt(car.x, car.z, car.y);
           const terrain = w.heightAt(car.x, car.z);

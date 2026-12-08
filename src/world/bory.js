@@ -1,5 +1,7 @@
 // Vlastní výtvarný model historických budov na Borech. Půdorysy patří základní mapě.
 import * as THREE from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { landmarkSnow, landmarkTexture, landmarkTextureOwner } from './landmark-materials.js';
 import { HeritageRoofs } from './heritage-geometry.js';
 
 const origin = [-1215, 2771];
@@ -313,15 +315,15 @@ export function boryGeometry(w, site, detailed) {
 
 export function buildBory(world, owner, detailed) {
   const geo = boryGeometry(world, world.bory, detailed);
-  const map = new THREE.TextureLoader().load(new URL('./bory.svg', import.meta.url).href);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = detailed ? 4 : 2;
+  const map = landmarkTexture(new URL('./bory.svg', import.meta.url).href, detailed ? 4 : 2);
   const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.84, side: THREE.DoubleSide });
+  const painted = texture(map);
+  material.colorNode = landmarkSnow(painted.rgb, painted.a);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'Historická věznice Bory';
   mesh.castShadow = mesh.receiveShadow = true;
   owner.group.add(mesh);
-  owner.disposables.push(geo, material, map);
+  owner.disposables.push(geo, material, landmarkTextureOwner(map));
 }
 
 export function registerBory(registry, site) {
