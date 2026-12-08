@@ -158,7 +158,9 @@ test('potvrzení rychlého přesunu převezme ovladač a zachová celou obrazovk
   await page.keyboard.press('t');
   await expect(dialog).toBeVisible();
   await samplePad(page);
-  await tapPad(page, PAD.right);
+  // S otevřeným dialogem trvá snímek na softwarovém WebGPU 0,2 až 0,5 s. Stisk držený přes dva snímky
+  // hra po 330 ms bere jako držení a zopakuje krok zpět na „Zrušit“, proto stisk trvá jedno čtení.
+  await tapPad(page, PAD.right, { waitReads: 1 });
   await expect(dialog.getByRole('button', { name: 'Přenést se', exact: true })).toBeFocused();
   await tapPad(page, PAD.south);
   await expect(dialog).toBeHidden();
