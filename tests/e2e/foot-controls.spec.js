@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test';
 import { gameUrl } from './game-url.js';
 import { waitForGame } from './ready.js';
 
+// Vstup z klávesnice a myši hra zpracuje až při dalším snímku. Na softwarovém WebGPU trvá snímek
+// 2 až 3,5 s, na GitHubu déle než výchozích 5 s, proto kroky závislé na snímku čekají déle.
+const frameWait = { timeout: 60_000 };
+
 async function start(page) {
   await page.goto(gameUrl('/?debug&adapt=0&quality=low&view=350&hour=10'));
   await waitForGame(page);
@@ -48,7 +52,7 @@ test('volné rozhlížení pěšky se uloží, otáčí kamerou a vrací kurzor 
   await capture();
   const yaw = await page.evaluate(() => __game.camYaw);
   await page.mouse.move(332, 243);
-  await expect.poll(() => page.evaluate(() => __game.camYaw)).not.toBe(yaw);
+  await expect.poll(() => page.evaluate(() => __game.camYaw), frameWait).not.toBe(yaw);
   await page.keyboard.down('s');
   const drift = await page.evaluate(() => {
     const before = __game.camYaw;
@@ -58,23 +62,23 @@ test('volné rozhlížení pěšky se uloží, otáčí kamerou a vrací kurzor 
   await page.keyboard.up('s');
   expect(drift).toBeLessThan(0.001);
   await page.keyboard.press('m');
-  await expect(page.locator('#bigmap')).toBeVisible();
-  await expect.poll(locked).toBe(false);
+  await expect(page.locator('#bigmap')).toBeVisible(frameWait);
+  await expect.poll(locked, frameWait).toBe(false);
   await page.locator('#bigmap-close').click();
   await capture();
   await page.keyboard.press('Escape');
   await expect.poll(locked).toBe(false);
   await expect(page.locator('#menu')).toBeHidden();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#menu')).toBeVisible(frameWait);
   await page.locator('#btn-play').click();
   await capture();
   await page.keyboard.press('o');
-  await expect.poll(locked).toBe(false);
+  await expect.poll(locked, frameWait).toBe(false);
   await page.keyboard.press('o');
   await capture();
   await page.evaluate(() => __game._enterCar(__game.player.lastCar));
-  await expect.poll(locked).toBe(false);
+  await expect.poll(locked, frameWait).toBe(false);
   await canvas.click({ position: { x: 260, y: 240 } });
   expect(await locked()).toBe(false);
 });
