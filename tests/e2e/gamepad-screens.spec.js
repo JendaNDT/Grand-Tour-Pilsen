@@ -162,7 +162,9 @@ test('potvrzení rychlého přesunu převezme ovladač a zachová celou obrazovk
   await expect(dialog.getByRole('button', { name: 'Přenést se', exact: true })).toBeFocused();
   await tapPad(page, PAD.south);
   await expect(dialog).toBeHidden();
-  await expect(map).toBeHidden();
+  // Mapa zůstane otevřená, dokud hra nepřipraví okolí cíle vzdáleného 4,3 km (tlačítko ukazuje
+  // „Připravuji okolí…“). Na softwarovém WebGPU to trvá kolem 12 s, na GitHubu déle než výchozích 5 s.
+  await expect(map).toBeHidden({ timeout: 90_000 });
   expect(await page.evaluate(() => __game.bikes.rental)).toBeNull();
   expect(await fullscreen()).toBe(true);
 });
