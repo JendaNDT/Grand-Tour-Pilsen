@@ -1,3 +1,12 @@
+# Oprava úplné sady prohlížečových zkoušek
+
+Šest zkoušek, které v úplné sadě na GitHubu padaly nezávisle na E131, má zapsanou příčinu a prochází
+lokálně šestkrát za sebou. Ve hře se nezměnilo nic, opravy jsou jen ve zkouškách. Zkouška lavičky a skla
+uvolňovala pomocné objekty fyziky dvakrát a poškozovala paměť. Tramvaj potřebuje na úsek 333 s, ne 283 s.
+Otisk dlaždic změnilo sloučení štítů značek z E130, data zůstala stejná. Čtyři zkoušky čekaly na pomalé
+snímky nebo na přípravu okolí kratší dobu, než trvají na softwarovém WebGPU a na GitHubu.
+[Příčiny, měření a návrhy mimo rozsah](../oprava-uplnych-testu.md)
+
 # E130 · Výkon vykreslení a rychlost startu
 
 Voda v Ultra opravdu odráží okolí a při jízdě v Ultra klesl čas grafické karty z 20,8 na 14,7 ms,
