@@ -80,7 +80,9 @@ test('E25 – herní auto na fiktivní zkušební ploše převrhne lavičku a ro
           manager.unload(0);
           manager.step(29 * 3600);
           manager.destroyBody(floor);
-          for (const value of [manager.position, manager.vector, manager.rotation]) Jolt.destroy(value);
+          // Pomocné objekty Jolt uvolní správce sám. Druhé ruční uvolnění by poškodilo paměť WASM
+          // a další vzorek by spadl náhodně v CreateBody nebo v Jolt.destroy.
+          manager.dispose();
           physics.dispose();
         }
       });
