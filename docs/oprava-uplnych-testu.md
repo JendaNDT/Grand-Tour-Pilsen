@@ -188,7 +188,11 @@ zkoušky mimo rozsah: `orthophoto.spec.js:66`, `pizza.spec.js:68` a `renderer.sp
 
 ### Běh 48074776765 (revize `7cecf64`, s opravou 4b)
 
-Výsledek doplním po dokončení běhu.
+Běh jsem spustil 8. 12. 2026 ve 13:51 UTC (`workflow_dispatch` na větvi `claude/modest-brahmagupta-moq73k`).
+V okamžiku psaní tohoto protokolu ještě neskončil, takže jeho výsledek zde **není**. Úplná sada trvá kolem 2,7 h.
+Stav běhu je v záložce Actions na GitHubu (běh 48074776765). Podle něj se ukáže hlavně to, jestli
+`gamepad-screens.spec.js:111` už na GitHubu prochází. Očekávaně zůstanou červené `orthophoto`, `renderer` a podle
+měření i `pizza`.
 
 ## Zbylé červené zkoušky, které jsem neopravoval
 
