@@ -3996,6 +3996,11 @@
       "fingerprint": "16add51f",
       "sha256": "6d3ec13fb2d9261aa08f727f1717f454a029d2e4b788c96eb2f908431ccb2273"
     },
+    "models/landmarks/vez-katedraly.glb": {
+      "bytes": 129608,
+      "fingerprint": "0cf424c2",
+      "sha256": "757f726ad84943ddda79f747e35cb03f27cecd210b9e02822244b1729f887c83"
+    },
     "models/street/pristresek-zastavky.glb": {
       "bytes": 36996,
       "fingerprint": "90aa205a",

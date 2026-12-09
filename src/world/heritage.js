@@ -13,6 +13,7 @@ import {
   modernTheatreTile,
 } from './modern-theatre.js';
 import { cathedralGeometry, cathedralHands, cathedralMaterial, cathedralTile } from './cathedral.js';
+import { cathedralTowerWanted } from './cathedral-tower.js';
 import { museumGeometry, museumMaterial, museumTile } from './museum.js';
 import { hasSquareFronts, squareFrontGeometry, squareFrontMaterial } from './square-fronts.js';
 import { hasNorthSquare, northSquareGeometry } from './north-square.js';
@@ -20,12 +21,12 @@ import { townHallClock, townHallGeometry, townHallMaterial, townHallTile } from 
 import { synagogueMaterial, synagogueSurface, synagogueTile } from './synagogue.js';
 import { forecourtBounds } from './station-forecourt.js';
 import * as THREE from 'three/webgpu';
-import { CHUNK, QUALITY } from '../config.js';
+import { CHUNK, PARAMS, QUALITY } from '../config.js';
 import { SolidBuf } from './solid-buffer.js';
 import { attachRoadFurniture } from './road-furniture.js';
 import { drawStreetFixture, installStreetPaving, streetFixtures } from './street-furniture.js';
 import { StreetDetails } from './street-details.js';
-import { loadCityTile } from '../data.js';
+import { loadCathedralTower, loadCityTile } from '../data.js';
 import { HeritageRoofs } from './heritage-geometry.js';
 import { landmarkTextureOwner } from './landmark-materials.js';
 import { env, makeBuildingMaterial, makeMillraceMaterial, makeSurfaceMaterial } from './materials.js';
@@ -183,6 +184,10 @@ export class Heritage {
               pack.entrances = new Float32Array(n / 3);
               pack.street = await this.streets.forTile(tile.name, pack.fileHash, n / 3, pack.scenery, pack.entrances);
             }
+            if (tile.name === cathedralTile && cathedralTowerWanted(QUALITY, PARAMS)) {
+              pack.tower = await this.cathedralTower();
+              if (!pack.tower) delete pack.tower;
+            }
             if (!controller.signal.aborted) ch.cityData = pack;
           }
         })
@@ -193,6 +198,15 @@ export class Heritage {
           this.fetching--;
         });
     }
+  }
+
+  /** Model věže katedrály stáhne jednou za hru. Po neúspěchu to zkusí znovu při dalším načtení dlaždice. */
+  cathedralTower() {
+    this.towerRequest ??= loadCathedralTower().then((model) => {
+      if (!model) this.towerRequest = null;
+      return model;
+    });
+    return this.towerRequest;
   }
 
   roofHeight(x, z) {

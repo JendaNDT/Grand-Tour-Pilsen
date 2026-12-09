@@ -1,6 +1,7 @@
 // Načítání herních dat (binární balíčky vyrobené skriptem tools/build_data.py).
 import { assetFingerprint } from './fingerprint.js';
 import { canopyEnabled, validCanopy } from './world/canopy-trees.js';
+import { CATHEDRAL_TOWER_URL, cathedralTowerModel } from './world/cathedral-tower.js';
 import { matchesGraphicAsset } from './world/graphic-asset.js';
 export { assetFingerprint } from './fingerprint.js';
 import { validRailSections } from './world/rail-deck.js';
@@ -357,6 +358,22 @@ export async function loadCanopy(treeCount, hashes, request = fetch, base = impo
     return pack;
   } catch (error) {
     console.warn('Vynechávám volitelnou vrstvu ' + CANOPY_URL + ' · ' + error.message);
+    return null;
+  }
+}
+
+/**
+ * Model hlavní věže katedrály z Blenderu (E134). Stahuje se až s dlaždicí katedrály ve střední a vyšší
+ * předvolbě. Nikdy nevyhodí chybu: při výpadku sítě, cizím otisku nebo vadném modelu vrátí null
+ * a katedrála se nakreslí z měření jako dřív.
+ */
+export async function loadCathedralTower(request = fetch, base = import.meta.env?.BASE_URL || '/') {
+  try {
+    const buffer = await fetchBuffer(base + CATHEDRAL_TOWER_URL, null, OPTIONAL_LIMITS, request);
+    if (!matchesGraphicAsset(CATHEDRAL_TOWER_URL, buffer)) throw new Error('nesouhlasí otisk');
+    return cathedralTowerModel(buffer);
+  } catch (error) {
+    console.warn('Vynechávám model ' + CATHEDRAL_TOWER_URL + ' · ' + error.message);
     return null;
   }
 }
