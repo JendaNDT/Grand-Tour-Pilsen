@@ -16,7 +16,7 @@ s pomocí AI. Píšeš proto kód, testy i vysvětlení tak, aby výsledek šel 
 - `src/world/`: svět, terén, mosty, kolize, silnice, stavba dlaždic, materiály.
 - `src/entities/`: auta, chodci, MHD, vrtulník a jejich modely.
 - `src/game/`: pravidla, kamera, ovládání, HUD, mapa, zakázky, směny, zvuk.
-- `src/physics/`: fyzika Jolt (vzniká v etapě E18).
+- `src/physics/`: fyzika Jolt (vznikla v etapě E18).
 - `src/util/`: společné funkce pro práci s čísly a textem.
 - `tools/`: sestavení dat v Pythonu a Node.js. `public/`: hotová distribuovaná data.
 - `tests/`: testy Node (`*.test.js`), Pythonu (`test_*.py`) a prohlížeče (`tests/e2e/`).

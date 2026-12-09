@@ -177,14 +177,13 @@ Vydání 0.2.0 (23. 11. 2026, revize `99b1463`) obsahuje společnou fyziku vozid
 | Mezerník | ruční brzda, skok, ve vrtulníku stoupání |
 | F nebo E | nastoupit / vystoupit, ve směně MHD dveře |
 | L | přepnout v autě dálková světla |
-| O | fotorežim, uložit snímek lze i přes menu na telefonu |
+| O | otevřít nebo zavřít fotorežim (snímek lze uložit i přes menu na telefonu) |
 | J | vzít rychlý rozvoz jídla nebo zrušit rozpracovanou zakázku |
 | M | [mapa okolí hráče](docs/E27.md) (posun tažením, přiblížení kolečkem nebo dvěma prsty, vrstvy, rychlé kategorie, hledání míst a ulic, výběr cíle přes **Navigovat sem**; [E120](docs/E120.md)) |
 | T v mapě | přenést se na vybrané místo, na ovladači stiskni pravou páčku (R3) |
 | C | pěšky a v autě přepnout pohled za hráčem a shora, u ostatních vozidel změnit odstup |
 | V nebo dvojklik do hry | srovnat směr a náklon kamery pěšky nebo v autě |
 | H · R | klakson · vrátit na silnici |
-| O | otevřít nebo zavřít fotorežim |
 | F8 · F9 | v režimu `?debug` zobrazit kolize nebo otevřít měření výkonu |
 | N · Esc | posunout čas o 3 hodiny · otevřít pauzu nebo se vrátit o jednu úroveň zpět |
 | ⛶ · F11 | celá obrazovka; po kliknutí na **Hrát** se zapne sama (vypíná se v **Nastavení**), Esc ji ukončí |
