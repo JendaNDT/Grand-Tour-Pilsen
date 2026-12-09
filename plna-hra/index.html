@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#101820" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101820'/%3E%3Cpath d='M30 8l4 0 3 22h8l2 26H17l2-26h8z' fill='%23f2b632'/%3E%3C/svg%3E" />
   <style>#file-launch{box-sizing:border-box;color:#f5f1e6;background:#101820;border:1px solid #52606c;border-radius:1rem;width:min(34rem,100% - 2rem);margin:10vh auto;padding:1.5rem;font:1rem/1.5 system-ui,sans-serif}#file-launch h1{margin-top:0}#file-launch a{color:#f2b632}</style>
-  <script type="module" crossorigin src="./assets/main-B9Tl9PWJ.js"></script>
+  <script type="module" crossorigin src="./assets/main-BBQiY4AP.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/transit-sound-CiQLqESG.js">
   <link rel="modulepreload" crossorigin href="./assets/three-C9cKkEKc.js">
   <link rel="stylesheet" crossorigin href="./assets/main-y-0-rzMh.css">
@@ -395,7 +395,8 @@
           </fieldset>
           <fieldset class="settings-group">
             <legend>Svět a čas</legend>
-            <label class="setting">Počasí <select id="weather-mode"><option value="variable">Proměnlivé</option><option value="clear">Vždy jasno</option></select></label>
+            <label class="setting">Počasí <select id="weather-mode"><option value="real">Skutečné v Plzni</option><option value="variable">Simulované</option><option value="clear">Vždy jasno</option></select></label>
+            <p class="setting-note" id="weather-status" aria-live="polite"></p>
             <label class="setting"><input id="show-clock" type="checkbox" checked /> Zobrazovat herní hodiny</label>
             <form id="clock-settings">
               <label for="game-time">Herní čas</label>
