@@ -5,6 +5,7 @@ import { matchesGraphicAsset } from './world/graphic-asset.js';
 export { assetFingerprint } from './fingerprint.js';
 import { validRailSections } from './world/rail-deck.js';
 import { validRoadSurfaces } from './world/road-surfaces.js';
+import { modelParts, SHELTER_MODEL_URL, validShelterModel } from './world/street-models.js';
 
 const TYPES = {
   i1: Int8Array,
@@ -110,6 +111,7 @@ const FILES = [
   ['soundPlaces', 'data/sound-places.json', 2_000],
   ['streetDetails', 'detail/streets/index.json', 600],
   ['heritage', 'detail/city/index.json', 75_000],
+  ['shelterModel', SHELTER_MODEL_URL, 37_000],
 ];
 
 export async function loadCityTile(file, signal, fingerprint = false) {
@@ -254,7 +256,7 @@ export async function loadStructureCore(
 }
 
 const searchParam = (name) => new URLSearchParams(globalThis.location?.search).get(name);
-const signedLayers = new Set(['heritage', 'streetDetails', 'collisionRoofs']);
+const signedLayers = new Set(['heritage', 'streetDetails', 'collisionRoofs', 'shelterModel']);
 const rowsOf = (rows, length) =>
   Array.isArray(rows) && rows.every((row) => Array.isArray(row) && row.length === length && row.every(Number.isFinite));
 const gradeProfiles = (rows) =>
@@ -319,6 +321,7 @@ const optionalLayers = {
   streetDetails: (data) => Array.isArray(data?.sections),
   heritage: (data) => Array.isArray(data?.tiles) && Array.isArray(data?.districts),
   landscape: (data) => ArrayBuffer.isView(data?.tiles) && ArrayBuffer.isView(data?.offsets),
+  shelterModel: validShelterModel,
 };
 
 // Vrstvy, jejichž otisk (hash celého souboru) potvrzuje, že na sebe navazující soubory vznikly spolu.
@@ -368,6 +371,8 @@ export async function loadAll(onProgress, request = fetch, options = {}) {
   const skipped = (name) =>
     // ?povrchy=0 vrstvu povrchu cest (E108) nenačte.
     (name === 'roadSurfaces' && searchParam('povrchy') === '0') ||
+    // ?modely=0 model přístřešku z Blenderu nenačte, přístřešky zůstanou z kvádrů.
+    (name === 'shelterModel' && searchParam('modely') === '0') ||
     // ?stromy=puvodni a ?obraz=puvodni vrstvu stromů podle výšky (E113) nenačtou, nízká předvolba ji odloží.
     (name === 'canopyTrees' && !canopyNow);
   const totalSize = FILES.reduce((s, [name, , size]) => s + (skipped(name) ? 0 : size), 0);
@@ -387,7 +392,11 @@ export async function loadAll(onProgress, request = fetch, options = {}) {
       try {
         const buffer = await fetchBuffer(base + url, bump, validate ? OPTIONAL_LIMITS : undefined, request);
         if (signedLayers.has(name) && !matchesGraphicAsset(url, buffer)) throw new Error('nesouhlasí otisk');
-        const value = url.endsWith('.json') ? JSON.parse(new TextDecoder().decode(buffer)) : parsePack(buffer);
+        const value = url.endsWith('.json')
+          ? JSON.parse(new TextDecoder().decode(buffer))
+          : url.endsWith('.glb')
+            ? modelParts(buffer)
+            : parsePack(buffer);
         if (validate && !validate(value)) throw new Error('neplatná struktura vrstvy');
         out[name] = value;
         if (FINGERPRINTED.has(name)) hashes[name] = assetFingerprint(buffer);

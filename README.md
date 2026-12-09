@@ -354,6 +354,8 @@ Zelenobílý městský trolejbus je vlastní model projektu Grand Tour Pilsen. [
 
 - Pěší trasa od muzea ke Strouze a poloha zastávkových zálivů vycházejí z místního výřezu dat přispěvatelů OpenStreetMap (ODbL). Stanoviště, spoje a směry využívají již distribuovaný jízdní řád PMDP.
 
+- Přístřešek zastávky MHD je vlastní model projektu Grand Tour Pilsen (`public/models/street/pristresek-zastavky.glb`). Sestavuje ho skript [tools/blender/pristresek_zastavky.py](tools/blender/pristresek_zastavky.py) v programu [Blender](https://www.blender.org/) 5.3 (GPL; jen nástroj, do hry se nedistribuuje). Výšky kontrastních pruhů na skle vycházejí z vyhlášky 398/2009 Sb., příloha 3, bod 4.2. [Model, ověření a snímky (E133)](docs/E133.md)
+
 - Zvuky motorů, pneumatik, nárazů, rozbíjení, klaksonu, dveří, šplouchnutí, sirény, MHD, města,
   deště, vody, vrtulníku, hamru a rozhraní jsou upravené
   nahrávky z [Freesound.org](https://freesound.org)

@@ -1,3 +1,5 @@
+import { appendModelPart } from './street-models.js';
+
 // Rozměry vlastních herních modelů v metrech. Impulsy slouží jen pro herní mechaniku.
 export const STREET_MODELS = {
   bench: { width: 1.65, depth: 0.6, height: 0.86, impulse: 3000 },
@@ -58,12 +60,23 @@ export function streetFixtures(item, world, groundY) {
     return [sign];
   }
   if (item.kind !== 'shelter') return [part(item.kind, 0, 0, model.width, model.depth, 0, model.height, model.impulse)];
-  return [
+  const pieces = [
     part('stojka-l', -1.43, 0.45, 0.1, 0.1, 0, 2.3, Infinity),
     part('stojka-p', 1.43, 0.45, 0.1, 0.1, 0, 2.3, Infinity),
     part('strecha', 0, 0, 3, 1.05, 2.3, 0.05, Infinity),
     part('sklo', 0, 0.45, 2.73, 0.05, 0.24, 1.98, 600),
   ];
+  // Počátek modelu z Blenderu (na zemi uprostřed půdorysu), ke kterému se kreslí všechny díly.
+  for (const piece of pieces) piece.origin = [x, y, z];
+  return pieces;
+}
+
+// Načtené modely z Blenderu podle druhu vybavení: { shelter: Map(díl → trojúhelníky) }.
+let streetModels = {};
+
+/** Nastaví modely z Blenderu. Bez modelu (null, chyba načtení, ?modely=0) se kreslí původní kvádry. */
+export function installStreetModels(models) {
+  streetModels = models ?? {};
 }
 
 // Číslice jsou součástí společné sítě mobiliáře, včetně uvolněného označníku po nárazu.
@@ -135,6 +148,11 @@ const wood = [0.39, 0.205, 0.084],
   metal = [0.17, 0.19, 0.2],
   glass = [0.46, 0.64, 0.68];
 export function drawStreetFixture(solid, f, detailed = true) {
+  const model = detailed && f.origin ? streetModels[f.kind]?.get(f.piece) : null;
+  if (model) {
+    appendModelPart(solid, model, f.origin, f.yaw);
+    return;
+  }
   const part = (across, along, width, depth, y0, height, color) => {
     const dx = Math.cos(f.yaw),
       dz = Math.sin(f.yaw);
