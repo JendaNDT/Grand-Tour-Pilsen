@@ -1,9 +1,9 @@
 name: Úplné testy
 
+# Noční spouštění je od 9. 12. 2026 vypnuté (rozhodnutí autora). Sada se spouští jen ručně.
+# Zpět ho zapneš doplněním `schedule:` s `- cron: '37 2 * * *'` pod `workflow_dispatch:`.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '37 2 * * *'
 
 permissions:
   contents: read
