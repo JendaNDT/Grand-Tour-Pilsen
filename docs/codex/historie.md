@@ -1,3 +1,16 @@
+# E134 · Věž katedrály z Blenderu
+
+Hlavní věž katedrály sv. Bartoloměje se ve střední a vyšší předvolbě kreslí podle modelu z Blenderu
+(`tools/blender/vez_katedraly.py`, 3 688 trojúhelníků). Okna zvonice jsou zapuštěná do zdi a mají žaluzie.
+Pilíře mají stupně se sedlovými stříškami, pod ochozem běží obloučkový vlys a zábradlí je prolamované litinové.
+Nahoře stojí ustoupené patro s okny a měděná špice se čtyřmi štítky. Rozměry jsou z městského měření, tvary
+podle fotografií z Wikimedia Commons, barvy z atlasu katedrály. Hra vynechá 330 měřených trojúhelníků věže
+a staré kódové detaily, ciferníky a ručičky zůstávají. Nízká předvolba, `?modely=0` a chyba kreslí věž jako
+dřív, bit po bitu stejně. Vykreslovacích volání je stejně, trojúhelníků na náměstí +0,9 %. Zkoušky památek
+(28 z 28) i rozpočet všech předvoleb prošly s delším limitem. Výška ochozu (62 m ve zdrojích, 58 m v měření)
+zůstává nevysvětlená.
+[Protokol](../E134.md)
+
 # E133 · Přístřešek zastávky z Blenderu
 
 Přístřešky zastávek MHD se kreslí podle prvního modelu z Blenderu: stojky s patkami, střecha na krakorcích
