@@ -406,7 +406,8 @@
           </fieldset>
           <fieldset class="settings-group">
             <legend>Svět a čas</legend>
-            <label class="setting">Počasí <select id="weather-mode"><option value="variable">Proměnlivé</option><option value="clear">Vždy jasno</option></select></label>
+            <label class="setting">Počasí <select id="weather-mode"><option value="real">Skutečné v Plzni</option><option value="variable">Simulované</option><option value="clear">Vždy jasno</option></select></label>
+            <p class="setting-note" id="weather-status" aria-live="polite"></p>
             <label class="setting"><input id="show-clock" type="checkbox" checked /> Zobrazovat herní hodiny</label>
             <form id="clock-settings">
               <label for="game-time">Herní čas</label>

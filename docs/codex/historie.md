@@ -1,3 +1,12 @@
+# E132 · Skutečné počasí v Plzni
+
+Hra ukazuje počasí, které v Plzni opravdu je. Při startu stáhne z Open-Meteo hodinová data a podle nich
+sněží, prší, mlží se nebo svítí slunce. Sníh a mokro na zemi vycházejí z toho, co skutečně napadlo. Při výpadku
+sítě nebo mimo předpověď platí dosavadní simulace. V Nastavení je volba Skutečné, Simulované a Vždy jasno
+a řádek s tím, co hra právě ukazuje. Zdroj je jen pro nekomerční použití, licence CC BY 4.0.
+Prohlížečové zkoušky jsem lokálně spustit nemohl, ověří je kontrola `prohlizec` na GitHubu.
+[Protokol](../E132.md)
+
 # Oprava úplné sady prohlížečových zkoušek
 
 Šest zkoušek, které v úplné sadě na GitHubu padaly nezávisle na E131, má zapsanou příčinu a prochází

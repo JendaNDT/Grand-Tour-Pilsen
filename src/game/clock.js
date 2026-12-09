@@ -14,6 +14,26 @@ const pragueTime = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
+// Odchylka pražského času od UTC v sekundách (3600 v zimě, 7200 v létě) v daném okamžiku.
+function pragueOffset(epochSeconds) {
+  const fields = {};
+  for (const { type, value } of pragueTime.formatToParts(epochSeconds * 1000)) {
+    if (type !== 'literal') fields[type] = Number(value);
+  }
+  const { year, month, day, hour, minute, second } = fields;
+  return (Date.UTC(year, month - 1, day, hour, minute, second) - Math.floor(epochSeconds) * 1000) / 1000;
+}
+
+// Herní hodiny běží v místním čase (`GameClock.now` je „místní čas jako by byl UTC“). Skutečný okamžik
+// pro data z venku (předpověď počasí v UTC) dostaneš odečtením odchylky platné v ten den.
+export function pragueLocalToEpoch(localSeconds) {
+  for (const offset of [3600, 7200]) {
+    const epoch = localSeconds - offset;
+    if (pragueOffset(epoch) === offset) return epoch;
+  }
+  return localSeconds - 3600; // místní čas, který při přechodu na letní čas neexistuje
+}
+
 export function parseDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const milliseconds = Date.parse(`${value}T00:00:00Z`);

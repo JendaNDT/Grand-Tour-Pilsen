@@ -155,7 +155,14 @@ export class Game {
   }
 
   updateWeather() {
+    this.weatherFeed?.tick();
     this.weather.update(this.clock.now);
+    if (this.onWeatherStatus) {
+      let text = this.weather.describe();
+      if (this.weather.mode === 'real' && !this.weather.realActive && this.weatherFeed?.error)
+        text = 'Předpověď se nepodařilo načíst, platí simulace';
+      if (text !== this.weatherStatusText) this.onWeatherStatus((this.weatherStatusText = text));
+    }
     snowDepth.value = this.weather.snow;
     weatherFog.value = this.weather.fog;
     const variable = this.weather.mode !== 'clear';
@@ -165,7 +172,7 @@ export class Game {
   }
 
   setWeatherMode(mode) {
-    this.weather.mode = mode === 'clear' ? 'clear' : 'variable';
+    this.weather.mode = mode;
     this.updateWeather();
     this.env.setHour(this.hour, this.clock.day);
     this.save();
@@ -233,6 +240,7 @@ export class Game {
         atmosphereFxEnabled: this.atmosphereFxEnabled,
         fullscreenEnabled: this.fullscreenEnabled,
         weatherMode: this.weather.mode,
+        weatherModeV: 2,
         particlesEnabled: this.particles.enabled,
         fallsEnabled: this.falls.enabled,
         graphics: this.graphics,

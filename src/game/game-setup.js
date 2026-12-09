@@ -28,7 +28,8 @@ import { env } from '../world/materials.js';
 import { latestWaterRipple, waterRipples } from '../world/water-optics.js';
 import { VehicleManager, Car } from '../entities/vehicles.js';
 import { Precipitation } from '../fx/precipitation.js';
-import { Weather } from '../world/weather.js';
+import { Weather, resolveWeatherMode } from '../world/weather.js';
+import { WeatherFeed } from '../world/real-weather.js';
 import { Player, PedManager } from '../entities/player.js';
 import { TransitManager } from '../entities/transit.js';
 import { Heli } from '../entities/heli.js';
@@ -60,6 +61,9 @@ export function initPhysics(game, physics) {
   game.trafficBodies = new TrafficBodies(physics, QUALITY);
   game.transitBodies = new TransitBodies(physics);
   game.weather = new Weather(DEBUG ? PARAMS.get('weather') : null);
+  // Zkoušky v režimu ?debug zůstávají na deterministické simulaci a nesahají na síť, dokud je neurčí ?realweather=1.
+  game.weather.mode = DEBUG && PARAMS.get('realweather') !== '1' ? 'variable' : 'real';
+  game.weatherFeed = new WeatherFeed(game.weather, { storage: globalThis.localStorage ?? null });
   game.tireSurface = (x, z) => {
     const grip = game.weather.surfaceGrip(x, z);
     if (onSquarePaving(x, z)) return 0.9 * grip;
@@ -268,7 +272,8 @@ export function loadGame(game, start) {
     game.atmosphereFxEnabled = s.atmosphereFxEnabled !== false;
     game.fullscreenEnabled = s.fullscreenEnabled !== false;
     game.falls.enabled = s.fallsEnabled !== false;
-    game.weather.mode = s.weatherMode === 'clear' ? 'clear' : 'variable';
+    const savedWeather = resolveWeatherMode(s.weatherMode, s.weatherModeV);
+    if (!DEBUG || PARAMS.get('realweather') === '1' || savedWeather === 'clear') game.weather.mode = savedWeather;
     game.orthophotoEnabled = s.orthophotoEnabled !== false;
     game.audio.setMuted(s.soundEnabled === false);
     game.audio.setSpatial(s.spatialSound !== false);
