@@ -3996,6 +3996,11 @@
       "fingerprint": "16add51f",
       "sha256": "6d3ec13fb2d9261aa08f727f1717f454a029d2e4b788c96eb2f908431ccb2273"
     },
+    "models/street/pristresek-zastavky.glb": {
+      "bytes": 36996,
+      "fingerprint": "90aa205a",
+      "sha256": "a740f616127d9e587f51a4c76a6beaea8b7bc6ab01a851245781a54ea1367c25"
+    },
     "models/vegetation/stromy.png": {
       "bytes": 284609,
       "fingerprint": "f4be8902",

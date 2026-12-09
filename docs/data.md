@@ -87,3 +87,19 @@ znovu vytvořit příkazem `python3 tools/extract_osm.py`.
 Přiložená datová sada má `osmTimestamp: "2026-11-15T01:07:22Z"` a zdroj `"pbf-header"`; menu „O hře“
 datum zobrazí. U starší sady bez data menu napíše, že datum není doloženo. Nové sestavení dat
 musí obsahovat ověřené datum.
+
+## Modely z Blenderu
+
+Přístřešek zastávky (`public/models/street/pristresek-zastavky.glb`) sestavuje skript v Blenderu 5.3.
+Model se mění úpravou měr nebo barev ve skriptu, ne ručně v souboru GLB. Po sestavení obnov otisky
+příkazem `node tools/freeze_graphics.mjs`.
+
+```bash
+blender --background --python tools/blender/pristresek_zastavky.py -- --glb public/models/street/pristresek-zastavky.glb
+```
+
+Bez programu Blender stačí modul `bpy` stejné verze z PyPI (`pip install bpy==5.3.0`, Python 3.13) a příkaz
+`python3.13 tools/blender/pristresek_zastavky.py --glb …`. Volba `--blend soubor.blend` uloží scénu k prohlédnutí
+v Blenderu, `--nahledy složka` vykreslí čtyři náhledy. Stejný skript dává bit po bitu stejný soubor
+v Blenderu na macOS i v Linuxu. Hlídá to `tests/test_pristresek_zastavky.py`, když je nastavená proměnná
+`BLENDER` nebo `BLENDER_PYTHON`. [Protokol E133](E133.md)
