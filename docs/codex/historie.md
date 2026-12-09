@@ -1,3 +1,14 @@
+# E133 · Přístřešek zastávky z Blenderu
+
+Přístřešky zastávek MHD se kreslí podle prvního modelu z Blenderu: stojky s patkami, střecha na krakorcích
+s lemem, rám se středním sloupkem a dvě tabule skla s kontrastními pruhy. Dřív je tvořily čtyři kvádry.
+Model staví skript `tools/blender/pristresek_zastavky.py` (536 trojúhelníků), který po exportu přepíše GLB
+do pevného pořadí, takže cloud i Blender na Macu autora dají stejný soubor. Hra ho čte vlastní čtečkou jako
+volitelnou podepsanou vrstvu; chyba nebo `?modely=0` vrátí kvádry. Kolize, rozbíjení skla a uložené hry se
+nemění. Počet vykreslovacích volání zůstal stejný, trojúhelníků u přístřešku přibylo 0,3–0,7 %.
+Typ plzeňských přístřešků není ověřený podle fotografie.
+[Protokol](../E133.md)
+
 # E132 · Skutečné počasí v Plzni
 
 Hra ukazuje počasí, které v Plzni opravdu je. Při startu stáhne z Open-Meteo hodinová data a podle nich
