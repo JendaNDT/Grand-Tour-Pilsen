@@ -103,3 +103,18 @@ Bez programu Blender stačí modul `bpy` stejné verze z PyPI (`pip install bpy=
 v Blenderu, `--nahledy složka` vykreslí čtyři náhledy. Stejný skript dává bit po bitu stejný soubor
 v Blenderu na macOS i v Linuxu. Hlídá to `tests/test_pristresek_zastavky.py`, když je nastavená proměnná
 `BLENDER` nebo `BLENDER_PYTHON`. [Protokol E133](E133.md)
+
+Hlavní věž katedrály (`public/models/landmarks/vez-katedraly.glb`) sestavuje stejně skript
+`tools/blender/vez_katedraly.py`. Model leží přímo v místních souřadnicích katedrály z `src/world/cathedral.js`
+a každá ploška míří do atlasu `src/world/cathedral.svg`. Pro náhledy a scénu s okolní katedrálou se nejdřív
+uloží měřená katedrála bez věže:
+
+```bash
+node tools/blender/katedrala_predloha.mjs data-raw/katedrala-bez-veze.obj
+blender --background --python tools/blender/vez_katedraly.py -- --glb public/models/landmarks/vez-katedraly.glb \
+  --nahledy data-raw/nahledy-veze --predloha data-raw/katedrala-bez-veze.obj --atlas data-raw/atlas-katedraly.png
+```
+
+Atlas v PNG vznikne vykreslením `cathedral.svg` (3 072 × 2 048 px), náhledy bez něj dostanou jednolitou
+barvu kamene. Pevné pořadí bajtů zajišťuje společný modul `tools/blender/glb_kanon.py`, shodu hlídá
+`tests/test_vez_katedraly.py`. [Protokol E134](E134.md)
