@@ -41,7 +41,9 @@ test('starý přepínač ?renderer=webgl hru nepřepne na WebGL 2', async ({ pag
   expect(await page.evaluate(() => window.__game.renderer.backend.isWebGPUBackend)).toBe(true);
 });
 
-test('E14 – start a minuta hraní ve dne i v noci bez varování vykreslovače WebGPU', async ({ page }) => {
+// Vypnuto 8. 12. 2026 (rozhodnutí autora): v úplné sadě na GitHubu padá, rozbor je v docs/oprava-uplnych-testu.md.
+// Zpět zapni změnou test.skip na test.
+test.skip('E14 – start a minuta hraní ve dne i v noci bez varování vykreslovače WebGPU', async ({ page }) => {
   test.setTimeout(Math.max(test.info().timeout, 240_000));
   const messages = [];
   page.on('console', (message) => {

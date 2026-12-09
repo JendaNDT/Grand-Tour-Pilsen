@@ -262,6 +262,20 @@ menší zkušební scéna nebo nižší práh počtu snímků s odůvodněním.
 V běhu 48022405626 selhala na řádku 80: po vypnutí volby „Letecké snímky krajiny“ mělo 14 dlaždic světa pořád
 nahraný letecký snímek (`orthoBitmap`) místo 0 ani po 30 s. V sebraných bězích padla na řádku 66 celkem 6×. V zadání je uvedena jako kolísající (lokálně 8 z 8). Neměnil jsem ji.
 
+## Vypnuté zkoušky (rozhodnutí autora z 8. 12. 2026)
+
+Autor se rozhodl nezdržovat se zbylými červenými zkouškami a v úplné sadě je vypnout (`test.skip`). Ve hře se nezměnilo nic.
+Zpět se zapnou změnou `test.skip` na `test`.
+
+| Zkouška | Proč se vypnula |
+| --- | --- |
+| `orthophoto.spec.js` · nastavení leteckých snímků | Na GitHubu padá nahodile, lokálně prochází (8 z 8) |
+| `renderer.spec.js` · E14 start a minuta hraní | Na GitHubu padá v úplné sadě, rozbor výše |
+| `area-map-e124.spec.js` · E126 rychlý přesun z pauzové mapy | Jednou selhalo čekání na hlášku, jednorázové |
+| `pizza.spec.js` · Plzeň · pozdě | Kolo u Wilsonova mostu uvízne asi ve třetině běhů. Autor možná pizzu ze hry vyřadí, **příčina nebyla nalezena** a může jít o skutečnou chybu hry (souvislost s commitem `834a8d9`). Ostatní zkoušky pizzy zůstaly zapnuté |
+
+Úplná sada tím přestane být červená kvůli těmto čtyřem zkouškám. Chyby, které případně odhalují, už ale žádný test nehlídá.
+
 ## Návrhy mimo rozsah
 
 - **Tramvaj a vůz čekající na červenou.** Dodávka stojící na červenou na křižující ulici (3,9 m od středu křižovatky)

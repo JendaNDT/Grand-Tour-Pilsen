@@ -146,7 +146,9 @@ test('E124 – tlačítko Přenést se sem funguje na telefonu (390 × 780) u ak
   }
 });
 
-test('E126 – rychlý přesun z pauzové mapy rovnou obnoví živou hru, ptá se u elektrokola a zobrazuje hlášky nad mapou', async ({
+// Vypnuto 8. 12. 2026 (rozhodnutí autora): jednou selhalo v úplné sadě na GitHubu (hláška po zavření mapy nepřišla do 5 s),
+// rozbor je v docs/oprava-uplnych-testu.md. Zpět zapni změnou test.skip na test.
+test.skip('E126 – rychlý přesun z pauzové mapy rovnou obnoví živou hru, ptá se u elektrokola a zobrazuje hlášky nad mapou', async ({
   page,
 }) => {
   await page.goto(gameUrl('/?debug&quality=low&view=350&adapt=0&date=2026-11-09&hour=10'));
