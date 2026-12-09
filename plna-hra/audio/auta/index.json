@@ -1038,7 +1038,7 @@
     "zacatek": 0.44998,
     "konec": 3.24998,
     "zdroj": 401552,
-    "f0": 28.0,
+    "f0": 28,
     "otacky": 840,
     "zmereno": 840,
     "plyn": "both",
@@ -1062,7 +1062,7 @@
     "zacatek": 5.64998,
     "konec": 8.14998,
     "zdroj": 401555,
-    "f0": 67.0,
+    "f0": 67,
     "otacky": 2010,
     "zmereno": 2010,
     "plyn": "both",
@@ -1110,7 +1110,7 @@
     "zacatek": 15.59998,
     "konec": 18.09998,
     "zdroj": 401547,
-    "f0": 67.0,
+    "f0": 67,
     "otacky": 2010,
     "zmereno": 2010,
     "plyn": "both",
@@ -1122,7 +1122,7 @@
     "zacatek": 18.34998,
     "konec": 20.09998,
     "zdroj": 401549,
-    "f0": 85.0,
+    "f0": 85,
     "otacky": 2550,
     "zmereno": 2550,
     "plyn": "both",
@@ -1134,7 +1134,7 @@
     "zacatek": 25.34998,
     "konec": 29.34998,
     "zdroj": 845611,
-    "f0": 72.0,
+    "f0": 72,
     "otacky": 720,
     "zmereno": 2160,
     "plyn": "both",
@@ -1157,7 +1157,7 @@
     "zacatek": 33.84998,
     "konec": 37.84998,
     "zdroj": 845609,
-    "f0": 98.0,
+    "f0": 98,
     "otacky": 3000,
     "zmereno": 2940,
     "plyn": "both",
@@ -1271,292 +1271,6 @@
     "konec": 60.26449,
     "zdroj": 274909,
     "profil": "diesel"
-   }
-  }
- },
- "kandidati": {
-  "soubor": "kandidati.mp3",
-  "znacka": 0.1,
-  "vrstvy": {
-   "kandidat-kola-asfalt-50kmh": {
-    "zacatek": 0.44998,
-    "konec": 4.44998,
-    "zdroj": 566284,
-    "povrch": "asfalt",
-    "druh": "kola"
-   },
-   "kandidat-kola-sterk-2": {
-    "zacatek": 4.69998,
-    "konec": 8.69998,
-    "zdroj": 487827,
-    "povrch": "sterk",
-    "druh": "kola"
-   },
-   "kandidat-kola-dlazba-2": {
-    "zacatek": 8.94998,
-    "konec": 11.94998,
-    "zdroj": 528562,
-    "povrch": "dlazba",
-    "druh": "kola"
-   },
-   "kandidat-piskani-2": {
-    "zacatek": 12.19998,
-    "konec": 15.19998,
-    "zdroj": 71738,
-    "druh": "piskani"
-   },
-   "kandidat-motor-smycka-qubodup": {
-    "zacatek": 18.29995,
-    "konec": 21.59995,
-    "zdroj": 147242,
-    "f0": 87.25,
-    "otacky": 2618,
-    "zmereno": 2618,
-    "plyn": "both",
-    "druh": "motor"
-   },
-   "kandidat-sirena-wail": {
-    "zacatek": 46.16449,
-    "konec": 51.16449,
-    "zdroj": 883020,
-    "druh": "sirena"
-   },
-   "kandidat-mhd-tramvaj-forcity-brzdeni": {
-    "zacatek": 63.87444,
-    "konec": 68.87444,
-    "zdroj": 499427
-   },
-   "kandidat-mhd-tramvaj-2": {
-    "zacatek": 69.12444,
-    "konec": 74.12444,
-    "zdroj": 773531
-   },
-   "kandidat-mhd-trolejbus-skoda-uvnitr": {
-    "zacatek": 74.37444,
-    "konec": 79.37444,
-    "zdroj": 474142
-   },
-   "kandidat-mhd-autobus-volnobeh-2": {
-    "zacatek": 86.11444,
-    "konec": 91.11444,
-    "zdroj": 540398
-   },
-   "kandidat-mhd-autobus-u-topeni": {
-    "zacatek": 91.36444,
-    "konec": 96.36444,
-    "zdroj": 264551
-   },
-   "kandidat-mhd-autobus-plyn": {
-    "zacatek": 96.61444,
-    "konec": 99.11442,
-    "zdroj": 803763
-   },
-   "kandidat-mhd-autobus-volnobeh-3": {
-    "zacatek": 123.16442,
-    "konec": 127.16442,
-    "zdroj": 768512
-   },
-   "kandidat-prostredi-ulice-klidna": {
-    "zacatek": 127.41442,
-    "konec": 137.41442,
-    "zdroj": 399025
-   },
-   "kandidat-prostredi-mesto-2": {
-    "zacatek": 137.66442,
-    "konec": 147.66442,
-    "zdroj": 250356
-   },
-   "kandidat-prostredi-tramvaj-v-dalce": {
-    "zacatek": 147.91442,
-    "konec": 157.91442,
-    "zdroj": 475867
-   },
-   "kandidat-prostredi-park-ptaci": {
-    "zacatek": 158.16442,
-    "konec": 168.16442,
-    "zdroj": 563547
-   },
-   "kandidat-prostredi-noc-2": {
-    "zacatek": 168.41442,
-    "konec": 178.41442,
-    "zdroj": 567491
-   },
-   "kandidat-prostredi-noc-cvrcci": {
-    "zacatek": 178.66442,
-    "konec": 186.66442,
-    "zdroj": 383477
-   },
-   "kandidat-prostredi-dest-predmesti": {
-    "zacatek": 186.91442,
-    "konec": 194.91442,
-    "zdroj": 238431
-   },
-   "kandidat-prostredi-dest-smycka": {
-    "zacatek": 195.16442,
-    "konec": 203.16442,
-    "zdroj": 624645
-   },
-   "kandidat-prostredi-dest-strechy": {
-    "zacatek": 203.41442,
-    "konec": 211.41442,
-    "zdroj": 56367
-   },
-   "kandidat-prostredi-reka-z-mostu": {
-    "zacatek": 211.66442,
-    "konec": 219.66442,
-    "zdroj": 735315
-   },
-   "kandidat-prostredi-potok": {
-    "zacatek": 219.91442,
-    "konec": 227.91442,
-    "zdroj": 584270
-   },
-   "kandidat-prostredi-jez-2": {
-    "zacatek": 228.16442,
-    "konec": 236.16442,
-    "zdroj": 442678
-   },
-   "kandidat-prostredi-jez-tellisford": {
-    "zacatek": 236.41442,
-    "konec": 244.41442,
-    "zdroj": 413737
-   },
-   "kandidat-prostredi-vrtulnik-blackhawk": {
-    "zacatek": 244.66442,
-    "konec": 247.06442,
-    "zdroj": 854493
-   },
-   "kandidat-prostredi-vrtulnik-zevnitr": {
-    "zacatek": 247.31442,
-    "konec": 251.31442,
-    "zdroj": 528542
-   },
-   "kandidat-prostredi-mlyn-kolo": {
-    "zacatek": 281.81442,
-    "konec": 289.81442,
-    "zdroj": 263583
-   }
-  },
-  "jednorazove": {
-   "kandidat-smyk-volvo": {
-    "zacatek": 15.44998,
-    "konec": 18.04995,
-    "zdroj": 76804
-   },
-   "kandidat-motor-vytoceni": {
-    "zacatek": 21.84995,
-    "konec": 23.41449,
-    "zdroj": 535041
-   },
-   "kandidat-peugeot-308-zrychleni": {
-    "zacatek": 23.66449,
-    "konec": 35.66449,
-    "zdroj": 522221
-   },
-   "kandidat-diesel-zrychleni": {
-    "zacatek": 35.91449,
-    "konec": 45.91449,
-    "zdroj": 274910
-   },
-   "kandidat-sirena-yelp": {
-    "zacatek": 51.41449,
-    "konec": 55.01449,
-    "zdroj": 882916
-   },
-   "kandidat-sirena-evropska": {
-    "zacatek": 55.26449,
-    "konec": 61.26449,
-    "zdroj": 819893
-   },
-   "kandidat-klakson-dvojity": {
-    "zacatek": 61.51449,
-    "konec": 62.64447,
-    "zdroj": 66586
-   },
-   "kandidat-dvere-otevreni": {
-    "zacatek": 62.89447,
-    "konec": 63.62444,
-    "zdroj": 260075
-   },
-   "kandidat-mhd-zvonek-berlin": {
-    "zacatek": 79.62444,
-    "konec": 85.86444,
-    "zdroj": 543825
-   },
-   "kandidat-mhd-autobus-rozjezd": {
-    "zacatek": 99.36442,
-    "konec": 109.36442,
-    "zdroj": 875299
-   },
-   "kandidat-mhd-autobus-dojezd": {
-    "zacatek": 109.61442,
-    "konec": 115.49442,
-    "zdroj": 803764
-   },
-   "kandidat-mhd-vystraha-dveri": {
-    "zacatek": 115.74442,
-    "konec": 116.78442,
-    "zdroj": 379375
-   },
-   "kandidat-mhd-autobus-dvere-volnobeh": {
-    "zacatek": 117.03442,
-    "konec": 122.91442,
-    "zdroj": 769667
-   },
-   "kandidat-prostredi-vrtulnik-prulet": {
-    "zacatek": 251.56442,
-    "konec": 281.56442,
-    "zdroj": 175000
-   },
-   "kandidat-prostredi-kovar": {
-    "zacatek": 290.06442,
-    "konec": 304.76442,
-    "zdroj": 201183
-   },
-   "kandidat-rozhrani-pokladna-2": {
-    "zacatek": 305.01442,
-    "konec": 306.61442,
-    "zdroj": 184438
-   },
-   "kandidat-rozhrani-mince": {
-    "zacatek": 306.86442,
-    "konec": 307.56175,
-    "zdroj": 878612
-   },
-   "kandidat-rozhrani-uspech": {
-    "zacatek": 307.81175,
-    "konec": 309.27902,
-    "zdroj": 878601
-   },
-   "kandidat-rozhrani-chybny-vyber": {
-    "zacatek": 309.52902,
-    "konec": 310.71714,
-    "zdroj": 245661
-   },
-   "kandidat-rozhrani-bzucak": {
-    "zacatek": 310.96714,
-    "konec": 312.0302,
-    "zdroj": 648462
-   },
-   "kandidat-rozhrani-oznameni": {
-    "zacatek": 312.2802,
-    "konec": 312.91252,
-    "zdroj": 878254
-   },
-   "kandidat-rozhrani-vibrafon": {
-    "zacatek": 313.16252,
-    "konec": 315.56252,
-    "zdroj": 878602
-   },
-   "kandidat-rozhrani-klik": {
-    "zacatek": 315.81252,
-    "konec": 316.05093,
-    "zdroj": 528561
-   },
-   "kandidat-rozhrani-tuknuti": {
-    "zacatek": 316.30093,
-    "konec": 316.5029,
-    "zdroj": 878237
    }
   }
  },
