@@ -110,8 +110,10 @@ export const aboutHtml = (meta, rendering, version) => `
   <p>Skutečné počasí v Plzni (jasno, déšť, sníh, mlha, bouřka a teplota) čerpá hra z
   <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>, data jsou pod licencí
   <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> a pocházejí
-  z modelů národních meteorologických služeb. Hra posílá jen pevné souřadnice Plzně, nic o hráči, a při výpadku
-  sítě používá simulované počasí. V <strong>Nastavení</strong> jde skutečné počasí vypnout.</p>
+  z modelů národních meteorologických služeb. Bezplatné rozhraní je jen pro nekomerční použití
+  (<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">podmínky</a>). Hra posílá jen pevné
+  souřadnice Plzně, nic o hráči, a při výpadku sítě používá simulované počasí. V <strong>Nastavení</strong>
+  jde skutečné počasí vypnout.</p>
   <p>Barevné tabulky pro den, soumrak a noc vznikly přímo pro tuto hru.</p>
   <p>Letecké snímky krajiny © ČÚZK. Podkladem je <a href="https://atom.cuzk.gov.cz/ORTOFOTO/ORTOFOTO.xml"
   target="_blank" rel="noopener">Ortofoto ČR</a> s licencí
