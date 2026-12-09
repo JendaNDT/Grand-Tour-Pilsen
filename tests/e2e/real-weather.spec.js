@@ -66,7 +66,12 @@ test('E132 – skutečné počasí: přepnutí na simulaci a jasno a uložení v
   await page.goto(url());
   await waitForGame(page);
   await expect.poll(() => page.evaluate(() => __game.weather.kind)).toBe('snow');
-  await page.locator('#weather-mode').selectOption('clear');
+  // Nastavení je při zkoušce zavřené, takže volbu přepneme přímo jako ve zkoušce E24 (`selectOption` by čekal na viditelnost).
+  await page.evaluate(() => {
+    const setting = document.getElementById('weather-mode');
+    setting.value = 'clear';
+    setting.dispatchEvent(new Event('change'));
+  });
   await expect.poll(() => page.evaluate(() => __game.weather.kind)).toBe('clear');
   await expect(page.locator('#weather-status')).toHaveText('Vždy jasno');
   await page.reload();
