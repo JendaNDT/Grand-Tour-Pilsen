@@ -4,7 +4,7 @@ Hra ukazuje počasí, které v Plzni opravdu je. Při startu stáhne z Open-Mete
 sněží, prší, mlží se nebo svítí slunce. Sníh a mokro na zemi vycházejí z toho, co skutečně napadlo. Při výpadku
 sítě nebo mimo předpověď platí dosavadní simulace. V Nastavení je volba Skutečné, Simulované a Vždy jasno
 a řádek s tím, co hra právě ukazuje. Zdroj je jen pro nekomerční použití, licence CC BY 4.0.
-Prohlížečové zkoušky jsem lokálně spustit nemohl, ověří je kontrola `prohlizec` na GitHubu.
+Prohlížečové zkoušky jsem lokálně spustit nemohl, na GitHubu v kontrole `prohlizec` prošly všechny (19 z 19).
 [Protokol](../E132.md)
 
 # Oprava úplné sady prohlížečových zkoušek
