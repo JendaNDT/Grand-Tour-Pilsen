@@ -301,6 +301,11 @@ export function initSettings($, game, canvas, perf, isRunning) {
   bindGraphics($, game, canvas, perf);
   bindFullscreen($);
   $('weather-mode').value = game.weather.mode;
+  game.onWeatherStatus = (text) => {
+    $('weather-status').textContent = text;
+  };
+  game.weatherStatusText = null;
+  game.updateWeather();
   $('weather-mode').addEventListener('change', (event) => {
     game.setWeatherMode(event.target.value);
     renderPaused(game, isRunning);

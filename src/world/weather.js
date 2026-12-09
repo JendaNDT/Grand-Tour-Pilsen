@@ -1,5 +1,7 @@
-// Herní měsíční váhy pro západní Čechy. Nejde o aktuální předpověď.
+// Režim „variable“ je simulace podle měsíčních vah pro západní Čechy (nejde o předpověď). Režim „real“ bere
+// hodiny z předpovědi pro Plzeň (real-weather.js) a tam, kde ji nemá, spadne zpět na simulaci.
 import { clamp01 } from '../util/math.js';
+import { pragueLocalToEpoch } from '../game/clock.js';
 
 const months = [
   // průměrná teplota, podíl srážkových, mlhavých a zatažených úseků
@@ -26,7 +28,17 @@ export const conditions = {
   snow: [0.94, 0, 0.9, 0.36],
 };
 const blockSeconds = 3 * 3600,
+  realBlockSeconds = 3600,
+  realTransition = 900,
   stepSeconds = 300;
+export const WEATHER_MODES = ['real', 'variable', 'clear'];
+
+// Režim z uložené hry. Uložení bez značky `weatherModeV` je z doby před E132, kdy „variable“ byla jediná
+// jiná možnost než „clear“ a nikdo ji nevybíral vědomě, takže přejde na skutečné počasí.
+export function resolveWeatherMode(saved, version) {
+  if (version === 2 && WEATHER_MODES.includes(saved)) return saved;
+  return saved === 'clear' ? 'clear' : 'real';
+}
 const mix = (a, b, t) => a + (b - a) * t;
 
 function random(id, salt) {
@@ -50,11 +62,11 @@ export function weatherBlock(id) {
   return { kind, temperature, transition: 600 + 1200 * random(id, 5318) };
 }
 
-function atmosphere(time, get) {
-  const id = Math.floor(time / blockSeconds),
+function atmosphere(time, get, length = blockSeconds) {
+  const id = Math.floor(time / length),
     current = get(id),
     previous = get(id - 1);
-  const t = clamp01((time - id * blockSeconds) / current.transition);
+  const t = clamp01((time - id * length) / current.transition);
   const fraction = t * t * (3 - 2 * t);
   const a = conditions[previous.kind],
     b = conditions[current.kind];
@@ -71,13 +83,15 @@ function atmosphere(time, get) {
 export class Weather {
   constructor(forced = null) {
     this.forced = Object.hasOwn(conditions, forced) ? forced : null;
-    this.mode = 'variable';
+    this._mode = 'variable';
+    this.real = null;
+    this.realActive = false;
     this.wet = this.snow = 0;
     this.blocks = new Map();
     this.waterSamples = new Map();
     this.getBlock = (id) => {
       if (!this.blocks.has(id)) {
-        const block = weatherBlock(id);
+        const block = this._mode === 'real' ? this.realBlock(id) : weatherBlock(id);
         if (this.forced) {
           block.kind = this.forced;
           if (this.forced === 'snow') block.temperature = -3;
@@ -88,13 +102,67 @@ export class Weather {
     };
   }
 
+  get mode() {
+    return this._mode;
+  }
+
+  // Změna režimu zahodí vypočtené bloky, protože mají jinou délku i zdroj.
+  set mode(value) {
+    const mode = WEATHER_MODES.includes(value) ? value : 'variable';
+    if (mode === this._mode) return;
+    this._mode = mode;
+    this.resetCache();
+  }
+
+  setReal(real) {
+    this.real = real;
+    this.resetCache();
+  }
+
+  resetCache() {
+    this.blocks.clear();
+    this.waterSamples.clear();
+  }
+
+  // Hodinový blok z předpovědi, nebo simulovaný blok pro hodiny, které předpověď nepokrývá.
+  realBlock(id) {
+    const hour = this.real?.hour(pragueLocalToEpoch(id * realBlockSeconds) / 3600);
+    if (hour) return { ...hour, transition: realTransition, real: true };
+    return weatherBlock(Math.floor((id * realBlockSeconds) / blockSeconds));
+  }
+
+  // Popis pro Nastavení: co hra právě ukazuje a odkud to je.
+  describe() {
+    if (this._mode === 'clear') return 'Vždy jasno';
+    if (this._mode === 'variable') return 'Simulované počasí';
+    if (!this.realActive)
+      return this.real?.ready
+        ? 'Předpověď nepokrývá tuto chvíli, platí simulace'
+        : 'Počasí se načítá, zatím platí simulace';
+    const names = {
+      clear: 'jasno',
+      partly: 'polojasno',
+      cloudy: 'zataženo',
+      rain: 'déšť',
+      storm: 'bouřka',
+      fog: 'mlha',
+      snow: 'sněžení',
+    };
+    const t = Math.round(this.temperature);
+    return `Skutečné počasí v Plzni: ${names[this.kind] ?? this.kind}, ${t} °C`;
+  }
+
   // Voda vyschne do šesti hodin. Stopy sněžení lze dohledat do druhého dne.
   surfaceAtStep(step) {
     if (this.waterSamples.has(step)) return this.waterSamples.get(step);
     let wet = 0,
       snow = 0;
     for (let back = 288; back > 0; back--) {
-      const state = atmosphere((step - back + 0.5) * stepSeconds, this.getBlock);
+      const state = atmosphere(
+        (step - back + 0.5) * stepSeconds,
+        this.getBlock,
+        this._mode === 'real' ? realBlockSeconds : blockSeconds,
+      );
       wet = clamp01(wet + state.rain * 0.18 - (1 - state.rain) * (0.014 + Math.max(0, state.temperature) * 0.001));
       snow = clamp01(
         snow + state.flakes * 0.057 - (1 - state.flakes) * (0.004 + Math.max(0, state.temperature) * 0.006),
@@ -110,9 +178,11 @@ export class Weather {
       Object.assign(this, { kind: 'clear', cloud: 0.08, rain: 0, flakes: 0, fog: 0, wet: 0, snow: 0 });
       return;
     }
-    if (this.blocks.size > 80) this.blocks.clear();
+    if (this.blocks.size > 120) this.blocks.clear();
     if (this.waterSamples.size > 32) this.waterSamples.clear();
-    Object.assign(this, atmosphere(time, this.getBlock));
+    const length = this._mode === 'real' ? realBlockSeconds : blockSeconds;
+    Object.assign(this, atmosphere(time, this.getBlock, length));
+    this.realActive = this._mode === 'real' && this.getBlock(Math.floor(time / length)).real === true;
     const step = Math.floor(time / stepSeconds);
     const a = this.surfaceAtStep(step),
       b = this.surfaceAtStep(step + 1);

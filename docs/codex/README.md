@@ -105,6 +105,7 @@ zadání. Když Sol v některé etapě opakovaně selže, přepni ji na Astru.
 | [E129](E129.md) | přehledné Nastavení, herní potvrzovací dialogy, mobilní HUD a gamepad popisky | Sol, High | Astra, Medium |
 | [E130](E130.md) | výkon 60 FPS (Ultra a špička), prostorová mřížka provozu, GC pauzy a rychlejší start | Astra, High | Astra, High |
 | [E131](E131.md) | zvukové a vizuální dočištění, úklid starých větví a aktualizace dokumentace | Sol, High | Astra, Medium |
+| [E132](E132.md) | skutečné počasí v Plzni z Open-Meteo · [protokol](../E132.md) | Claude | Claude |
 
 E16 může přijít kdykoli po E13. Ostatní etapy jdou v uvedeném pořadí. E88 může přijít kdykoli
 po E84, E92 až po E89 a E90. Před E87 a E89–E93 nesmí běžet jiná větev s velkými zásahy do `src/`. E108 mění jen
