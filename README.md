@@ -317,9 +317,9 @@ requestu pod názvy `rychle` a `prohlizec`. Zelená značka znamená, že kontro
 značky otevři **Details** a rozbal krok, který selhal. Snímky a report prohlížeče jsou v části
 **Artifacts** ke stažení sedm dní.
 
-**Úplné testy** se po převzetí do `main` spouštějí každou noc ve 2.37 UTC, tedy ve 3.37 zimního
-nebo 4.37 letního času v Plzni. Pro ruční spuštění otevři **Actions → Úplné testy → Run workflow**,
-vyber větev a potvrď. Výsledky WebGPU jsou rozdělené do čtyř částí.
+**Úplné testy** se od 9. 12. 2026 nespouštějí každou noc, jen ručně. Otevři **Actions → Úplné testy →
+Run workflow**, vyber větev a potvrď. Výsledky WebGPU jsou rozdělené do čtyř částí. Čtyři zkoušky,
+které dlouhodobě padaly, jsou vypnuté ([seznam a důvody](docs/oprava-uplnych-testu.md#vypnuté-zkoušky-rozhodnutí-autora-z-8-12-2026)).
 
 **Ochrana hlavní větve** platí i pro správce. GitHub vyžaduje pull request a zelené kontroly
 `rychle` a `prohlizec`. Pravidlo pro `main` najdeš v repozitáři v **Settings → Branches**.
