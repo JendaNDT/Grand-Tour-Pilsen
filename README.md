@@ -119,6 +119,7 @@ vysvětlení. Záložní vykreslování WebGL 2 ani verze v enginu Godot už nej
 - **Skutečné počasí v Plzni.** Hra při startu stáhne aktuální stav a předpověď pro Plzeň z Open-Meteo a podle ní sněží, prší, mlží se nebo svítí slunce. Sníh a mokro na zemi vycházejí z toho, co v posledních hodinách skutečně napadlo. Při výpadku sítě, nebo když herní čas leží mimo předpověď (zhruba dva dny zpět a tři dny dopředu), platí dosavadní simulace. V **Nastavení** je přepneš na simulované počasí nebo na vždy jasno a vidíš tam, co hra právě ukazuje. Hra posílá jen pevné souřadnice Plzně. [Zadání](docs/codex/E132.md) · [Protokol E132](docs/E132.md)
 - **Přístřešky zastávek z Blenderu.** Přístřešky MHD mají model z programu Blender: stojky s patkami, střechu na krakorcích s lemem, rám se středním sloupkem a dvě tabule skla s kontrastními pruhy pro slabozraké. Sklo jde autem rozbít jako dřív, rám zůstane stát. Model sestavuje skript, takže jde upravit změnou čísla a otevřít v Blenderu. `?modely=0` v adrese hry vrátí původní jednoduché kvádry. [Zadání](docs/codex/E133.md) · [Protokol E133](docs/E133.md)
 - **Věž katedrály z Blenderu.** Hlavní věž katedrály sv. Bartoloměje má ve střední a vyšší předvolbě nový model z programu Blender: pilíře se stupni a sedlovými stříškami, zapuštěná okna zvonice s žaluziemi, kamenné rámy ciferníků, obloučkový vlys pod ochozem, litinové zábradlí, ustoupené patro s okny a osmibokou měděnou špici se čtyřmi štítky. Rozměry jsou z městského měření, tvary podle fotografií. Hodiny ukazují čas jako dřív. Nízká předvolba a `?modely=0` kreslí věž jako dřív. [Zadání](docs/codex/E134.md) · [Protokol E134](docs/E134.md)
+- **Živější postavy.** Postavy mají oči s bělmem a barevnou duhovkou, klenuté obočí, oblý nos a rty. Chodci, kteří čekají u přechodu nebo na zastávce, koukají do telefonu, dají ruce v bok, přešlapují a rozhlížejí se. Před rychlým autem uskočí, při klaksonu sebou trhnou a otočí hlavu. Když pěšky zamáváš (H, pravé tlačítko kříže na ovladači nebo 👋 na telefonu), chodci, kteří tě vidí, zamávají zpět. Hráč se při rozběhu předkloní, při prudkém zastavení zabrzdí a při otočce na místě přešlapuje. `?animace=puvodni` vrátí pohyby z E136. [Zadání](docs/codex/E137.md) · [Protokol E137](docs/E137.md)
 - **Postavy z Blenderu.** Hráč i chodci mají nové postavy z programu Blender s lidskými proporcemi. Chodci jsou napůl muži a napůl ženy, mají sedm účesů, oči, obočí, uši a nos, košile, halenky s výstřihem, batohy a kšiltovky. Hlavní postava nosí žlutou rozepnutou bundu, tmavé tričko, džíny a bílé tenisky. Tělo se v kloubech ohýbá plynule a při pádu zůstane celé. `?modely=0` vrátí postavu z kódu. [Zadání](docs/codex/E136.md) · [Protokol E136](docs/E136.md)
 - **Celá katedrála z Blenderu.** Loď, presbytář, Šternberská kaple, sakristie, jižní předsíň a přístavky katedrály sv. Bartoloměje mají ve střední a vyšší předvolbě model z programu Blender. Zdi mají sokl a římsy, okna jsou zapuštěná do zdi, opěrné pilíře ustupují ve stupních a nesou stříšky se štítky a fiály. Střechy mají přesah, hřebenáče, vikýře a dva sanktusníky, kaple má fiály a předsíň měděnou střechu. Rozměry jsou z městského měření, tvary podle fotografií. Věž a loď se načítají každá zvlášť: když jeden model chybí, druhá část zůstane. Nízká předvolba a `?modely=0` kreslí katedrálu jako dřív. [Zadání](docs/codex/E135.md) · [Protokol E135](docs/E135.md)
 - **Počasí, oblaka, paprsky a fotorežim.** Déšť prodlužuje brzdnou dráhu, sníh pokrývá střechy a dlažbu. Počasí můžeš v nastavení přepnout na simulované nebo na vždy jasno. Objemová oblaka reagují na směr a barvu slunce (při východu a západu zlátnou a mají prosvícené okraje) a sluneční paprsky mezi domy a stromy fungují čistě i za jízdy autem s přepínačem v nastavení. Fotorežim zastaví čas a uloží vlastní snímek PNG. Na předvolbě Ultra lze pro fotografii zapnout objemové sluneční paprsky parametrem `rays=1` v adrese hry. [Ovládání a ověření E24](docs/E24.md) · [Obloha a paprsky E102](docs/E102.md)
@@ -187,7 +188,7 @@ Vydání 0.2.0 (23. 11. 2026, revize `99b1463`) obsahuje společnou fyziku vozid
 | T v mapě | přenést se na vybrané místo, na ovladači stiskni pravou páčku (R3) |
 | C | pěšky a v autě přepnout pohled za hráčem a shora, u ostatních vozidel změnit odstup |
 | V nebo dvojklik do hry | srovnat směr a náklon kamery pěšky nebo v autě |
-| H · R | klakson · vrátit na silnici |
+| H · R | klakson (pěšky zamávat, chodci, kteří tě vidí, zamávají zpět) · vrátit na silnici |
 | F8 · F9 | v režimu `?debug` zobrazit kolize nebo otevřít měření výkonu |
 | N · Esc | posunout čas o 3 hodiny · otevřít pauzu nebo se vrátit o jednu úroveň zpět |
 | ⛶ · F11 | celá obrazovka; po kliknutí na **Hrát** se zapne sama (vypíná se v **Nastavení**), Esc ji ukončí |
@@ -269,6 +270,11 @@ Od etapy E136 mají hráč i chodci postavy z Blenderu. Chodci jsou napůl muži
 účesy, krátkým rukávem, košilí nebo halenkou s výstřihem, batohem a kšiltovkou. Hlavní postava nosí žlutou
 rozepnutou bundu s tmavým tričkem. Tělo je jedna souvislá síť, která se v loktech, kolenou, ramenou a v pase
 plynule ohýbá a při pádu se netrhá. `?modely=0` vrátí postavu z kódu. [Protokol E136](docs/E136.md)
+
+Od etapy E137 mají postavy výraznější obličej a nové pohyby: čekající chodci střídají telefon, ruce v bok,
+přešlapování a rozhlížení, reagují na auto, klakson a zamávání hráče. Hráč se při rozběhu předkloní,
+při zastavení zabrzdí, na místě přešlapuje a umí zamávat. `?animace=puvodni` vrátí pohyby z E136.
+[Protokol E137](docs/E137.md)
 
 Hra ve výchozím nastavení používá aktuální čas v Plzni. V **Nastavení → Herní čas**
 můžeš zadat konkrétní hodinu a minutu. Herní čas pak plyne stejným tempem jako skutečný

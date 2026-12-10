@@ -53,7 +53,8 @@ Zadání: [E137](E137.md). Větev `claude/pensive-mccarthy-s9gyvl`, výchozí re
 
 ## Zbývá
 
-6. Ověření, snímky, protokol, README, „O hře“ a historie.
+6. Hotovo: rozpočet, snímky před a po, protokol `docs/E137.md`, README. Zbývá doběhnutí závěrečných
+   zkoušek v prohlížeči (chodci, ulice, nádraží, ovladač), zápis výsledků do protokolu a historie.
 
 ## Otevřené otázky
 
@@ -61,6 +62,7 @@ Zadání: [E137](E137.md). Větev `claude/pensive-mccarthy-s9gyvl`, výchozí re
 
 ## Poslední zkoušky
 
+- Krok 6: rozpočet `budget` 4/4 (počet volání beze změny, trojúhelníky nejvýš +165), lint a zápis čisté.
 - Krok 5: `npm test` 922/922, lint a zápis čisté, sestavení v pořádku. Prohlížeč: nová zkouška
   `character-motion` (4), `mobile-hud` (4, nově s tlačítkem 👋) a `foot-controls` (5) 13/13.
 - Krok 4: prohlížeč `pedestrians` a `character` 9/9.
