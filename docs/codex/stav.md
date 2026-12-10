@@ -39,19 +39,30 @@ Zadání: [E137](E137.md). Větev `claude/pensive-mccarthy-s9gyvl`, výchozí re
   - `PedManager.answerWave(hráč)`: chodci do 12 m, kteří hráče vidí (do 75° od směru pohledu),
     zamávají zpět se zpožděním 0,4–0,9 s. Zpoždění plyne z čísla chodce, ne z náhody simulace.
   - Cesty, rychlosti a čekání chodců se nemění, reakce mění jen pohyb těla.
+- **Krok 5:** pohyby hráče (`playerMoves` v `character-pose.js`, `Player` v `player.js`).
+  - Rozběh: předklon hlavně v pase podle vyhlazeného zrychlení. Nohy zůstanou svisle, protože postava
+    nemá kotníky a nakloněná bota by špičkou zajela do země (změřeno na modelu).
+  - Zastavení: záklon 0,2 rad, podřep 2 cm, pokrčená kolena a ruce před tělem. Asi za 0,3 s odezní.
+  - Otočka na místě: krok na každých 24° otočení, nejvýš 3 kroky za sekundu. Nohy se střídají,
+    bota se zvedne asi o 5 cm, hlava a ramena jdou do směru otáčení. Nahrazuje kroky pomalé chůze.
+  - Mávání: H pěšky, pravé tlačítko kříže ovladače a dotykové 👋 na místě tlačítka R (to je jen
+    v autě). Chodci do 12 m, kteří hráče vidí, zamávají zpět.
+  - Opakovaný klakson nebo zamávání prodlouží běžící reakci o celé kmity, takže ruka ani hlava
+    neskočí. Hlava chodce se k autu nebo hráči otáčí plynule.
+  - Nápověda ovládání v `about-text.js` uvádí mávání. Rychlost hráče ani ovládání se nemění.
 
 ## Zbývá
 
-5. Pohyby hráče: rozběh, zastavení, otočka na místě, mávání.
 6. Ověření, snímky, protokol, README, „O hře“ a historie.
 
 ## Otevřené otázky
 
 - Žádné. Autor vybral obličej, chodce v klidu, reakce chodců a pohyby hráče. Sezení přijde v E138.
 
-## Poslední zkoušky (kroky 3 a 4)
+## Poslední zkoušky
 
-- `npm test` 913/913, lint a zápis čisté, sestavení v pořádku.
+- Krok 5: `npm test` 922/922, lint a zápis čisté, sestavení v pořádku. Prohlížeč: nová zkouška
+  `character-motion` (4), `mobile-hud` (4, nově s tlačítkem 👋) a `foot-controls` (5) 13/13.
+- Krok 4: prohlížeč `pedestrians` a `character` 9/9.
 - Krok 3: prohlížeč `street-life`, `station-walk`, `pedestrians` a `character` 20/20.
-- Krok 4: prohlížeč `pedestrians` a `character` běží, výsledek doplním.
 - Krok 2: `npm run test:python` s Blenderem 76 OK (1 přeskočen jako dřív), GLB bit po bitu stejný.

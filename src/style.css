@@ -618,7 +618,8 @@ body:not(.touch) #hud-tools .tb {
   background: rgba(242, 182, 50, 0.75);
   color: var(--ink);
 }
-#tb-reset {
+#tb-reset,
+#tb-wave {
   right: max(24px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
   width: 44px;
@@ -1604,7 +1605,8 @@ body.using-gamepad #map-travel:enabled::after {
     right: 94px;
     bottom: 128px;
   }
-  #tb-reset {
+  #tb-reset,
+  #tb-wave {
     right: max(94px, env(safe-area-inset-right));
     bottom: max(10px, env(safe-area-inset-bottom));
   }
@@ -1841,7 +1843,8 @@ body.using-gamepad #map-travel:enabled::after {
     right: var(--hud-right);
     bottom: calc(var(--hud-bottom) + 60px);
   }
-  body.touch #touch #tb-reset {
+  body.touch #touch #tb-reset,
+  body.touch #touch #tb-wave {
     right: var(--hud-right);
     bottom: var(--hud-bottom);
     width: 44px;

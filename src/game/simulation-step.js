@@ -144,6 +144,10 @@ export function updateFrame(game, dt, elapsed) {
       game.audio.horn(game.car);
       game.peds.hearHorn(game.car);
     }
+    // pěšky klávesa H, pravé tlačítko ovladače a dotykové 👋 mávají; chodci, kteří hráče vidí, zamávají zpět (E137)
+    if (input.pressed.has('horn') && allowed(game, 'walk') && !game.shifts.active && game.player.wave()) {
+      game.peds.answerWave(game.player);
+    }
     if (input.pressed.has('horn') && game.shifts.active) {
       if (game.ride.isTram) game.audio.bell(game.ride);
       else game.audio.horn(game.ride);

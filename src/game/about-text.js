@@ -13,7 +13,7 @@ const gamepadHelp = `
     <tr><td>LB / RB · L1 / R1</td><td>oddálit / přiblížit kameru nebo mapu</td></tr>
     <tr><td>Stisk levé / pravé páčky</td><td>běh / srovnat kameru</td></tr>
     <tr><td>View / Menu · Share nebo Create / Options</td><td>mapa / pauza</td></tr>
-    <tr><td>Směrový kříž</td><td>v nabídce výběr a změna hodnot, ve hře nahoru fotorežim, dolů návrat na silnici, vlevo dálková světla, vpravo klakson</td></tr>
+    <tr><td>Směrový kříž</td><td>v nabídce výběr a změna hodnot, ve hře nahoru fotorežim, dolů návrat na silnici, vlevo dálková světla, vpravo klakson (pěšky zamávat)</td></tr>
   </table>
   <p>V mapě posuň střed levou páčkou. A nebo ✕ vybere místo a dalším stiskem k němu spustí navigaci.
   Stisk pravé páčky (R3) tě přenese na vybrané místo, pokud je přesun dostupný.
@@ -29,6 +29,7 @@ export const helpHtml = ({ touch, debug }) =>
     <tr><td>▲ / ▼</td><td>plyn / brzda a zpátečka (ve vrtulníku nahoru / dolů)</td></tr>
     <tr><td>⎵</td><td>ruční brzda, pěšky skok</td></tr>
     <tr><td>F</td><td>nastoupit / vystoupit, u sedadla si sednout nebo vstát, ve směně obsloužit dveře</td></tr>
+    <tr><td>👋</td><td>pěšky zamávat (chodci, kteří tě vidí, zamávají zpět)</td></tr>
     <tr><td>✉</td><td>vzít rychlý rozvoz jídla nebo zrušit aktivní zakázku</td></tr>
     <tr><td>☰</td><td>pauza, zakázky a řízení linek MHD</td></tr>
     <tr><td>🗺</td><td>mapa okolí (přibliž dvěma prsty, vyber místo a klepni na Navigovat sem. U garáže klepni na Otevřít garáž)</td></tr>
@@ -56,7 +57,7 @@ export const helpHtml = ({ touch, debug }) =>
     <tr><td>O</td><td>fotorežim · pohyb WASD, nahoru E, dolů Q, otáčení tažením</td></tr>
     <tr><td>C</td><td>pěšky a v autě přepnout pohled za hráčem a shora, u ostatních vozidel změnit odstup</td></tr>
     <tr><td>V nebo dvojklik do hry</td><td>srovnat směr a náklon kamery pěšky nebo v autě</td></tr>
-    <tr><td>H · L · R</td><td>klakson · dálková světla · vrátit na silnici</td></tr>
+    <tr><td>H · L · R</td><td>klakson (pěšky zamávat) · dálková světla · vrátit na silnici</td></tr>
     <tr><td>N · Esc</td><td>posunout čas o 3 hodiny · pauza se zakázkami a řízením linek MHD</td></tr>
     <tr><td>⛶ · F11</td><td>celá obrazovka (po kliknutí na Hrát se zapne sama, Esc ji ukončí)</td></tr>
   </table>
@@ -73,7 +74,8 @@ export const aboutHtml = (meta, rendering, version) => `
   rozvážet jídlo ze skutečných podniků, vozit zákazníky, koupit si vlastní auto, jet směnu řidiče MHD,
   objevovat památky, zahrát si minigolf nebo bowling, půjčit si sdílené elektrokolo a ujíždět policii.</p>
   <p>Na mostě tě u kraje zastaví zábradlí. Na historických kamenných mostech tě zachytí zídka.
-  Po prudkém nárazu nebo pádu z výšky postava spadne a zase vstane. Fyzikální pády můžeš vypnout v nastavení.</p>
+  Po prudkém nárazu nebo pádu z výšky postava spadne a zase vstane. Fyzikální pády můžeš vypnout v nastavení.
+  Když pěšky zamáváš, chodci, kteří tě vidí, zamávají zpět. Při klaksonu se leknou a před rychlým autem uskočí.</p>
   <h3>Zdroje dat</h3>
   <p>Místa návratu u služeben vznikla podle adresních bodů RÚIAN © ČÚZK
   (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)

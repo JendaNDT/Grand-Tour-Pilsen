@@ -108,6 +108,24 @@ export function reactionWeight(t, rise, hold, end) {
 export const DODGE_TIME = 0.65,
   STARTLE_TIME = 2.4,
   WAVE_TIME = 2.4;
+// Průběh leknutí a mávání: trhnutí doznívá do STARTLE_KEEP, hlava se dívá do STARTLE_HOLD,
+// ruka se zvedne za WAVE_RISE, mává do WAVE_HOLD a kmitá s periodou WAVE_PERIOD.
+export const STARTLE_KEEP = 0.55,
+  STARTLE_HOLD = 1.6,
+  WAVE_RISE = 0.3,
+  WAVE_HOLD = WAVE_TIME - 0.5,
+  WAVE_PERIOD = 1 / 2.2;
+
+/**
+ * Čas reakce po opakovaném podnětu (další klakson, další zamávání). Bez běžící reakce začne nová
+ * v čase start. Reakce v plné síle (keep až hold) se prodlouží návratem o celé periody kmitání, takže
+ * se pohyb nepřeruší skokem. Reakce, která ještě nezačala nebo už doznívá, běží dál beze změny.
+ */
+export function renewReaction(t, start, keep, hold, period = 0) {
+  if (!Number.isFinite(t)) return start;
+  if (t < keep || t > hold) return t;
+  return period > 0 ? keep + ((t - keep) % period) : keep;
+}
 
 /** Přiblíží natočení kloubu k cíli [x, y, z] s vahou w. */
 function blendJoint(J, name, target, w) {
@@ -137,7 +155,7 @@ function gesturePose(pose, s, add) {
     add('hlava', -0.15 * dodge);
     add('hrudnik', -0.1 * dodge);
   }
-  const flinch = reactionWeight(s.startleTime, 0.06, 0.16, 0.55);
+  const flinch = reactionWeight(s.startleTime, 0.06, 0.16, STARTLE_KEEP);
   if (flinch > 0) {
     // trhnutí: přikrčení, ruce k tělu a nahoru, hlava dozadu
     for (const side of [1, -1]) {
@@ -148,15 +166,15 @@ function gesturePose(pose, s, add) {
     root.x -= 0.06 * flinch;
     add('hlava', -0.12 * flinch);
   }
-  const wave = reactionWeight(s.waveTime, 0.3, WAVE_TIME - 0.5, WAVE_TIME);
+  const wave = reactionWeight(s.waveTime, WAVE_RISE, WAVE_HOLD, WAVE_TIME);
   if (wave > 0) {
     // pravá paže do strany a nahoru, dlaň vedle hlavy (úhly změřené na modelu), ruka kmitá ze strany na stranu
-    const swing = Math.sin(s.waveTime * TAU * 2.2) * 0.32;
+    const swing = Math.sin((s.waveTime * TAU) / WAVE_PERIOD) * 0.32;
     blendJoint(J, 'paze-1', [-1.42, swing, -1.1], wave);
     blendJoint(J, 'predlokti-1', [-1.84, 0, 0], wave);
     add('hrudnik', 0, 0, 0.04 * wave);
   }
-  const look = Math.max(reactionWeight(s.startleTime, 0.3, 1.6, STARTLE_TIME), wave);
+  const look = Math.max(reactionWeight(s.startleTime, 0.3, STARTLE_HOLD, STARTLE_TIME), wave);
   if (look > 0 && Number.isFinite(s.lookYaw)) {
     const yaw = clamp(s.lookYaw, -1.6, 1.6);
     add('hlava', 0, clamp(yaw * 0.7, -0.95, 0.95) * look);
@@ -225,7 +243,7 @@ function drift(t, seed) {
  * s.landing: síla dopadu 0–1 (doznívá), s.swimming, s.turn: rychlost otáčení (rad/s),
  * s.seed: odlišení postav, s.calm: 1 = chodec (menší rozmach, bez rozhlížení při chůzi).
  * Od E137: s.waiting = chodec čeká (činnosti v klidu), s.phone = chodec má telefon, gesta a reakce
- * viz gesturePose().
+ * viz gesturePose(), rozběh, zastavení a otočka hráče viz playerMoves().
  * extras = false vrátí pohyby z E136 (?animace=puvodni).
  * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation } } – root je
  * posun pánve nahoru (m), předklon (x) a náklon do strany (z) celé postavy.
@@ -272,7 +290,9 @@ export function characterPose(s, extras = true) {
   }
   if (busy > 0 && still > 0) idlePose(pose, s, activity, add);
 
-  // ---- chůze a běh
+  // ---- chůze a běh (při otočce na místě nahradí kroky chůze přešlapování)
+  const pivot = extras && s.grounded !== false ? pivotBlend(speed, s.turn) : 0,
+    legs = move * (1 - pivot);
   if (move > 0) {
     for (const side of [1, -1]) {
       const legPhase = phase + (side > 0 ? 0 : Math.PI);
@@ -281,8 +301,8 @@ export function characterPose(s, extras = true) {
       const thigh = -mix(0.4, 0.72, run) * forward * (s.calm ? 0.85 : 1);
       const knee =
         mix(0.12, 0.25, run) * Math.max(0, forward) + mix(0.65, 1.55, run) * swinging ** 1.4 + mix(0.05, 0.15, run);
-      add('stehno' + side, thigh * move);
-      add('lytko' + side, knee * move);
+      add('stehno' + side, thigh * legs);
+      add('lytko' + side, knee * legs);
       // paže proti noze téže strany; při běhu pokrčené lokty a silnější švih
       const armSwing = mix(0.32, 0.7, run) * forward * (s.calm ? 0.75 : 1);
       add('paze' + side, armSwing * move, 0, side * mix(0.02, 0.08, run) * move);
@@ -303,6 +323,7 @@ export function characterPose(s, extras = true) {
     root.z += clamp(-(s.turn ?? 0) * speed * 0.035, -0.2, 0.2) * smooth(2, 5, speed);
   }
 
+  if (extras && s.grounded !== false) playerMoves(pose, s, pivot, run, add);
   if (extras) gesturePose(pose, s, add);
 
   // ---- ve vzduchu: při stoupání pokrčené nohy, při pádu natažené a ruce do stran
@@ -381,3 +402,75 @@ export function landingStrength(vy) {
   return smooth(2, 9, -vy);
 }
 export const LANDING_TIME = 0.32; // jak dlouho podřep po dopadu trvá (s)
+
+// ---- rozběh, zastavení a otočka na místě (E137, jen hráč)
+const ACCEL_SMOOTHING = 6; // vyhlazení zrychlení (1/s): náklon trvá asi půl vteřiny
+const ACCEL_SCALE = 12; // zrychlení (m/s²), při kterém je náklon zhruba ze tří čtvrtin plný
+const PIVOT_STEP = 0.42; // o kolik se postava otočí na jeden krok (rad), asi 24°
+const PIVOT_MAX_RATE = 3 * Math.PI; // nejvýš 3 kroky za sekundu
+
+/** Vyhlazené zrychlení po zemi (m/s²): rate = změna rychlosti za sekundu v tomto snímku. */
+export function smoothAccel(accel, rate, dt) {
+  return accel + (rate - accel) * Math.min(1, dt * ACCEL_SMOOTHING);
+}
+
+/** Rozběh (start) a brzdění (brake) 0–1 podle vyhlazeného zrychlení. */
+export function accelLean(accel) {
+  const a = Number.isFinite(accel) ? accel : 0;
+  return { start: Math.tanh(Math.max(0, a) / ACCEL_SCALE), brake: Math.tanh(Math.max(0, -a) / ACCEL_SCALE) };
+}
+
+/** Přírůstek fáze přešlapování (rad/s) podle rychlosti otáčení (rad/s): jeden cyklus = dva kroky. */
+export function pivotRate(turn) {
+  return Math.min((Math.abs(turn) * Math.PI) / PIVOT_STEP, PIVOT_MAX_RATE);
+}
+
+/** Podíl přešlapování na místě 0–1: postava se otáčí a přitom skoro stojí. */
+export function pivotBlend(speed, turn) {
+  return smooth(0.8, 2.5, Math.abs(turn ?? 0)) * (1 - smooth(0.8, 2.4, speed));
+}
+
+/**
+ * Pohyby hráče (E137): předklon při rozběhu, brzdný záklon s pokrčenými koleny při zastavení
+ * a přešlapování při otočce na místě. s.accel = vyhlazené zrychlení (m/s²), s.pivotPhase = fáze
+ * přešlapování (rad), s.turn = rychlost otáčení (rad/s). pivot = podíl přešlapování, run = podíl běhu.
+ */
+function playerMoves(pose, s, pivot, run, add) {
+  const root = pose.root;
+  const { start, brake } = accelLean(s.accel);
+  if (start > 0) {
+    // rozběh: tělo se předkloní hlavně v pase a hrudník jde napřed, nohy zůstanou svisle,
+    // aby boty (postava nemá kotníky) nezajely špičkou do země
+    root.x += 0.07 * start;
+    add('hrudnik', 0.11 * start);
+    add('hlava', -0.08 * start);
+    for (const side of [1, -1]) add('stehno' + side, -0.07 * start);
+  }
+  if (brake > 0) {
+    // brzdění: záklon, podřep, chodidla asi 15 cm před pánví, ruce mírně před tělo;
+    // při běhu jsou nohy z kroku vpředu už dost, proto se stehna předkloní jen v chůzi
+    root.x -= 0.2 * brake;
+    root.y -= 0.02 * brake; // pokrčené nohy jsou asi o 2 cm kratší
+    add('hlava', 0.12 * brake);
+    for (const side of [1, -1]) {
+      add('stehno' + side, -0.15 * brake * (1 - run));
+      add('lytko' + side, 0.4 * brake * (1 - 0.5 * run));
+      add('paze' + side, -0.35 * brake, 0, side * 0.08 * brake);
+      add('predlokti' + side, -0.3 * brake);
+    }
+  }
+  if (pivot > 0) {
+    // otočka: nohy se střídavě zvednou a vytočí do směru otáčení, hlava a ramena jdou napřed
+    const dir = Math.sign(s.turn ?? 0),
+      phase = s.pivotPhase ?? 0;
+    for (const side of [1, -1]) {
+      const lift = Math.max(0, Math.sin(phase + (side > 0 ? 0 : Math.PI))) * pivot;
+      // bérec zůstane svisle, takže se bota zvedne asi o 5 cm a špička nezajede do země
+      add('stehno' + side, -0.5 * lift, 0.3 * dir * lift);
+      add('lytko' + side, 0.5 * lift);
+      root.z -= side * 0.02 * lift;
+    }
+    add('hrudnik', 0, 0.1 * dir * pivot);
+    add('hlava', 0, 0.18 * dir * pivot);
+  }
+}

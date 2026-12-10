@@ -9,8 +9,23 @@ import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater, waterWalking } from '../world/water-profile.js';
 import { WalkingCharacter } from '../physics/character.js';
 import { makePedMesh, poseCharacter } from './models.js';
-import { DODGE_TIME, LANDING_TIME, STARTLE_TIME, WAVE_TIME, landingStrength, phaseRate } from './character-pose.js';
-import { ORIGINAL_CHARACTER } from './character-shape.js';
+import {
+  DODGE_TIME,
+  LANDING_TIME,
+  STARTLE_HOLD,
+  STARTLE_KEEP,
+  STARTLE_TIME,
+  WAVE_HOLD,
+  WAVE_PERIOD,
+  WAVE_RISE,
+  WAVE_TIME,
+  landingStrength,
+  phaseRate,
+  pivotRate,
+  renewReaction,
+  smoothAccel,
+} from './character-pose.js';
+import { ORIGINAL_CHARACTER, ORIGINAL_MOTION } from './character-shape.js';
 import { QUALITY, RC, RF } from '../config.js';
 import { wrapAngle } from './vehicles.js';
 import { clamp } from '../util/math.js';
@@ -52,6 +67,11 @@ export class Player {
     this.landingPower = 0;
     this.airVy = 0;
     this.turn = 0;
+    // rozběh, zastavení, otočka na místě a mávání (E137)
+    this.accel = 0;
+    this.lastSpeed = 0;
+    this.pivotPhase = 0;
+    this.waveTime = undefined;
     this.pose = {
       speed: 0,
       phase: 0,
@@ -63,7 +83,23 @@ export class Player {
       swimming: false,
       turn: 0,
       seed: 0,
+      accel: 0,
+      pivotPhase: 0,
+      waveTime: undefined,
     };
+  }
+
+  /**
+   * Hráč pěšky zamává (E137). Vrátí true, když mávání začalo nebo se prodloužilo; ve vodě,
+   * po zásahu a s ?animace=puvodni nemává.
+   */
+  wave() {
+    const t = this.waveTime;
+    if (ORIGINAL_MOTION || this.swimming || this.stun > 0) return false;
+    // ruka se teprve zvedá nebo už klesá: další stisk nic nemění
+    if (t !== undefined && (t < WAVE_RISE || t > WAVE_HOLD)) return false;
+    this.waveTime = renewReaction(t, 0, WAVE_RISE, WAVE_HOLD, WAVE_PERIOD);
+    return true;
   }
 
   setWalking(active) {
@@ -91,6 +127,9 @@ export class Player {
     this.grounded = true;
     this.fallStart = this.y;
     this.turn = 0;
+    this.accel = 0;
+    this.lastSpeed = 0;
+    this.waveTime = undefined;
     this.swimming = false;
     this.wading = 0;
     this.waterContact = false;
@@ -163,6 +202,11 @@ export class Player {
     }
     this.landing = Math.max(0, this.landing - dt);
     this.turn += ((dt > 0 ? wrapAngle(this.yaw - yawBefore) / dt : 0) - this.turn) * Math.min(1, dt * 8);
+    // rozběh a zastavení: vyhlazené zrychlení po zemi; otočka na místě: fáze přešlapování (E137)
+    this.accel = smoothAccel(this.accel, dt > 0 ? (moving - this.lastSpeed) / dt : 0, dt);
+    this.lastSpeed = moving;
+    this.pivotPhase = (this.pivotPhase + pivotRate(this.turn) * dt) % (Math.PI * 2);
+    if (this.waveTime !== undefined && (this.waveTime += dt) > WAVE_TIME) this.waveTime = undefined;
     this.sync(moving);
     return fallDamage;
   }
@@ -183,6 +227,9 @@ export class Player {
     s.vy = this.vy;
     s.swimming = this.swimming;
     s.turn = this.turn;
+    s.accel = this.accel;
+    s.pivotPhase = this.pivotPhase;
+    s.waveTime = this.waveTime;
     s.landing =
       this.landing > 0
         ? this.landingPower *
@@ -313,7 +360,7 @@ export class PedManager {
     for (const p of this.peds) {
       if (p.state === 'down' || this.game.falls.active.has(p)) continue;
       if ((p.x - source.x) ** 2 + (p.z - source.z) ** 2 > 15 * 15) continue;
-      p.startleTime = -0.05 - 0.15 * reactionDelay(p.id);
+      p.startleTime = renewReaction(p.startleTime, -0.05 - 0.15 * reactionDelay(p.id), STARTLE_KEEP, STARTLE_HOLD);
       p.lookAt = source;
     }
   }
@@ -328,7 +375,7 @@ export class PedManager {
       if (d > 12 || d < 0.5) continue;
       // vidí ho: hráč leží do 75° od směru pohledu chodce
       if ((dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d < Math.cos((75 * Math.PI) / 180)) continue;
-      p.waveTime = -0.4 - 0.5 * reactionDelay(p.id);
+      p.waveTime = renewReaction(p.waveTime, -0.4 - 0.5 * reactionDelay(p.id), WAVE_RISE, WAVE_HOLD, WAVE_PERIOD);
       p.lookAt = player;
     }
   }
@@ -636,7 +683,12 @@ export class PedManager {
         pose.dodgeTime = p.dodgeTime;
         pose.startleTime = p.startleTime;
         pose.waveTime = p.waveTime;
-        pose.lookYaw = p.lookAt ? wrapAngle(Math.atan2(p.lookAt.x - p.x, p.lookAt.z - p.z) - p.yaw) : undefined;
+        // hlava se k autu nebo hráči otáčí plynule, i když se zdroj reakce změní
+        const lookYaw = p.lookAt ? wrapAngle(Math.atan2(p.lookAt.x - p.x, p.lookAt.z - p.z) - p.yaw) : undefined;
+        pose.lookYaw =
+          lookYaw === undefined || pose.lookYaw === undefined
+            ? lookYaw
+            : pose.lookYaw + wrapAngle(lookYaw - pose.lookYaw) * Math.min(1, dt * 8);
         poseCharacter(p.mesh, pose);
       }
       advanceReactions(p, dt);
