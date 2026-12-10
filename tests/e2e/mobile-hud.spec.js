@@ -60,7 +60,7 @@ for (const [width, height] of [
         g.hud.mission('Dojdi na zastávku <b>Hlavní nádraží</b> a nastup do tramvaje.');
       });
       await expect(page.getByRole('progressbar', { name: 'Policie tě zatýká' })).toBeVisible();
-      await checkLayout(page, [...top, '#stop-board', '#mission', ...driving.slice(0, 5)]);
+      await checkLayout(page, [...top, '#stop-board', '#mission', ...driving.slice(0, 5), '#tb-wave']);
       await page.evaluate(() => {
         const g = __game;
         g._enterCar(g.player.lastCar);
@@ -69,6 +69,7 @@ for (const [width, height] of [
         g.hud.mission('Odvez cestující na <b>náměstí Republiky</b>.');
       });
       await checkLayout(page, [...top, '#mission', ...driving]);
+      await expect(page.locator('#tb-wave')).toBeHidden();
     });
   });
 }
@@ -137,5 +138,11 @@ test.describe('dotyková tlačítka v autě', () => {
     expect(await page.evaluate(() => __game.mode)).toBe('foot');
     await expect(recover).toBeHidden();
     await expect(action).toHaveAccessibleName(/^Nastoupit · /);
+    // pěšky je na místě R tlačítko 👋 (E137)
+    const wave = page.getByRole('button', { name: 'Zamávat' });
+    await expect(wave).toBeVisible();
+    await wave.tap();
+    await page.evaluate(() => __step(1 / 60));
+    expect(await page.evaluate(() => __game.player.waveTime)).toBeGreaterThanOrEqual(0);
   });
 });

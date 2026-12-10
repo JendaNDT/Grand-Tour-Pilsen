@@ -10,8 +10,9 @@ import struct
 
 SLOZKY = {5121: 'B', 5123: 'H', 5125: 'I', 5126: 'f'}
 VELIKOST = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
-# Pořadí atributů v souboru. Přístřešek z E133 má polohy a normály, věž katedrály polohy a souřadnice atlasu.
-ATRIBUTY = (('POSITION', 'VEC3'), ('NORMAL', 'VEC3'), ('TEXCOORD_0', 'VEC2'))
+# Pořadí atributů v souboru. Přístřešek z E133 má polohy a normály, věž katedrály polohy a souřadnice atlasu,
+# postavy z E136 navíc druhé souřadnice textury s vahami kloubů.
+ATRIBUTY = (('POSITION', 'VEC3'), ('NORMAL', 'VEC3'), ('TEXCOORD_0', 'VEC2'), ('TEXCOORD_1', 'VEC2'))
 
 
 def nacti_glb(cesta):

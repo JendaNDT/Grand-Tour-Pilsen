@@ -332,6 +332,7 @@ function initTouch(canvas, canLook, look) {
   tap('tb-map', 'map');
   tap('tb-camera', 'camera', canLook);
   tap('tb-reset', 'recoverCar');
+  tap('tb-wave', 'horn');
 
   const distance = () => {
     if (cameraTouches.size !== 2) return 0;

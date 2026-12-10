@@ -6,6 +6,8 @@ import { PARAMS } from '../config.js';
 import { clamp01 } from '../util/math.js';
 
 export const ORIGINAL_CHARACTER = PARAMS.get('postava') === 'puvodni';
+// Pohyby z E136 bez činností v klidu, reakcí, gest a telefonu (E137) vrátí ?animace=puvodni.
+export const ORIGINAL_MOTION = PARAMS.get('animace') === 'puvodni';
 // Jemné zastínění v barvách postavy (podpaží, rozkrok, pod bradou); vypne ho ?zastineni=0.
 export const CHARACTER_SHADING = PARAMS.get('zastineni') !== '0';
 

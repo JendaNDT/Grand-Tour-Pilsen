@@ -7,6 +7,7 @@ import { promptFor } from './hud-prompt.js';
 import { TRANSIT_NAME } from '../entities/transit.js';
 import { allowed } from './player-state.js';
 import { OVERHEAD } from './camera-view.js';
+import { ORIGINAL_MOTION } from '../entities/character-shape.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -234,6 +235,7 @@ export class Hud {
       minimap: $('minimap'),
       camera: $('tb-camera'),
       recoverCar: $('tb-reset'),
+      wave: $('tb-wave'),
     };
     this.el.wanted.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
     this.mm = this.el.minimap.getContext('2d');
@@ -389,6 +391,9 @@ export class Hud {
     if (IS_TOUCH) {
       hud._set('cameraAvailable', allowed(game, 'cameraToggle'), (value) => (hud.el.camera.hidden = !value));
       hud._set('recoverCarAvailable', game.mode === 'car', (value) => (hud.el.recoverCar.hidden = !value));
+      // mávání jen pěšky (E137), na stejném místě jako R, které je jen v autě
+      const wave = !ORIGINAL_MOTION && allowed(game, 'walk') && !game.shifts?.active;
+      hud._set('waveAvailable', wave, (value) => (hud.el.wave.hidden = !value));
       const overhead = game.cameraViews[game.mode] === OVERHEAD;
       hud._set('cameraOverhead', overhead, (value) => hud.el.camera.setAttribute('aria-pressed', String(value)));
     }

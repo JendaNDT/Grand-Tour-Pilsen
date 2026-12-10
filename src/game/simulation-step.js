@@ -140,10 +140,18 @@ export function updateFrame(game, dt, elapsed) {
     if (input.pressed.has('camera')) toggleCameraView(game);
     if (input.pressed.has('reset') || (game.mode === 'car' && input.pressed.has('recoverCar'))) game.unstuck();
     if (input.pressed.has('beams') && game.mode === 'car') game.car.highBeam = !game.car.highBeam;
-    if (input.pressed.has('horn') && game.mode === 'car') game.audio.horn(game.car);
+    if (input.pressed.has('horn') && game.mode === 'car') {
+      game.audio.horn(game.car);
+      game.peds.hearHorn(game.car);
+    }
+    // pěšky klávesa H, pravé tlačítko ovladače a dotykové 👋 mávají; chodci, kteří hráče vidí, zamávají zpět (E137)
+    if (input.pressed.has('horn') && allowed(game, 'walk') && !game.shifts.active && game.player.wave()) {
+      game.peds.answerWave(game.player);
+    }
     if (input.pressed.has('horn') && game.shifts.active) {
       if (game.ride.isTram) game.audio.bell(game.ride);
       else game.audio.horn(game.ride);
+      if (Number.isFinite(game.ride?.x)) game.peds.hearHorn(game.ride);
     }
     const previousDay = game.clock.day,
       previousTime = game.clock.now;

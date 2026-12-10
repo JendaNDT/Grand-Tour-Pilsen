@@ -134,3 +134,16 @@ náhledy i uložená scéna ukážou model přes měřenou katedrálu, takže jd
 Zeď s okny se po vyplnění kontroluje plochou a okno, které se nevejde mezi pilíře, sestavení zastaví.
 Shodu bajtů hlídá `tests/test_lod_katedraly.py`. Hra kontroluje meze modelu v `src/world/cathedral-nave.js`.
 [Protokol E135](E135.md)
+
+Postavy chodců a hlavní postavy (`public/models/postavy.glb`) sestavuje skript `tools/blender/postavy.py`:
+
+```bash
+blender --background --python tools/blender/postavy.py -- --glb public/models/postavy.glb --nahledy data-raw/nahledy-postav
+```
+
+Soubor obsahuje 15 sítí: těla `muz`, `zena` a `hrdina`, osm účesů (`vlasy-…`), kšiltovku a batoh ve střihu
+pro muže i ženu. Souřadnice jsou souřadnice postavy ve hře v klidové poloze fyzikální postavy. Každý vrchol
+nese v první souřadnici textury barevnou skupinu a díl fyzikální postavy, ve druhé dvě kosti a váhu vedlejší
+kosti. Hra z nich skládá postavu a barví ji paletou chodce (`src/entities/character-model.js`). Volba
+`--nahledy` vykreslí čtyři pohledy na osm ukázkových postav, `--blend` uloží scénu. Shodu bajtů a rozpočet
+trojúhelníků hlídá `tests/test_postavy.py`, tvar a váhy `tests/character-model.test.js`. [Protokol E136](E136.md)

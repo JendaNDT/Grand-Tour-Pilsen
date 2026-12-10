@@ -4006,6 +4006,11 @@
       "fingerprint": "0cf424c2",
       "sha256": "757f726ad84943ddda79f747e35cb03f27cecd210b9e02822244b1729f887c83"
     },
+    "models/postavy.glb": {
+      "bytes": 274852,
+      "fingerprint": "9ba00a55",
+      "sha256": "a41263eaab42941eabc864c47b106611d0de96c4592133438e70360d807a9b61"
+    },
     "models/street/pristresek-zastavky.glb": {
       "bytes": 36996,
       "fingerprint": "90aa205a",

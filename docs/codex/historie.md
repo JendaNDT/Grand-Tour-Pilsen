@@ -1,3 +1,28 @@
+# E137 · Obličej a nové pohyby postav
+
+Postavy mají oči s bělmem a barevnou duhovkou, klenuté obočí, oblý nos a rty (`tools/blender/postavy.py`,
+obličej netto +33 trojúhelníků díky úspoře na temeni a uších). Telefon v pravé dlani visí na pomocné kosti
+a ukáže se jen při použití. Čekající chodci střídají telefon, ruce v bok, přešlapování a rozhlížení, před autem
+uskočí, při klaksonu se leknou a na zamávání hráče odpoví. Hráč se při rozběhu předkloní, při zastavení
+zabrzdí, při otočce přešlapuje a mává klávesou H, ovladačem a dotykovým 👋. Pohyby jsou čisté funkce a drží
+meze kloubů. `?animace=puvodni` vrací E136. Cesty chodců, rychlost hráče i počet vykreslovacích volání
+se nezměnily, trojúhelníků přibylo nejvýš 165 a nízká předvolba je na náměstí dál na 99,5 % limitu.
+Zkoušky pohybů, chodců, ovládání pěšky, telefonu a rozpočet prošly. Měření na modelu ukázalo, že bez kotníku
+by se při náklonu boty zanořily do země, proto se rozběh předklání hlavně v pase.
+[Protokol](../E137.md)
+
+# E136 · Postavy z Blenderu: hlavní postava a chodci
+
+Hráč i chodci mají postavy z Blenderu (`tools/blender/postavy.py`, 15 sítí). Tělo je jedna souvislá síť
+z prstenců, která se v kloubech ohýbá plynule a při pádu se netrhá. Chodci jsou napůl muži a napůl ženy
+se sedmi účesy, halenkou s výstřihem, košilí, batohem a kšiltovkou. Hlavní postava nosí žlutou rozepnutou
+bundu s tmavým tričkem. Barvy určuje 16 skupin a dosavadní palety, váhy kloubů nese model. Pád ohýbá stejnou
+síť 11 kostmi, které kopírují díly fyzikální postavy. `?modely=0` a chyba vrací postavu z kódu z E135.
+Vykreslovacích volání je stejně, hráč má 543 trojúhelníků navíc. Nízká předvolba je na náměstí na 99,5 % limitu.
+Zkoušky postavy, chodců, pěšího ovládání, kola i rozpočet prošly. První verze pádu měla 12 dílů místo 11,
+zkouška chodců to zachytila a oprava síť pověsila na kost pánve.
+[Protokol](../E136.md)
+
 # E135 · Loď, presbytář a kaple katedrály z Blenderu
 
 Zbytek katedrály sv. Bartoloměje se ve střední a vyšší předvolbě kreslí podle modelu z Blenderu
