@@ -441,7 +441,8 @@ test('fyzický náraz poškodí karoserii, lehký dotyk stěny ji nepoškodí', 
         if (vehicle.impactSpeed) vehicle.applyImpact();
       }
       if (speed === 2) assert.equal(car.health, 100);
-      else assert.ok(car.health < 90 && car.health > 65, 'Stav karoserie ' + car.health);
+      // E141: zdraví ubývá o (rychlost − 3) · 3, tři takové nárazy do zdi udělají z auta vrak.
+      else assert.ok(car.health < 75 && car.health > 45, 'Stav karoserie ' + car.health);
     } finally {
       close();
     }

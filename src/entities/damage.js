@@ -4,8 +4,17 @@ import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three/webg
 const names = ['hood', 'frontBumper', 'rearBumper', 'leftDoor', 'rightDoor'];
 const vertex = new Vector3(),
   delta = new Vector3(),
-  center = new Vector3();
+  center = new Vector3(),
+  wrinkle = new Vector3();
 const bounds = new Box3();
+
+// Zmačkání karoserie (E141). Hloubka roste o 3 cm na 1 m/s změny rychlosti při nárazu: náraz do zdi
+// v 56 km/h zmačká předek asi o 45 cm (NHTSA NCAP naměřila 38 až 64 cm). Deformační zóny před přední
+// a za zadní nápravou ustoupí až o 0,85 m, kabina jen o 0,22 m, střecha při převrácení o 0,3 m.
+export const CRUSH = { threshold: 3, perSpeed: 0.03, zone: 0.85, cabin: 0.22, roof: 0.3, blend: 0.3 };
+// Jak snadno díl odpadne: nárazník po jednom nárazu s poškozením (rychlost − 3) / 9 ≥ 1, kapota a víko
+// drží pevněji, zrcátka se ulomí snadno.
+export const PANEL_STRENGTH = { frontBumper: 1, rearBumper: 1, hood: 0.6, leftDoor: 0.7, rightDoor: 0.7 };
 
 // Auta z Blenderu (E138) se před poškozením přepnou na plný model. Funkci nastaví models.js,
 // aby poškození nezáviselo na stavbě modelů.
@@ -26,6 +35,60 @@ export const enginePower = (car) => Math.min(1, Math.max(0, (car.health ?? 100) 
 export function steeringPull(car) {
   const side = (car.damage?.leftDoor ?? 0) - (car.damage?.rightDoor ?? 0);
   return side * 0.35 * Math.max(0, 1 - (car.health ?? 100) / 40);
+}
+
+/** Úbytek zdraví při nárazu danou rychlostí (změnou rychlosti v m/s). */
+export const crashHealthLoss = (speed) => Math.max(0, speed - CRUSH.threshold) * 3;
+
+/** Hloubka zmačkání v místě nárazu (m) pro změnu rychlosti speed (m/s). */
+export function crushDepth(speed) {
+  if (!(speed > CRUSH.threshold)) return 0;
+  return Math.min(CRUSH.zone, (speed - 2) * CRUSH.perSpeed);
+}
+
+/** Dosah promáčknutí: mělká prohlubeň zůstane malá, hluboké zmačkání zasáhne větší část vozu. */
+export const crushReach = (depth) => 1.2 + depth * 1.06;
+
+const smooth = (t) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
+/**
+ * Největší posun vrcholu v místě z (m, kladně dopředu). Zóny: front a rear jsou hranice deformačních
+ * zón (z > front a z < rear). Přechod mezi tuhou kabinou a zónou je plynulý (CRUSH.blend).
+ */
+export function crushLimit(z, zones, roof = false) {
+  const cabin = roof ? CRUSH.roof : CRUSH.cabin;
+  const soft = Math.max(smooth((z - zones.front) / CRUSH.blend), smooth((zones.rear - z) / CRUSH.blend));
+  return cabin + (CRUSH.zone - cabin) * soft;
+}
+
+/** Hranice deformačních zón podle rozměrů typu (délka, kapota, kufr) nebo podle obálky karoserie. */
+export function crushZones(type, box) {
+  const len = type?.len ?? box.max.z - box.min.z;
+  const mid = type ? 0 : (box.max.z + box.min.z) / 2;
+  const hood = type?.hood ?? len * 0.25,
+    trunk = Math.max(type?.trunk ?? len * 0.12, 0.45);
+  return { front: mid + len / 2 - hood - 0.1, rear: mid - len / 2 + trunk + 0.1 };
+}
+
+/**
+ * Stálý náhodný činitel vrcholu podle jeho polohy: [síla 0,7 až 1,3, směr vrásy x, y, z].
+ * Shodné vrcholy na hraně (stejná poloha) dostanou stejné číslo, takže se plech neroztrhne.
+ */
+export function crumpleNoise(x, y, z) {
+  let h =
+    Math.imul(Math.round(x * 1000), 73856093) ^
+    Math.imul(Math.round(y * 1000), 19349663) ^
+    Math.imul(Math.round(z * 1000), 83492791);
+  const next = () => {
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+    h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  };
+  return [0.7 + next() * 0.6, next() * 2 - 1, next() * 2 - 1, next() * 2 - 1];
 }
 
 function source(mesh) {
@@ -49,15 +112,21 @@ function panelBox(batches, range) {
   return bounds;
 }
 
-function deform(car, name, point, normal, amount, spawn) {
+// Zmačká všechny dávky vozu kolem bodu nárazu. Vrcholy už odpadlých dílů zůstanou v nule.
+function crumple(car, point, normal, depth) {
   const { panels, batches } = car.mesh.userData;
-  const range = panels[name],
-    mesh = batches[range.batch];
+  const body = source(batches.body);
+  if (!body.boundingBox) body.computeBoundingBox();
+  const zones = crushZones(car.type, body.boundingBox);
+  const roof = Math.abs(normal.y) > 0.7;
+  // Hluboký náraz v tuhé kabině zůstane mělký, náraz do zóny se zmačká naplno.
+  const amplitude = Math.min(depth, crushLimit(point.z, zones, roof));
+  const reach = crushReach(amplitude);
   for (const [batch, target] of Object.entries(batches)) {
     const geom = writable(target),
       positions = geom.attributes.position;
     const original = source(target).attributes.position;
-    const hidden = hiddenRanges(car, batch, name);
+    const hidden = hiddenRanges(car, batch);
     // Drobné vybavení za nárazníky má pevný tvar. U aut z Blenderu (E138) určuje pevnou část rigidDetail.
     const end =
       batch === 'detail'
@@ -66,13 +135,18 @@ function deform(car, name, point, normal, amount, spawn) {
     for (let i = 0; i < end; i++) {
       if (hidden.some((part) => i >= part.start && i < part.start + part.count)) continue;
       vertex.fromBufferAttribute(original, i);
-      const falloff = 1 - point.distanceTo(vertex) / 2.1;
+      const falloff = smooth(1 - point.distanceTo(vertex) / reach);
       if (falloff <= 0) continue;
+      const [force, wx, wy, wz] = crumpleNoise(vertex.x, vertex.y, vertex.z);
+      const push = amplitude * falloff * force;
+      // Vrása: plech se kromě směru nárazu zvlní i napříč, takže nezůstane hladká prohlubeň.
+      wrinkle.set(wx, wy, wz).addScaledVector(normal, -wrinkle.dot(normal));
       delta
         .fromBufferAttribute(positions, i)
         .sub(vertex)
-        .addScaledVector(normal, amount * falloff);
-      vertex.add(delta.clampLength(0, 0.25));
+        .addScaledVector(normal, push)
+        .addScaledVector(wrinkle, push * 0.3);
+      vertex.add(delta.clampLength(0, crushLimit(vertex.z, zones, roof)));
       if (geom.attributes.aScratch) geom.attributes.aScratch.setX(i, Math.min(1, delta.length() * 5));
       positions.setXYZ(i, vertex.x, vertex.y, vertex.z);
     }
@@ -81,38 +155,44 @@ function deform(car, name, point, normal, amount, spawn) {
     geom.computeVertexNormals();
     geom.computeBoundingSphere();
   }
-  if (car.damage[name] === 1) {
-    // Plech odpadne i se svým vybavením z dávky detailů (mřížka, kliky, lišty u aut z Blenderu).
-    const trim = range.attached?.count ? [batches[range.attached.batch], range.attached] : null;
-    if (spawn) {
-      const loose = looseGeometry(mesh.geometry, range);
-      loose.computeBoundingBox();
-      loose.boundingBox.getCenter(center);
-      const localCenter = center.clone();
-      loose.translate(-center.x, -center.y, -center.z);
-      const panel = new Mesh(loose, mesh.material);
-      if (trim) {
-        const trimGeometry = looseGeometry(trim[0].geometry, trim[1]);
-        trimGeometry.translate(-center.x, -center.y, -center.z);
-        panel.add(new Mesh(trimGeometry, trim[0].material));
-      }
-      spawn(car, panel, localCenter);
+}
+
+// Plně poškozený díl odpadne i se svým vybavením z dávky detailů (mřížka, kliky, lišty u aut z Blenderu).
+function detach(car, name, spawn) {
+  const { panels, batches } = car.mesh.userData;
+  const range = panels[name],
+    mesh = batches[range.batch];
+  const trim = range.attached?.count ? [batches[range.attached.batch], range.attached] : null;
+  writable(mesh);
+  if (trim) writable(trim[0]);
+  if (spawn) {
+    const loose = looseGeometry(mesh.geometry, range);
+    loose.computeBoundingBox();
+    loose.boundingBox.getCenter(center);
+    const localCenter = center.clone();
+    loose.translate(-center.x, -center.y, -center.z);
+    const panel = new Mesh(loose, mesh.material);
+    if (trim) {
+      const trimGeometry = looseGeometry(trim[0].geometry, trim[1]);
+      trimGeometry.translate(-center.x, -center.y, -center.z);
+      panel.add(new Mesh(trimGeometry, trim[0].material));
     }
-    for (const [target, part] of [[mesh, range], ...(trim ? [trim] : [])]) {
-      const geom = target.geometry,
-        positions = geom.attributes.position;
-      for (let i = part.start; i < part.start + part.count; i++) positions.setXYZ(i, 0, 0, 0);
-      positions.needsUpdate = true;
-      geom.computeBoundingSphere();
-    }
+    spawn(car, panel, localCenter);
+  }
+  for (const [target, part] of [[mesh, range], ...(trim ? [trim] : [])]) {
+    const geom = target.geometry,
+      positions = geom.attributes.position;
+    for (let i = part.start; i < part.start + part.count; i++) positions.setXYZ(i, 0, 0, 0);
+    positions.needsUpdate = true;
+    geom.computeBoundingSphere();
   }
 }
 
-// Úseky vrcholů dávky, které patří už odpadlým dílům (kromě právě poškozeného), i s jejich vybavením.
-function hiddenRanges(car, batch, name) {
+// Úseky vrcholů dávky, které patří už odpadlým dílům, i s jejich vybavením.
+function hiddenRanges(car, batch) {
   const ranges = [];
   for (const [key, part] of Object.entries(car.mesh.userData.panels)) {
-    if (key === name || car.damage[key] !== 1) continue;
+    if (car.damage[key] !== 1) continue;
     if (part.batch === batch) ranges.push(part);
     if (part.attached?.batch === batch && part.attached.count) ranges.push(part.attached);
   }
@@ -139,37 +219,51 @@ function looseGeometry(geom, range) {
   return loose;
 }
 
+/**
+ * Náraz změnou rychlosti speed (m/s) v bodě point (místní souřadnice vozu) ve směru normal (dovnitř).
+ * Poškodí všechny díly v dosahu podle vzdálenosti a pevnosti, zmačká karoserii a utrhne díly,
+ * jejichž poškození dosáhlo 1 (spawn dostane utržený kus jako samostatnou síť).
+ */
 export function dentCar(car, speed, point, normal, spawn) {
-  if (!car.mesh?.userData.panels || speed <= 3) return;
+  const depth = crushDepth(speed);
+  if (!car.mesh?.userData.panels || !depth) return;
   prepareDamage(car.mesh);
   const { panels, batches } = car.mesh.userData;
-  let nearest,
-    distance = Infinity;
-  for (const [name, part] of Object.entries(panels)) {
-    if (car.damage?.[name] === 1) continue;
-    const d = panelBox(batches, part).distanceToPoint(point);
-    if (d < distance) {
-      nearest = name;
-      distance = d;
-    }
-  }
-  if (!nearest || distance > 1.25) return;
   car.damage ??= {};
-  const amount = (speed - 3) / 24;
-  car.damage[nearest] = Math.min(1, (car.damage[nearest] ?? 0) + amount);
-  deform(car, nearest, point, normal, Math.min(0.45, amount * 0.5), spawn);
+  const reach = crushReach(depth),
+    gain = (speed - CRUSH.threshold) / 9;
+  const torn = [];
+  for (const [name, part] of Object.entries(panels)) {
+    if (car.damage[name] === 1) continue;
+    const share = 1 - panelBox(batches, part).distanceToPoint(point) / reach;
+    if (share <= 0) continue;
+    const level = Math.min(1, (car.damage[name] ?? 0) + gain * (PANEL_STRENGTH[name] ?? 1) * share);
+    car.damage[name] = level < 1 ? level : 0.999;
+    if (level >= 1) torn.push(name);
+  }
+  crumple(car, point, normal, depth);
+  for (const name of torn) {
+    car.damage[name] = 1;
+    detach(car, name, spawn);
+  }
 }
 
 export function restorePanels(car, saved) {
   releasePanels(car);
   car.damage = {};
-  if (Object.keys(panelLevels(saved)).length) prepareDamage(car.mesh);
+  const levels = Object.entries(panelLevels(saved)).filter(([name]) => car.mesh.userData.panels?.[name]);
+  if (levels.length) prepareDamage(car.mesh);
+  // Přepnutí na plný model vymění díly i dávky, proto se čtou až po něm.
   const { panels, batches } = car.mesh.userData;
-  for (const [name, level] of Object.entries(panelLevels(saved))) {
-    car.damage[name] = level;
+  for (const [name, level] of levels) {
+    car.damage[name] = Math.min(level, 0.999);
     const point = panelBox(batches, panels[name]).getCenter(new Vector3());
     const inward = new Vector3(-point.x, 0.6 - point.y, -point.z).normalize();
-    deform(car, name, point, inward, level * 0.4);
+    crumple(car, point, inward, level * 0.4);
+    if (level === 1) {
+      car.damage[name] = 1;
+      detach(car, name);
+    }
   }
 }
 

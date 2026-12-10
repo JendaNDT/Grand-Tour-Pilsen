@@ -1,5 +1,5 @@
 import { updateCarWheels, wheelStepSpin } from '../entities/car-wheels.js';
-import { dentCar, enginePower, steeringPull } from '../entities/damage.js';
+import { crashHealthLoss, dentCar, enginePower, steeringPull } from '../entities/damage.js';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { clamp } from '../util/math.js';
 import { BodyPose, STEP_SECONDS } from './step.js';
@@ -268,7 +268,7 @@ export class PlayerVehicle {
     if (speed <= 3) return 0;
     if (this.hasImpactPoint)
       dentCar(this.car, speed, this.impactPoint, this.impactNormal, this.physics.onCarFragment && this.spawnFragment);
-    this.car.health = Math.max(0, this.car.health - (speed - 3) * 1.5);
+    this.car.health = Math.max(0, this.car.health - crashHealthLoss(speed));
     this.impactSpeed = 0;
     this.impactBody = null;
     return speed;
