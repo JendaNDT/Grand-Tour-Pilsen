@@ -4,7 +4,21 @@ import { step, vertexColor } from 'three/tsl';
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { parts as ragdollParts } from '../physics/ragdoll.js';
-import { HAIR_STYLES, ORIGINAL_CHARACTER, stylizedPart } from './character-shape.js';
+import {
+  CHARACTER_SHADING,
+  HAIR_STYLES,
+  ORIGINAL_CHARACTER,
+  characterOcclusion,
+  stylizedPart,
+} from './character-shape.js';
+import {
+  CHARACTER_SLOTS,
+  FEMALE_HAIR,
+  MALE_HAIR,
+  characterPieces,
+  composeCharacter,
+  validCharacterModel,
+} from './character-model.js';
 import { characterPose } from './character-pose.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carPaint, carLenses } from './car-appearance.js';
@@ -781,6 +795,99 @@ const SHIRTS = [0x3d6fb0, 0xb23a2e, 0x4f8a4b, 0xe6c84a, 0x8c8c8c, 0xf2f2f2, 0x7a
 const PANTS = [0x2b3a55, 0x3a3a3a, 0x5a4a3a, 0x1f2933, 0x6a6f75].map(lin);
 let pedMat = null;
 const pedGeoCache = new Map();
+// Model postav z Blenderu (E136); bez něj, s ?modely=0 nebo s ?postava=puvodni zůstanou postavy z kódu.
+let characterModel = null;
+
+/** Nastaví model postav z Blenderu (nebo null). Volá se před vytvořením hráče a chodců. */
+export function installCharacterModel(model) {
+  characterModel = !ORIGINAL_CHARACTER && validCharacterModel(model) ? model : null;
+  pedGeoCache.clear();
+  return characterModel !== null;
+}
+
+export const characterModelActive = () => characterModel !== null;
+
+const scale = (rgb, k) => rgb.map((c) => Math.min(1, c * k));
+
+/**
+ * Podoba postavy z modelu: tělo, účes, doplněk a barvy skupin. Chodci se střídají po čtyřech:
+ * 0–3 muži, 4–7 ženy atd.; styl (variant % 4) určuje 0 krátký rukáv, 1 košili (u žen halenku
+ * s výstřihem), 2 batoh a 3 kšiltovku jako u postavy z kódu.
+ */
+export function modelLook(variant, hero = false) {
+  const colors = {
+    oci: lin(0x141416),
+    pasek: lin(0x2a211b),
+    batoh: [0.12, 0.18, 0.2],
+  };
+  let look;
+  if (hero) {
+    // Hlavní postava: žlutá rozepnutá bunda s tmavým límcem, manžetami a lemem, tmavé tričko, džíny, bílé tenisky.
+    const jacket = lin(0xf2b632);
+    look = { body: 'hrdina', hair: 'hrdina', accessory: null, female: false, style: 1 };
+    Object.assign(colors, {
+      kuze: SKIN_WIDE[0],
+      vlasy: HAIR[1],
+      vrsek: jacket,
+      rukav: jacket,
+      lem: lin(0x2b2f33),
+      tricko: lin(0x3a3f45),
+      vystrih: jacket,
+      kalhoty: lin(0x2c3e5c),
+      boty: lin(0xf4f2ee),
+      podrazka: lin(0x2a2a2a),
+      doplnek: jacket,
+    });
+  } else {
+    const female = Math.floor(variant / 4) % 2 === 1,
+      style = variant % 4,
+      hairs = female ? FEMALE_HAIR : MALE_HAIR;
+    const skin = SKIN_WIDE[variant % SKIN_WIDE.length],
+      shirt = SHIRTS[variant % SHIRTS.length],
+      shoes = SHOES[(variant >> 2) % SHOES.length];
+    look = {
+      body: female ? 'zena' : 'muz',
+      hair: hairs[Math.floor(variant / 8) % hairs.length],
+      accessory: style === 2 ? 'batoh' : style === 3 ? 'ksiltovka' : null,
+      female,
+      style,
+    };
+    Object.assign(colors, {
+      kuze: skin,
+      vlasy: HAIR[(variant >> 1) % HAIR.length],
+      vrsek: shirt,
+      rukav: style === 0 ? skin : shirt,
+      lem: style === 1 && !female ? lin(0xddd6c7) : scale(shirt, 0.82),
+      tricko: shirt,
+      vystrih: style === 1 && female ? skin : shirt,
+      kalhoty: PANTS[(variant >> 2) % PANTS.length],
+      boty: shoes[0],
+      podrazka: shoes[1],
+      doplnek: scale(shirt, 0.9),
+    });
+  }
+  colors.rty = [colors.kuze[0] * 0.82, colors.kuze[1] * 0.52, colors.kuze[2] * 0.5];
+  colors.oboci = scale(colors.vlasy, 0.8);
+  look.palette = CHARACTER_SLOTS.map((slot) => colors[slot]);
+  return look;
+}
+
+function modelShape(variant, hero) {
+  const look = modelLook(variant, hero);
+  const shade = CHARACTER_SHADING
+    ? (part, x, y, z, nx, ny, nz) => characterOcclusion(ragdollParts[part].name, x, y, z, nx, ny, nz)
+    : null;
+  const c = composeCharacter(characterModel, characterPieces(look), look.palette, shade);
+  const body = new THREE.BufferGeometry();
+  body.setAttribute('position', new THREE.BufferAttribute(c.position, 3));
+  body.setAttribute('normal', new THREE.BufferAttribute(c.normal, 3));
+  body.setAttribute('color', new THREE.BufferAttribute(c.color, 3));
+  body.setAttribute('skinIndex', new THREE.BufferAttribute(c.skinIndex, 4));
+  body.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4));
+  body.setIndex(new THREE.BufferAttribute(c.position.length / 3 > 65535 ? c.index : Uint16Array.from(c.index), 1));
+  body.computeBoundingSphere();
+  return { body, model: true, look };
+}
 
 const joints = ragdollParts.map((part) => part.joint ?? [part.x, part.y]);
 const jointIndex = new Map(ragdollParts.map((part, i) => [part.name, i]));
@@ -788,6 +895,11 @@ const jointIndex = new Map(ragdollParts.map((part, i) => [part.name, i]));
 function pedestrianShape(variant, hero) {
   const key = hero ? 'hero' : variant % 40;
   if (pedGeoCache.has(key)) return pedGeoCache.get(key);
+  if (characterModel) {
+    const geo = modelShape(key === 'hero' ? 0 : key, hero);
+    pedGeoCache.set(key, geo);
+    return geo;
+  }
   const skin = SKIN[variant % SKIN.length],
     hair = lin([0x30251e, 0x725237, 0xc6ac7d, 0x908a89][(variant >> 1) % 4]);
   const colors = {
@@ -863,7 +975,26 @@ export function makePedMesh(variant, hero = false) {
 
 export function makeFallenMesh(walkingMesh) {
   const group = new THREE.Group();
-  for (const geometry of walkingMesh.userData.geo.fallen) {
+  const geo = walkingMesh.userData.geo;
+  if (geo.model) {
+    // Model z Blenderu: jedna síť s kostmi, které při pádu kopírují díly fyzikální postavy. Prvních
+    // 11 potomků skupiny jsou kosti v pořadí dílů (falls.js je posouvá), síť je až za nimi.
+    const bones = ragdollParts.map((part) => {
+      const bone = new THREE.Bone();
+      bone.position.set(part.x, part.y, 0);
+      group.add(bone);
+      return bone;
+    });
+    const inverses = ragdollParts.map((part) => new THREE.Matrix4().makeTranslation(-part.x, -part.y, 0));
+    const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false; // kosti se pohybují ve světě, pevná mez sítě by neplatila
+    group.add(mesh);
+    group.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+    return group;
+  }
+  for (const geometry of geo.fallen) {
     const limb = new THREE.Mesh(geometry, pedMat);
     limb.castShadow = true;
     group.add(limb);

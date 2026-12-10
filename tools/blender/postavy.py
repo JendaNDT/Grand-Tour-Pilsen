@@ -129,19 +129,30 @@ class Sit:
         stena.smooth = True
         return stena
 
-    def pas(self, dolni, horni, dil, skupina, uzavrit=True):
+    def pas(self, dolni, horni, dil, skupina, uzavrit=True, rozdelit=False):
         """Čtyřúhelníky mezi dvěma obručemi se stejným počtem bodů (obě ve stejném směru obíhání).
 
-        dil a skupina mohou být funkce indexu stěny.
+        dil a skupina mohou být funkce indexu stěny. rozdelit = každý zborcený čtyřúhelník rozdělí
+        na dva trojúhelníky podél té úhlopříčky, u které se trojúhelníky méně přehnou (napojení paže).
         """
         n = len(dolni)
         for i in range(n if uzavrit else n - 1):
             j = (i + 1) % n
-            self.stena(
-                (dolni[i], dolni[j], horni[j], horni[i]),
-                dil(i) if callable(dil) else dil,
-                skupina(i) if callable(skupina) else skupina,
-            )
+            ctyri = (dolni[i], dolni[j], horni[j], horni[i])
+            d = dil(i) if callable(dil) else dil
+            s = skupina(i) if callable(skupina) else skupina
+            if not rozdelit:
+                self.stena(ctyri, d, s)
+                continue
+            a, b, c, e = (v.co for v in ctyri)
+            souhlas_ac = (b - a).cross(c - a).normalized().dot((c - a).cross(e - a).normalized())
+            souhlas_bd = (b - a).cross(e - a).normalized().dot((c - b).cross(e - b).normalized())
+            if souhlas_ac >= souhlas_bd:
+                self.stena(ctyri[:3], d, s)
+                self.stena((ctyri[0], ctyri[2], ctyri[3]), d, s)
+            else:
+                self.stena((ctyri[0], ctyri[1], ctyri[3]), d, s)
+                self.stena(ctyri[1:], d, s)
 
     def vicko(self, obruc, stred, dil, skupina, dolu=False):
         """Uzavře obruč vějířem kolem bodu stred (dolu = víčko na spodním konci)."""
@@ -379,7 +390,8 @@ def telo(druh):
             alfa = math.radians(sklon)
             u = Vector((math.sin(alfa), math.cos(alfa), 0.0))
             w = Vector((0.0, 0.0, 1.0))
-            stred = Vector((px + posun, y, 0.0))
+            # užší ženská paže by první obručí v podpaží zajela do trupu, proto začíná o kousek dál od osy
+            stred = Vector((px + posun + (0.008 if zena and i == 0 else 0.0), y, 0.0))
             body = []
             for f in UHLY_PAZE:
                 b = stred + u * (ru * meritko * math.cos(f)) + w * (rw * meritko * math.sin(f))
@@ -389,6 +401,8 @@ def telo(druh):
             sit.vahy(nova, a + str(s), b and (b if b == 'hrudnik' else b + str(s)), w)
             horni = PAZE[i - 1][0] if i else 1.42
             dil = ('paze' if (y + horni) / 2 >= LOKET else 'predlokti') + str(s)
+            if i == 0:
+                dil = 'hrudnik'  # napojení paže vychází z otvoru v trupu, proto patří k hrudníku
             if (y + horni) / 2 >= RUKAV_KRATKY:
                 skupina = 'vrsek'
             elif druh == 'hrdina' and i == len(PAZE) - 1:
@@ -396,9 +410,9 @@ def telo(druh):
             else:
                 skupina = 'rukav'
             if s == 1:
-                sit.pas(nova, predchozi, dil, skupina)
+                sit.pas(nova, predchozi, dil, skupina, rozdelit=i == 0)
             else:
-                sit.pas(predchozi, nova, dil, skupina)
+                sit.pas(predchozi, nova, dil, skupina, rozdelit=i == 0)
             predchozi = nova
         y = PAZE[-1][0]
         konec = sit.bod(s * (px + PAZE[-1][1]), y - 0.012, 0.0)
@@ -811,7 +825,7 @@ def batoh(druh):
                 if i == 2:
                     body.append((x + dx, y + dn, z))
                 else:
-                    body.append((x + dx, y, z + math.copysign(dn, z)))
+                    body.append((x + dx, y, z + dn * math.copysign(1.0, z)))
             prsteny.append(obruc(sit, body))
         for d, h in zip(prsteny, prsteny[1:]):
             sit.pas(d, h, 'hrudnik', 'batoh')

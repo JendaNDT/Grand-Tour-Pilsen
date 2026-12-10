@@ -38,7 +38,7 @@ import { GameAudio } from './audio.js';
 import { GameClock, parseDay } from './clock.js';
 import { roadWear } from '../world/road-surface.js';
 import { TrafficRhythm } from './traffic-rhythm.js';
-import { CAR_TYPES } from '../entities/models.js';
+import { CAR_TYPES, installCharacterModel } from '../entities/models.js';
 import { restorePanels } from '../entities/damage.js';
 import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
@@ -144,6 +144,8 @@ export function initPopulation(game, data, physics) {
   game.sunBeamsEnabled = true;
   game.atmosphereFxEnabled = true;
   game.fullscreenEnabled = true;
+  // Model postav z Blenderu (E136) musí být nastavený dřív, než vznikne hráč a chodci.
+  installCharacterModel(data.characterModel ?? null);
   game.player = new Player(game.scene, game.world, physics, game.colliders);
   // vrtulníky: heliporty z mapy (FN Lochotín, pivovar, Bory) a jeden na náměstí Republiky
   game.helis = HELI_SITES.map((site, i) => {
