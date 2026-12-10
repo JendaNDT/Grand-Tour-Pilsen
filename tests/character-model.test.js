@@ -263,31 +263,36 @@ test('s modelem má chodec jednu síť s kostmi a pád ji ohýbá stejnými 11 k
   assert.ok(bent > 200, `ohnutých bodů ${bent}`);
 
   const fall = makeFallenMesh(walker);
-  assert.equal(fall.children.length, parts.length + 1);
-  fall.children.slice(0, parts.length).forEach((bone, i) => {
+  assert.equal(fall.children.length, parts.length);
+  fall.children.forEach((bone, i) => {
     assert.ok(bone.isBone);
     assert.deepEqual(bone.position.toArray(), [parts[i].x, parts[i].y, 0]);
   });
-  const skinned = fall.children[parts.length];
+  const skinned = fall.children[0].children[0];
   assert.ok(skinned.isSkinnedMesh);
   assert.equal(skinned.geometry, geometry);
+  const world = (i) =>
+    skinned.applyBoneTransform(i, new Vector3().fromBufferAttribute(position, i)).applyMatrix4(skinned.matrixWorld);
   fall.updateMatrixWorld(true);
   for (const i of [0, 400, 900, position.count - 1]) {
     const rest = new Vector3().fromBufferAttribute(position, i);
-    assert.ok(skinned.applyBoneTransform(i, rest.clone()).distanceTo(rest) < 1e-6, 'klidová poloha');
+    assert.ok(world(i).distanceTo(rest) < 1e-6, 'klidová poloha');
   }
-  // posunutá hlava při pádu nese body hlavy
+  // posunutá pánev ani hlava neposune síť navíc: body hlavy jdou jen s hlavou
   const head = partIndex.get('hlava');
+  fall.children[0].position.x += 0.3;
   fall.children[head].position.y += 0.5;
   fall.updateMatrixWorld(true);
   const skinIndex = geometry.attributes.skinIndex,
     skinWeight = geometry.attributes.skinWeight;
-  for (let i = 0; i < position.count; i++)
+  let checked = 0;
+  for (let i = 0; i < position.count && checked < 20; i++)
     if (skinIndex.getX(i) === head && skinWeight.getX(i) === 1) {
       const rest = new Vector3().fromBufferAttribute(position, i);
-      assert.ok(Math.abs(skinned.applyBoneTransform(i, rest.clone()).y - rest.y - 0.5) < 1e-6);
-      break;
+      assert.ok(world(i).distanceTo(rest.clone().setY(rest.y + 0.5)) < 1e-5, 'bod hlavy');
+      checked++;
     }
+  assert.equal(checked, 20);
 
   assert.equal(installCharacterModel(null), false);
   assert.ok(!characterModelActive());

@@ -977,8 +977,9 @@ export function makeFallenMesh(walkingMesh) {
   const group = new THREE.Group();
   const geo = walkingMesh.userData.geo;
   if (geo.model) {
-    // Model z Blenderu: jedna síť s kostmi, které při pádu kopírují díly fyzikální postavy. Prvních
-    // 11 potomků skupiny jsou kosti v pořadí dílů (falls.js je posouvá), síť je až za nimi.
+    // Model z Blenderu: jedna síť s kostmi, které při pádu kopírují díly fyzikální postavy. Potomci
+    // skupiny jsou jako u postavy z kódu jen díly v pořadí ragdoll.js (falls.js je posouvá), tady kosti.
+    // Síť visí na kosti pánve; v režimu attached se její vlastní poloha při ohýbání odečte.
     const bones = ragdollParts.map((part) => {
       const bone = new THREE.Bone();
       bone.position.set(part.x, part.y, 0);
@@ -989,7 +990,7 @@ export function makeFallenMesh(walkingMesh) {
     const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
     mesh.castShadow = true;
     mesh.frustumCulled = false; // kosti se pohybují ve světě, pevná mez sítě by neplatila
-    group.add(mesh);
+    bones[0].add(mesh);
     group.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
     return group;

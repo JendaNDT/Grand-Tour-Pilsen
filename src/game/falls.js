@@ -53,9 +53,8 @@ export class Falls {
         rise.time += dt;
         const t = Math.min(1, rise.time / 0.35);
         const blend = t * t * (3 - 2 * t);
-        for (let i = 0; i < parts.length; i++) {
-          const part = parts[i],
-            limb = mesh.children[i];
+        for (const [i, limb] of mesh.children.entries()) {
+          const part = parts[i];
           this.target.set(actor.x + rise.cos * part.x, rise.floor + part.y, actor.z - rise.sin * part.x);
           limb.position.lerpVectors(rise.from[i].position, this.target, blend);
           limb.quaternion.slerpQuaternions(rise.from[i].rotation, rise.rotation, blend);
@@ -75,10 +74,7 @@ export class Falls {
           cos: Math.cos(actor.yaw),
           sin: Math.sin(actor.yaw),
           rotation: new Quaternion(0, Math.sin(actor.yaw / 2), 0, Math.cos(actor.yaw / 2)),
-          // Prvních parts.length potomků jsou díly (u modelu z Blenderu kosti, za nimi je síť).
-          from: mesh.children
-            .slice(0, parts.length)
-            .map((limb) => ({ position: limb.position.clone(), rotation: limb.quaternion.clone() })),
+          from: mesh.children.map((limb) => ({ position: limb.position.clone(), rotation: limb.quaternion.clone() })),
         };
         doll.dispose();
       }
