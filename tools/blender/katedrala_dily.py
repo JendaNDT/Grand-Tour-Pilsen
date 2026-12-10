@@ -27,7 +27,7 @@ INKOUST = {
     'zlato': 6,
     'zelezo': 7,
 }
-GLYF = {'kruzba': 70, 'zaluzie': 372}
+GLYF = {'kruzba': 70, 'kruzba-velka': 221, 'zaluzie': 372, 'dvere': 523}
 
 
 # --- Pravidla souřadnic atlasu (bod p a normála n v místních souřadnicích s, t, h) ----------------------
@@ -185,11 +185,12 @@ class Dil:
                 hrany.append(self.bm.edges.new((v, vrcholy[(i + 1) % len(vrcholy)])))
         vysledek = bmesh.ops.triangle_fill(self.bm, use_beauty=True, use_dissolve=False, edges=hrany)
         index = self._pravidlo(pravidlo)
-        for prvek in vysledek['geom']:
-            if isinstance(prvek, bmesh.types.BMFace):
-                prvek[self.vrstva] = index
-                prvek.smooth = False
-                self._otoc(prvek, ven)
+        plochy = [prvek for prvek in vysledek['geom'] if isinstance(prvek, bmesh.types.BMFace)]
+        for prvek in plochy:
+            prvek[self.vrstva] = index
+            prvek.smooth = False
+            self._otoc(prvek, ven)
+        return plochy
 
     def objekt(self, material):
         bm = self.bm

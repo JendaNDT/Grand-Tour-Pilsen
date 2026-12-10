@@ -3996,6 +3996,11 @@
       "fingerprint": "16add51f",
       "sha256": "6d3ec13fb2d9261aa08f727f1717f454a029d2e4b788c96eb2f908431ccb2273"
     },
+    "models/landmarks/lod-katedraly.glb": {
+      "bytes": 239260,
+      "fingerprint": "3bf81790",
+      "sha256": "c62978d1bea6b3e1067923d0faa3e387993a7ea2e5c910145fe53a2874c9246d"
+    },
     "models/landmarks/vez-katedraly.glb": {
       "bytes": 129608,
       "fingerprint": "0cf424c2",
