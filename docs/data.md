@@ -118,3 +118,17 @@ blender --background --python tools/blender/vez_katedraly.py -- --glb public/mod
 Atlas v PNG vznikne vykreslením `cathedral.svg` (3 072 × 2 048 px), náhledy bez něj dostanou jednolitou
 barvu kamene. Pevné pořadí bajtů zajišťuje společný modul `tools/blender/glb_kanon.py`, shodu hlídá
 `tests/test_vez_katedraly.py`. [Protokol E134](E134.md)
+
+Loď, presbytář, kaple a přístavky (`public/models/landmarks/lod-katedraly.glb`) sestavuje skript
+`tools/blender/lod_katedraly.py` ve stejných souřadnicích. Díly společné s věží (pilíře, okna, římsy, zápis
+atlasu) jsou v `tools/blender/katedrala_dily.py`. Náhledy ukážou model s věží a s měřenou katedrálou kolem:
+
+```bash
+blender --background --python tools/blender/lod_katedraly.py -- --glb public/models/landmarks/lod-katedraly.glb \
+  --nahledy data-raw/nahledy-lodi --vez public/models/landmarks/vez-katedraly.glb \
+  --predloha data-raw/katedrala-bez-veze.obj --atlas data-raw/atlas-katedraly.png
+```
+
+Zeď s okny se po vyplnění kontroluje plochou a okno, které se nevejde mezi pilíře, sestavení zastaví.
+Shodu bajtů hlídá `tests/test_lod_katedraly.py`. Hra kontroluje meze modelu v `src/world/cathedral-nave.js`.
+[Protokol E135](E135.md)
