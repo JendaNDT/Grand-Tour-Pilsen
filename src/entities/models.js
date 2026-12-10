@@ -24,6 +24,7 @@ import {
 } from './character-model.js';
 import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
+import { onCarDamage } from './damage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carPaint, carLenses } from './car-appearance.js';
 import { PARAMS, QUALITY } from '../config.js';
@@ -743,9 +744,9 @@ export function setCarAppearanceQuality(group) {
 }
 
 // ------------------------------------------------------ auta z Blenderu ----
-// Model aut z Blenderu (E138). Bez něj, s ?modely=0, s ?auta=puvodni a ve vzhledu „puvodni“
-// zůstanou auta z kódu.
-const ORIGINAL_CARS = PARAMS.get('auta') === 'puvodni';
+// Model aut z Blenderu (E138). Bez něj, s ?modely=0, ?auta=puvodni, ?obraz=puvodni a ve vzhledu
+// „puvodni“ zůstanou auta z kódu.
+const ORIGINAL_CARS = PARAMS.get('auta') === 'puvodni' || PARAMS.get('obraz') === 'puvodni';
 let carModel = null;
 const carModelGeo = new Map();
 
@@ -825,6 +826,12 @@ export function setCarLevel(group, level) {
   state.level = level;
   return true;
 }
+
+/** Poškozené auto zůstane v plném modelu (na nízké předvolbě v lehkém). Volá se před promáčknutím. */
+export function fullCarForDamage(group) {
+  if (QUALITY.name !== 'low') setCarLevel(group, 'plna');
+}
+onCarDamage(fullCarForDamage);
 
 // Majáky policie zakryjí část rampy z modelu, jinak sedí nad střechou jako u aut z kódu.
 const barBeaconGeo = new Map();

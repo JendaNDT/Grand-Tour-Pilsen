@@ -7,6 +7,13 @@ const vertex = new Vector3(),
   center = new Vector3();
 const bounds = new Box3();
 
+// Auta z Blenderu (E138) se před poškozením přepnou na plný model. Funkci nastaví models.js,
+// aby poškození nezáviselo na stavbě modelů.
+let prepareDamage = () => {};
+export function onCarDamage(prepare) {
+  prepareDamage = prepare;
+}
+
 export function panelLevels(saved) {
   const levels = {};
   for (const name of names) {
@@ -134,6 +141,7 @@ function looseGeometry(geom, range) {
 
 export function dentCar(car, speed, point, normal, spawn) {
   if (!car.mesh?.userData.panels || speed <= 3) return;
+  prepareDamage(car.mesh);
   const { panels, batches } = car.mesh.userData;
   let nearest,
     distance = Infinity;
@@ -155,6 +163,7 @@ export function dentCar(car, speed, point, normal, spawn) {
 export function restorePanels(car, saved) {
   releasePanels(car);
   car.damage = {};
+  if (Object.keys(panelLevels(saved)).length) prepareDamage(car.mesh);
   const { panels, batches } = car.mesh.userData;
   for (const [name, level] of Object.entries(panelLevels(saved))) {
     car.damage[name] = level;

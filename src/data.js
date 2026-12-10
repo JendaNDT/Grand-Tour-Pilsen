@@ -421,8 +421,8 @@ export async function loadAll(onProgress, request = fetch, options = {}) {
     (name === 'roadSurfaces' && searchParam('povrchy') === '0') ||
     // ?modely=0 modely z Blenderu nenačte: přístřešky zůstanou z kvádrů, postavy a auta z kódu.
     (['shelterModel', 'characterModel', 'carModel'].includes(name) && searchParam('modely') === '0') ||
-    // ?auta=puvodni model aut (E138) nenačte.
-    (name === 'carModel' && searchParam('auta') === 'puvodni') ||
+    // ?auta=puvodni a ?obraz=puvodni model aut (E138) nenačtou.
+    (name === 'carModel' && (searchParam('auta') === 'puvodni' || searchParam('obraz') === 'puvodni')) ||
     // ?stromy=puvodni a ?obraz=puvodni vrstvu stromů podle výšky (E113) nenačtou, nízká předvolba ji odloží.
     (name === 'canopyTrees' && !canopyNow);
   const totalSize = FILES.reduce((s, [name, , size]) => s + (skipped(name) ? 0 : size), 0);

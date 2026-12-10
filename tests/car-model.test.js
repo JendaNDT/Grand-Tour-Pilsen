@@ -242,6 +242,37 @@ test('auto z modelu přepíná úrovně, promáčkne se a odpadlé dveře vezmou
   }
 });
 
+test('vzdálené auto se při nárazu i po obnovení uložené hry přepne na plný model', () => {
+  assert.equal(installCarModel(model), true);
+  try {
+    const mesh = makeCarMesh('sedan', 0x335577);
+    const car = { mesh, damage: {} };
+    assert.equal(setCarLevel(mesh, 'lehka'), true);
+    dentCar(car, 20, new Vector3(0, 0.6, 2.4), new Vector3(0, 0, -1));
+    assert.ok(car.damage.frontBumper > 0);
+    assert.equal(mesh.userData.carModel.level, 'plna');
+    assert.equal(
+      mesh.userData.batches.body.userData.undamaged.index.count,
+      composeCar(model, 'sedan', 'plna').body.index.length,
+    );
+    restorePanels(car, {});
+    assert.equal(setCarLevel(mesh, 'lehka'), true);
+    // uložené poškození (garáž) obnoví plný model s promáčklou kapotou
+    restorePanels(car, { hood: 0.6 });
+    assert.equal(mesh.userData.carModel.level, 'plna');
+    assert.equal(car.damage.hood, 0.6);
+    restorePanels(car, {});
+    // nízká předvolba zůstane u lehkého modelu i po nárazu
+    applyQualityProfile('low');
+    const low = makeCarMesh('sedan', 0x335577);
+    dentCar({ mesh: low, damage: {} }, 20, new Vector3(0, 0.6, 2.4), new Vector3(0, 0, -1));
+    assert.equal(low.userData.carModel.level, 'lehka');
+  } finally {
+    highQuality();
+    installCarModel(null);
+  }
+});
+
 function countTriangles(index, { start, count }) {
   let n = 0;
   for (let k = 0; k < index.length; k += 3) if (index[k] >= start && index[k] < start + count) n++;

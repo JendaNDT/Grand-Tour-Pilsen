@@ -147,3 +147,19 @@ nese v první souřadnici textury barevnou skupinu a díl fyzikální postavy, v
 kosti. Hra z nich skládá postavu a barví ji paletou chodce (`src/entities/character-model.js`). Volba
 `--nahledy` vykreslí čtyři pohledy na osm ukázkových postav, `--blend` uloží scénu. Shodu bajtů a rozpočet
 trojúhelníků hlídá `tests/test_postavy.py`, tvar a váhy `tests/character-model.test.js`. [Protokol E136](E136.md)
+
+Osobní auta (`public/models/auta.glb`) sestavuje skript `tools/blender/auta.py`:
+
+```bash
+blender --background --python tools/blender/auta.py -- --glb public/models/auta.glb --nahledy data-raw/nahledy-aut
+```
+
+Soubor obsahuje 32 sítí: pro sedm typů (`hatch`, `sedan`, `kombi`, `suv`, `van`, `sport`, `pickup`) karoserii
+a kolo v plné a lehké úrovni (`{typ}-plna`, `{typ}-lehka-kolo` atd.) a doplňky `taxi-…` a `policie-…`.
+Souřadnice jsou souřadnice vozu ve hře (x do strany, y nahoru, z k přídi, počátek na zemi uprostřed vozu),
+kolo má vnější stranu k +x. Každý vrchol nese v souřadnici textury barevnou skupinu (lak, sklo, světla, disk…)
+a díl poškození (karoserie, kapota, dveře, nárazníky, jejich vybavení, detail a směrovky) jako celá čísla
+v 16 bitech. Rozměry typů jsou v tabulkách `ROZMERY` a `VZHLED` na začátku skriptu, tvary světel v `SVETLOMETY` a `KONCOVA`,
+vzory disků v `DISKY`. Volba `--uroven lehka` ukáže v náhledech lehkou úroveň, `--pohledy 1-,4-0` vybere
+jen některé náhledy. Shodu bajtů, rozměry a rozpočet hlídá `tests/test_auta.py`, skládání ve hře
+`tests/car-model.test.js`. [Protokol E138](E138.md)
