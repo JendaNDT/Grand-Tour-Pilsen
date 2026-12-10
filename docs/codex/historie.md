@@ -1,3 +1,16 @@
+# E135 · Loď, presbytář a kaple katedrály z Blenderu
+
+Zbytek katedrály sv. Bartoloměje se ve střední a vyšší předvolbě kreslí podle modelu z Blenderu
+(`tools/blender/lod_katedraly.py`, 5 865 trojúhelníků): loď, presbytář, Šternberská kaple, sakristie, jižní
+předsíň, severní přístavek, schodišťová věžička a všechny střechy. Zdi mají sokl a římsy, okna jsou zapuštěná,
+pilíře ustupují ve stupních a nesou fiály, střechy mají přesah, vikýře a sanktusníky. Půdorysy a výšky jsou
+z vodorovných řezů a rovin městského měření, tvary podle fotografií z Wikimedia Commons. Společné díly s věží
+jsou v `katedrala_dily.py`. Věž a loď se načítají každá zvlášť. Nízká předvolba, `?modely=0` a chyba kreslí
+loď jako v E134, bit po bitu stejně. Vykreslovacích volání je stejně, trojúhelníků na náměstí +2,0 % proti
+referenci. Zkoušky památek (28 z 28) i rozpočet všech předvoleb prošly. Hlavní portál je podle měřeného
+výklenku užší než dřívější kresba a jeho šířku je dobré ověřit podle fotografie.
+[Protokol](../E135.md)
+
 # E134 · Věž katedrály z Blenderu
 
 Hlavní věž katedrály sv. Bartoloměje se ve střední a vyšší předvolbě kreslí podle modelu z Blenderu
