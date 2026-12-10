@@ -4011,6 +4011,11 @@
       "fingerprint": "0cf424c2",
       "sha256": "757f726ad84943ddda79f747e35cb03f27cecd210b9e02822244b1729f887c83"
     },
+    "models/mhd.glb": {
+      "bytes": 894932,
+      "fingerprint": "c86a80f3",
+      "sha256": "ac5f9431e093c4abb196f1d3ab258dda468223fe63245feb835bcbbc89b6f3a0"
+    },
     "models/postavy.glb": {
       "bytes": 274852,
       "fingerprint": "9ba00a55",
