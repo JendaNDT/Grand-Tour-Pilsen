@@ -4,6 +4,7 @@ import {
   ARTICULATED_CABIN,
   BUS_CABIN,
   TATRA_CABIN,
+  TROLLEY_CABIN,
   boardingDoor,
   CABIN_DOORS,
   TramCabin,
@@ -81,6 +82,64 @@ test('cestující v autobusu projde ke všem třem dveřím a nemůže vkročit 
   cabin.x = 0;
   for (let i = 0; i < 45; i++) cabin.walk(1 / 60, 1, 0);
   assert.ok(cabin.x > 0.6 && cabin.x <= 0.68);
+});
+
+test('trolejbus 26Tr má délku, troje dveře a nápravy podle výkresu výrobce', () => {
+  // Výkres boku z produktového listu: vůz 12,0 m = 1 444 bodů obrazu, střed v bodě 914, čelo vpravo.
+  const metres = (px) => ((px - 914) * 12) / 1444;
+  const [section] = TROLLEY_CABIN;
+  assert.equal(section.length, 12);
+  const drawn = { doors: [1501.5, 979.5, 403.5], wheelWells: [1311.5, 602] };
+  for (const key of ['doors', 'wheelWells']) {
+    assert.equal(section[key].length, drawn[key].length, key);
+    section[key].forEach((z, i) => assert.ok(Math.abs(z - metres(drawn[key][i])) < 0.05, key + ' ' + z));
+  }
+  // Otvor dveří (1,2 m) ani sedadlo neleží na podběhu kola (poloměr 0,54 m).
+  for (const door of section.doors) {
+    assert.ok(
+      section.wheelWells.every((axle) => Math.abs(door - axle) > 0.6 + 0.54),
+      door,
+    );
+    for (const seat of section.seats.filter((s) => s.x < 0)) assert.ok(Math.abs(seat.z - door) > 0.6 + 0.47, seat.z);
+  }
+  // Nad každým kolem je na obou stranách zvýšené sedadlo, naproti prostředním dveřím volná plocha.
+  for (const axle of section.wheelWells)
+    for (const side of [-1, 1]) assert.ok(section.seats.some((s) => s.x * side > 0 && Math.abs(s.z - axle) < 0.78));
+  assert.ok(!section.seats.some((s) => s.x > 0 && Math.abs(s.z - section.doors[1]) < 1.2));
+  assert.equal(section.seats.length, 10);
+});
+
+test('cestující v trolejbusu dojde ke všem sedadlům, vystoupí každými dveřmi a nevkročí do podběhu', () => {
+  const [section] = TROLLEY_CABIN;
+  const cabin = new TramCabin(section.doors[0], {}, TROLLEY_CABIN);
+  const walkTo = (z) => {
+    cabin.x = 0;
+    for (let i = 0; i < 600 && cabin.z > z + 0.03; i++) cabin.walk(1 / 60, 0, 1);
+    assert.ok(Math.abs(cabin.z - z) < 0.06, 'ulička k ' + z);
+  };
+  for (const z of section.doors) {
+    walkTo(z);
+    for (let i = 0; i < 25; i++) cabin.walk(1 / 60, -1, 0);
+    assert.equal(cabin.door, z);
+    assert.equal(cabin.action, 'Vystoupit');
+  }
+  cabin.z = section.doors[0];
+  for (const seat of [...section.seats].sort((a, b) => b.z - a.z || a.x - b.x)) {
+    walkTo(seat.z);
+    for (let i = 0; i < 20; i++) cabin.walk(1 / 60, Math.sign(seat.x), 0);
+    assert.equal(cabin.nearbySeat(), seat, seat.x + ' ' + seat.z);
+  }
+  // Ulička vede od kabiny řidiče až k zadní plošině.
+  walkTo(section.min);
+  for (let i = 0; i < 60; i++) cabin.walk(1 / 60, 0, 1);
+  assert.ok(Math.abs(cabin.z - section.min) < 0.04);
+  // Před sedadlem nad předním kolem zůstává kus podběhu volný; zadní podběh celý kryjí sedadla.
+  for (const side of [-1, 1]) {
+    cabin.z = section.wheelWells[0] + 0.55;
+    cabin.x = 0;
+    for (let i = 0; i < 45; i++) cabin.walk(1 / 60, side, 0);
+    assert.ok(Math.abs(cabin.x) > 0.6 && Math.abs(cabin.x) <= 0.68, 'podběh ' + side + ' ' + cabin.x);
+  }
 });
 
 test('každý vůz spřažené Tatry má vlastní uličku zakončenou stěnou', () => {

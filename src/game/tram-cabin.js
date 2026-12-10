@@ -27,14 +27,20 @@ export const BUS_CABIN = [
   },
 ];
 
+// Škoda 26Tr podle výkresu boku v produktovém listu výrobce (E140): troje dveře, krátký převis vpředu.
+// Na straně dveří (x < 0) jsou sedadla jen mezi dveřmi, naproti prostředním dveřím je volná plocha
+// a na druhé straně sedadlo na zadní plošině.
 export const TROLLEY_CABIN = [
   {
-    length: 11.8,
-    doors: [3.9, -1.5],
-    wheelWells: [2.52, -3.36],
-    min: -5,
+    length: 12,
+    doors: [4.88, 0.54, -4.24],
+    wheelWells: [3.3, -2.59],
+    min: -5.1,
     max: 4.96,
-    seats: [-4.35, -3.18, -0.25, 0.94, 2.19].flatMap((z) => [-0.81, 0.81].map((x) => ({ x, z }))),
+    seats: [
+      ...[-3.0, -1.9, -0.75, 1.95, 3.1].map((z) => ({ x: -0.81, z })),
+      ...[-4.6, -3.0, -1.9, 1.95, 3.1].map((z) => ({ x: 0.81, z })),
+    ],
   },
 ];
 

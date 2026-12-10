@@ -294,7 +294,7 @@ test('pohled ve voze z modelu sleduje sníženou podlahu Tatry a vyšší sedadl
     assert.ok(Math.abs(lift - previous) < 0.03, z);
     previous = lift;
   }
-  const wheels = { bus: [3.3, -2.6], trolejbus: [2.52, -3.36] };
+  const wheels = { bus: [3.3, -2.6], trolejbus: [3.3, -2.59] };
   for (const [name, make, { seats }] of VEHICLES) {
     assert.ok(seats.length >= 8, name);
     for (const seat of seats) {

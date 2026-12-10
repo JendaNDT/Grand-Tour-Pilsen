@@ -601,6 +601,8 @@ function trolleyEquipment(parts) {
       }
     }
   const roof = TROLLEY.roof;
+  // Lana sběračů vedou k navíječům na zadní stěně.
+  const rear = -TROLLEY_SECTION.length / 2;
   parts.box(1.68, 0.33, 2.6, 0, roof + 0.17, 3.02, WHITE, 0.88, 0.9);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
@@ -614,12 +616,12 @@ function trolleyEquipment(parts) {
     }
     parts.box(0.34, 0.13, 1.46, x, roof + 0.25, 0.25, METAL, 0.91);
     parts.box(0.25, 0.21, 0.42, x, roof + 0.38, 0.52, DARK);
-    trolleyRod(parts, x, roof + 0.43, 0.52, tipX, 5.36, -5.84, 0.066, 0.036, METAL);
+    trolleyRod(parts, x, roof + 0.43, 0.52, tipX, 5.36, rear + 0.06, 0.066, 0.036, METAL);
     trolleyRod(parts, x, roof + 0.31, -0.39, x, roof + 0.85, -0.93, 0.078, 0.052, DARK);
-    parts.box(0.095, 0.09, 0.4, tipX, 5.39, -5.91, DARK, 0.78);
+    parts.box(0.095, 0.09, 0.4, tipX, 5.39, rear - 0.01, DARK, 0.78);
     const reelX = side * 0.63;
-    parts.box(0.31, 0.36, 0.14, reelX, 1.55, -5.9, METAL, 0.88);
-    trolleyRod(parts, tipX, 5.35, -6.04, reelX, 1.64, -5.98, 0.017, 0.017, DARK);
+    parts.box(0.31, 0.36, 0.14, reelX, 1.55, rear, METAL, 0.88);
+    trolleyRod(parts, tipX, 5.35, rear - 0.14, reelX, 1.64, rear - 0.08, 0.017, 0.017, DARK);
   }
 }
 
