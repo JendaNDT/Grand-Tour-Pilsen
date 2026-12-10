@@ -19,24 +19,46 @@ Zadání: [E139](E139.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `766c348`
 
     | Vůz | Plná | Lehká |
     | --- | --- | --- |
-    | Články 40T (přední, střední, zadní) | 2 548, 1 702, 2 434 | 818, 588, 770 (954, 1 004, 954) |
+    | Články 40T (přední, střední, zadní) | 2 548, 1 702, 2 510 | 818, 588, 818 (954, 1 004, 954) |
     | Vůz Tatry | 4 802 | 1 692 (2 328) |
     | Autobus | 4 364 | 1 260 (1 326) |
     | Trolejbus | 4 393 | 1 475 (2 276) |
 
   - Délka, šířka i výška jsou do 3 cm od dnešních vozů. Výš sahají jen izolátory sběračů (o 8 až 10 cm)
-    a tyče trolejbusu, do strany a dopředu zrcátka (u autobusu o 19 cm). Zadní článek 40T nemá zrcátka,
-    protože plzeňské 40T jezdí jen jedním směrem. Podvozky 40T mají rozvor 1,8 m (dnes 1,16 m),
-    jejich středy zůstaly.
+    a tyče trolejbusu, do strany a dopředu zrcátka (u autobusu o 19 cm). Podvozky 40T mají rozvor
+    1,8 m (dnes 1,16 m), jejich středy zůstaly.
+  - Oprava v kroku 3: plzeňská 40T je obousměrná (kabiny na obou koncích, dveře na obou bocích; brožura
+    Škoda ForCity Smart Plzeň, Seznam Zprávy, Railway Supply). Zadní článek proto dostal zrcátka také;
+    dřívější tvrzení o jednosměrném voze bylo chybné.
   - Test `tests/test_mhd.py`: sítě, skupiny, počty, rozměry, otvory dveří a zakrytí zavřenými křídly
     (paprsky), kola a podvozky na místech z `tram-cabin.js`, cedule těsně před čelem a bokem, světla
     na obou koncích a stranách, opakované sestavení bit po bitu.
   - Náhledy z Blenderu (čela, boky, zádě) prohlédnuté: 40T, Tatra, SOR NS 12 i 26Tr odpovídají předlohám.
 
+- **Krok 3:** interiéry v Blenderu, sítě `vuz-interier` (díly interiér, okna, stropní světla).
+  - Podlaha ve výšce dnešních vozů (40T 0,36 m, autobusy 0,34 m, Tatra 0,82 m se sníženou částí
+    0,45 m a schodem 0,635 m uprostřed), boční stěny s ostěním a skly oken, příčky, strop se dvěma pásy
+    světel, madla na držácích, visací displeje u dveří, tyče se zastávkovými tlačítky.
+  - Sedadla na místech z `tram-cabin.js` (x ±0,81 m, čelem dopředu); v autobusech nad koly na krytu
+    kola (sedák 1,1 m). Podesty nad podvozky 40T, kryty kol autobusů, plošina vzadu.
+  - Konce: stěna kabiny řidiče s dveřmi a okénkem (40T, Tatra), průchod do kloubu (40T), zadní stěna
+    s oknem (Tatra, autobusy), stanoviště řidiče autobusu s palubní deskou a přepážkou.
+  - Bok Tatry nad podvozky sahá níž (0,80 m místo 0,84 m), aby podlaha vozu nevyčnívala.
+  - Trojúhelníky interiéru (při svezení s plným vnějškem a křídly, limit 9 000): 40T 1 126, 1 452,
+    1 126 (3 674, 3 154, 3 636), Tatra 1 910 (6 712), autobus 1 389 (5 753), trolejbus 1 382 (5 775).
+    GLB má 1,35 MB (limit 1,5 MB).
+  - Nové testy: podlaha a volno nad hlavou všude, kudy hráč chodí; sedadla na místech a ve výšce;
+    stěny z uličky (stěna nebo sklo, víc než polovina skla); stropní světla; interiér nevyčnívá
+    z karoserie (paprsky z krajních bodů ven).
+  - Náhledy zevnitř (40T přední a střední článek, sedadla, Tatra, autobus, trolejbus) prohlédnuté.
+
 ## Zbývá
 
-3. Interiéry v Blenderu (do GLB se vejde ještě asi 600 kB, interiéry musí být úsporné).
 4. Načtení modelu ve hře a testy v Node.
+   - Při svezení plný vnějšek a síť `vuz-interier`; měch mezi články s podlahou 0,36 m (dnešní má
+     0,475 m).
+   - Výška pohledu vsedě podle výšky sedáku (sedadla nad koly autobusu jsou výš), u Tatry vestoje
+     podle podlahy (v nízké části je dnes oko 2 m nad podlahou).
 5. Zkoušky v prohlížeči, rozpočet, výkon a snímky.
 6. Protokol, README, „O hře“ a historie.
 
@@ -45,6 +67,10 @@ Zadání: [E139](E139.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `766c348`
 - Trolejbus má ve hře dvoje dveře, skutečný 26Tr troje. Polohy dveří se v etapě nemění (mimo rozsah).
 
 ## Poslední zkoušky
+
+- Krok 3: `npm test` 931/931, `npm run build` v pořádku, `npm run test:python` 95 testů (7 přeskočeno bez
+  Blenderu), `tests/test_mhd.py` s `BLENDER_PYTHON` 13/13 včetně opakovaného sestavení, `npm run lint`
+  a `npm run format:check` bez nálezů. Manifest grafiky obnoven.
 
 - Krok 2: `npm test` 931/931, `npm run build` v pořádku, `npm run test:python` 91 testů (7 přeskočeno bez
   Blenderu), `tests/test_mhd.py` s `BLENDER_PYTHON` 9/9 včetně opakovaného sestavení, `npm run lint`

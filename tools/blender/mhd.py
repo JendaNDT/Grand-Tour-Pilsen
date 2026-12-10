@@ -520,6 +520,7 @@ class Stavba:
         self.odsazeni = 0.004 if plna else 0.009
         self.n_roh = 2 if plna else 0
         self.okna = []
+        self.rozvrh = {}
 
     def k(self, dil='karoserie'):
         return self.kusy[dil]
@@ -962,8 +963,12 @@ def stav_tramvaj(nazev, plna):
         jednotka_strechy(st, profil.temeno, z, plna)
     if c.get('sberac'):
         sberac(st, profil.temeno, 0.0, plna)
-    if c.get('predni'):
-        zrcatka_tram(st, X, polovina, plna)
+    dvere = [(z - sirka / 2, z + sirka / 2, d_spodek, d_vrch) for z in c['dvere']]
+    st.rozvrh = {'X': X, 'polovina': polovina, 'z0': z0, 'z1': z1, 'dvere': {-1: dvere, 1: dvere}}
+    # Plzeňská 40T je obousměrná: kabina se zrcátky je na obou koncích soupravy.
+    for konec, cab in ((1, c.get('predni')), (-1, c.get('zadni'))):
+        if cab:
+            zrcatka_tram(st, X, polovina, plna, konec)
     return st
 
 
@@ -1060,14 +1065,14 @@ def _rameno(k, x, ya, za, yb, zb, barva, t=0.045):
         k.plocha([a + bok * sb + Vector((-t / 2, 0, 0)), b + bok * sb + Vector((-t / 2, 0, 0)), b + bok * sb + Vector((t / 2, 0, 0)), a + bok * sb + Vector((t / 2, 0, 0))], bok * sb, barva)
 
 
-def zrcatka_tram(st, X, polovina, plna):
-    """Zpětná zrcátka u kabiny: ramínko a pouzdro."""
+def zrcatka_tram(st, X, polovina, plna, konec=1):
+    """Zpětná zrcátka u kabiny na konci konec (+1 vpředu, −1 vzadu): ramínko a pouzdro."""
     k = st.k()
     for s in (-1, 1):
-        z = polovina - 0.78
+        z = konec * (polovina - 0.78)
         k.kvadr((s * (X + 0.1), 2.42, z), (0.22, 0.05, 0.06), 'cerna')
         if plna:
-            skrinka(k, (s * (X + 0.18), 2.24, z + 0.02), (0.13, 0.32, 0.15), 0.04, 'cerna', 2)
+            skrinka(k, (s * (X + 0.18), 2.24, z + konec * 0.02), (0.13, 0.32, 0.15), 0.04, 'cerna', 2)
         else:
             k.kvadr((s * (X + 0.18), 2.24, z), (0.12, 0.32, 0.15), 'cerna')
 
@@ -1219,6 +1224,8 @@ def stav_silnicni(nazev, plna):
         vybava_trolejbusu(st, profil.temeno, polovina, z0, plna)
     svetla_silnicni(st, nazev, plna)
     zrcatka_bus(st, X, polovina, plna)
+    dvere = [(z - sirka / 2, z + sirka / 2, d_spodek, d_vrch) for z in v['dvere']]
+    st.rozvrh = {'X': X, 'polovina': polovina, 'z0': z0, 'z1': z1, 'dvere': {-1: dvere}, 'kola': v['kola']}
     return st
 
 
@@ -1377,7 +1384,8 @@ def tatra_propad(z):
 
 
 def tatra_spodek(z):
-    return 0.84 if 2.68 < abs(z) < 4.48 else 0.5 - tatra_propad(z) * 0.78
+    """Spodní hrana boku; nad podvozky těsně pod podlahou vozu (0,82 m), aby podlaha nevyčnívala."""
+    return 0.8 if 2.68 < abs(z) < 4.48 else 0.5 - tatra_propad(z) * 0.78
 
 
 def barva_tatra(y, druh, t):
@@ -1460,6 +1468,8 @@ def stav_tatra(plna):
     for x in (-1, 1):
         st.k().kvadr((x * 1.29, 2.36, 6.82), (0.22, 0.045, 0.09), 'cerna')
         st.k().kvadr((x * 1.39, 2.24, 6.83), (0.11, 0.26, 0.1), 'cerna')
+    dvere = [(z - pul, z + pul, schod, t['vrch_dveri']) for z, schod in zip(t['dvere'], t['schody'])]
+    st.rozvrh = {'X': X, 'polovina': polovina, 'z0': z0, 'z1': z1, 'dvere': {-1: dvere}}
     return st
 
 
@@ -1506,6 +1516,338 @@ def kridlo_tatra(kus, plna):
             rovina(kus, (lambda a, b, s=s: Vector((s * 0.0225, b, a)), (s, 0, 0)), [zaobleny(-0.073, ya, 0.073, yb, 0.02, 2 if plna else 0)], 'sklo', 0.0015)
 
 
+# -------------------------------------------------------------------------------------- interiér ---
+
+# Vnitřní líc boční stěny leží v x = ±(X − TL); okna pro pohled zevnitř těsně za sklem boku.
+TL = 0.07
+SEDADLO_X = 0.81  # sedadla hry (tram-cabin.js) leží v x = ±0,81
+MADLO_X = 0.55
+
+# Vnitřek vozů. Podlaha: výška nebo pásma [(z od, z do, y)]; strop: (hrana u stěny, vrchol uprostřed);
+# konce: druh čelní stěny a její z (kabina řidiče, kloub s průchodem, záď s oknem, stanoviště řidiče
+# autobusu bez stěny); rady: z řad sedadel z tram-cabin.js; podesty: podvozky pod podestou sedadel.
+INTERIERY = {
+    'tram-predni': {
+        'podlaha': 0.36,
+        'strop': (2.6, 2.75),
+        'konce': {1: ('kabina', 3.29), -1: ('kloub', None)},
+        'rady': [-1.9, -0.85, 0.2, 1.25],
+        'podesty': [0.47],
+        'sedadlo': 'sedadlo',
+    },
+    'tram-stredni': {
+        'podlaha': 0.36,
+        'strop': (2.6, 2.75),
+        'konce': {1: ('kloub', None), -1: ('kloub', None)},
+        'rady': [-3.6, -2.5, -1.4, 1.4, 2.5, 3.6],
+        'podesty': [2.79, -2.79],
+        'sedadlo': 'sedadlo',
+    },
+    'tram-zadni': {
+        'podlaha': 0.36,
+        'strop': (2.6, 2.75),
+        'konce': {1: ('kloub', None), -1: ('kabina', -3.29)},
+        'rady': [-1.25, -0.2, 0.85, 1.9],
+        'podesty': [-0.47],
+        'sedadlo': 'sedadlo',
+    },
+    # T3R.PLF: vysoká podlaha nad podvozky, uprostřed snížená část se dvěma schody na každé straně.
+    'tatra': {
+        'podlaha': [(-1.2, -1.0, 0.635), (-1.0, 1.0, 0.45), (1.0, 1.2, 0.635)],
+        'vysoka': 0.82,
+        'strop': (2.76, 2.98),
+        'konce': {1: ('kabina', 6.72), -1: ('zad', -6.77)},
+        'rady': [-4.9, -3.85, -2.8, -1.75, 1.55, 2.6, 3.65, 4.7],
+        'sedadlo': 'sedadlo',
+    },
+    'bus': {
+        'podlaha': 0.34,
+        'strop': (2.52, 2.62),
+        'konce': {1: ('ridic', 5.1), -1: ('zad', None)},
+        'plosina': -5.15,
+        'rady': [-3.07, -1.95, 0.63, 1.76, 2.94],
+        'sedadlo': 'sedadlo-bus',
+    },
+    'trolejbus': {
+        'podlaha': 0.34,
+        'strop': (2.52, 2.62),
+        'konce': {1: ('ridic', 5.0), -1: ('zad', None)},
+        'plosina': -5.05,
+        'rady': [-4.35, -3.18, -0.25, 0.94, 2.19],
+        'sedadlo': 'sedadlo-bus',
+    },
+}
+# Kryt kola uvnitř autobusu a trolejbusu: od x = 0,8 m ke stěně, nahoře nad pneumatikou a podběhem.
+KRYT_KOLA = (0.8, 1.04, 0.56)
+
+
+def pasma_podlahy(cfg, za, zb):
+    """Pásma podlahy [(z od, z do, y)] pokrývající celý vnitřek od za do zb."""
+    if not isinstance(cfg['podlaha'], list):
+        return [(za, zb, cfg['podlaha'])]
+    pasma, z = [], za
+    for a, b, y in cfg['podlaha']:
+        if a > z:
+            pasma.append((z, a, cfg['vysoka']))
+        pasma.append((a, b, y))
+        z = b
+    if zb > z:
+        pasma.append((z, zb, cfg['vysoka']))
+    return pasma
+
+
+def vyska_podlahy(pasma, z):
+    return next((y for a, b, y in pasma if a - 1e-6 <= z <= b + 1e-6), pasma[-1][2])
+
+
+def profil_stropu(xs, yh, ys):
+    """Příčný profil stropu zprava doleva: od hrany u stěny přes zaoblení k vrcholu a zpět."""
+    prava = [(xs, yh), (xs - 0.1, yh + (ys - yh) * 0.55), (xs - 0.32, ys - 0.012), (0.0, ys)]
+    return prava + [(-x, y) for x, y in reversed(prava[:-1])]
+
+
+def strop(kus, profil, za, zb, skupina='stena'):
+    """Strop protažený od za do zb s hladkými normálami mířícími dolů do vozu."""
+    normaly = []
+    for i in range(len(profil)):
+        n = Vector((0.0, 0.0, 0.0))
+        for j, k in ((i - 1, i), (i, i + 1)):
+            if 0 <= j and k < len(profil):
+                dx, dy = profil[k][0] - profil[j][0], profil[k][1] - profil[j][1]
+                n += Vector((-dy, dx, 0.0)).normalized()
+        normaly.append(n.normalized())
+    zadni = [kus.vrchol((x, y, za), n, skupina) for (x, y), n in zip(profil, normaly)]
+    predni = [kus.vrchol((x, y, zb), n, skupina) for (x, y), n in zip(profil, normaly)]
+    for i in range(len(profil) - 1):
+        kus.ctyrka(zadni[i], zadni[i + 1], predni[i + 1], predni[i])
+
+
+def stena_s_okny(kus, s, x, a, b, y0, y1, okna, skupina='stena'):
+    """Vnitřní líc boku x = s · x mezi a a b s otvory oken; okno přes okraj úseku vytvoří zářez."""
+    ramec = (lambda zz, yy: Vector((s * x, yy, zz)), (-s, 0, 0))
+    obrys = [(a, y0), (b, y0)]
+    for o in sorted((o for o in okna if o.za < b < o.zb), key=lambda o: o.ya):
+        obrys += [(b, o.ya), (o.za, o.ya), (o.za, o.yb), (b, o.yb)]
+    obrys += [(b, y1), (a, y1)]
+    for o in sorted((o for o in okna if o.za < a < o.zb), key=lambda o: -o.ya):
+        obrys += [(a, o.yb), (o.zb, o.yb), (o.zb, o.ya), (a, o.ya)]
+    diry = [list(reversed(o.obrys(1))) for o in okna if o.za >= a and o.zb <= b]
+    rovina(kus, ramec, [vycisti(obrys)] + diry, skupina)
+
+
+def osteni_okna(kus, s, x_vnitrni, x_sklo, obrys, skupina='stena'):
+    """Ostění okna od vnitřního líce stěny ke sklu; normály míří do otvoru."""
+    for (za, ya), (zb, yb) in zip(obrys, obrys[1:] + obrys[:1]):
+        n = Vector((0.0, zb - za, -(yb - ya)))
+        if n.length < 1e-9:
+            continue
+        kus.plocha([(s * x_vnitrni, ya, za), (s * x_vnitrni, yb, zb), (s * x_sklo, yb, zb), (s * x_sklo, ya, za)], n, skupina)
+
+
+def deska(kus, x, w, p0, p1, tl, predni, zadni):
+    """Deska šířky w (v x) od spodní hrany p0 = (y, z) k horní p1, tloušťky tl; líc predni míří k +z."""
+    dy, dz = p1[0] - p0[0], p1[1] - p0[1]
+    d = math.hypot(dy, dz)
+    ny, nz = -dz / d, dy / d
+    if nz < 0:
+        ny, nz = -ny, -nz
+    rohy = {}
+    for sx in (-1, 1):
+        for i, (py, pz) in enumerate((p0, p1)):
+            for f in (-1, 1):
+                rohy[(sx, i, f)] = (x + sx * w / 2, py + f * ny * tl / 2, pz + f * nz * tl / 2)
+    r = rohy
+    kus.plocha([r[(-1, 0, 1)], r[(1, 0, 1)], r[(1, 1, 1)], r[(-1, 1, 1)]], (0, ny, nz), predni)
+    kus.plocha([r[(-1, 0, -1)], r[(1, 0, -1)], r[(1, 1, -1)], r[(-1, 1, -1)]], (0, -ny, -nz), zadni)
+    kus.plocha([r[(-1, 1, -1)], r[(1, 1, -1)], r[(1, 1, 1)], r[(-1, 1, 1)]], (0, dy / d, dz / d), zadni)
+    for sx in (-1, 1):
+        kus.plocha([r[(sx, 0, -1)], r[(sx, 0, 1)], r[(sx, 1, 1)], r[(sx, 1, -1)]], (sx, 0, 0), zadni)
+
+
+def sedadlo(kus, x, y0, z, skupina, zvyseni=0.0):
+    """Sedadlo pro jednoho čelem k +z: čalouněný sedák a opěradlo na tmavé skořepině, noha a madlo."""
+    s = 1 if x > 0 else -1
+    y = y0 + zvyseni
+    w = 0.46
+    kus.kvadr((x, y + 0.44, z + 0.02), (w, 0.06, 0.42), skupina, 0.96, bez=('dole',))
+    kus.kvadr((x, y + 0.395, z + 0.01), (w - 0.02, 0.03, 0.42), 'cerna', bez=('nahore',))
+    deska(kus, x, w, (y + 0.45, z - 0.19), (y + 1.0, z - 0.27), 0.06, skupina, 'cerna')
+    if zvyseni == 0.0:
+        xn = x - s * 0.15
+        valec(kus, (xn, y0, z), (xn, y + 0.38, z), 0.022, 6, 'kov', konce=(False, False))
+    # Madlo na horní hraně opěradla u uličky.
+    kus.kvadr((x - s * 0.17, y + 1.035, z - 0.27), (0.05, 0.05, 0.05), 'kov')
+
+
+def zastavka_na_tyci(kus, x, y, z):
+    """Červené tlačítko „stop“ na tyči."""
+    kus.kvadr((x, y, z), (0.055, 0.075, 0.055), 'koncove')
+
+
+def displej(kus, z, y):
+    """Visací displej s linkou a zastávkou nad uličkou (oranžový text na obou stranách)."""
+    kus.kvadr((0.0, y, z), (0.58, 0.14, 0.05), 'cerna')
+    for smer in (-1, 1):
+        rovina(kus, (lambda a, b, smer=smer: Vector((a, b, z + smer * 0.027)), (0, 0, smer)), [zaobleny(-0.26, y - 0.045, 0.26, y + 0.045)], 'obrysove')
+
+
+def cela_stena(kus, profil, xs, y0, ze, smer, otvor=None, skupina='stena'):
+    """Příčná stěna v z = ze lícem ke smer · z s obrysem vnitřku; otvor = (x0, x1, y0, y1) průchodu nebo okna."""
+    obrys = [(-xs, y0)]
+    if otvor and otvor[2] <= y0 + 1e-6:
+        x0, x1, _, y1 = otvor
+        obrys += [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
+    obrys += [(xs, y0)] + profil
+    diry = []
+    if otvor and otvor[2] > y0 + 1e-6:
+        x0, x1, oy0, oy1 = otvor
+        diry.append([(x0, oy0), (x0, oy1), (x1, oy1), (x1, oy0)])
+    rovina(kus, (lambda a, b: Vector((a, b, ze)), (0, 0, smer)), [vycisti(obrys)] + diry, skupina)
+
+
+def interier(st, vuz):
+    """Vnitřek článku nebo vozu do dílů interier, okna a stropni-svetla plné stavby st."""
+    cfg = INTERIERY[vuz]
+    r = st.rozvrh
+    X, polovina = r['X'], r['polovina']
+    xs = X - TL
+    k, okna_k, svetla = st.k('interier'), st.k('okna'), st.k('stropni-svetla')
+    konce = {}
+    for konec, (druh, z) in cfg['konce'].items():
+        if z is None:
+            z = konec * (polovina - 0.26) if druh == 'kloub' else (r['z1'] if konec > 0 else r['z0'])
+        konce[konec] = (druh, z)
+    za, zb = konce[-1][1], konce[1][1]
+    if konce[1][0] == 'ridic':
+        zb = r['z1']
+    pasma = pasma_podlahy(cfg, za, zb)
+    yh, ys = cfg['strop']
+    profil = profil_stropu(xs, yh, ys)
+
+    # Podlaha (o 3 mm níž než podlaha nástupních prostorů karoserie) a schody mezi pásmy.
+    for a, b, y in pasma:
+        k.plocha([(-xs, y - 0.003, a), (xs, y - 0.003, a), (xs, y - 0.003, b), (-xs, y - 0.003, b)], (0, 1, 0), 'podlaha')
+    for (a0, b0, y0), (a1, b1, y1) in zip(pasma, pasma[1:]):
+        smer = -1 if y1 > y0 else 1
+        lo, hi = min(y0, y1), max(y0, y1)
+        k.plocha([(-xs, lo, b0), (xs, lo, b0), (xs, hi, b0), (-xs, hi, b0)], (0, 0, smer), 'kov')
+
+    # Boční stěny s okny, ostění oken a okna pro pohled ven.
+    okna = {1: [], -1: []}
+    for s, _, o in st.okna:
+        if o.zb > za and o.za < zb:
+            okna[s].append(o)
+    for s in (1, -1):
+        dvere = sorted(r['dvere'].get(s, []))
+        # Stěna se dělí u dveří a u schodů podlahy; spodní hrana sleduje podlahu, aby nevyčnívala pod bok.
+        rezy = sorted({za, zb, *[d[q] for d in dvere for q in (0, 1)], *[p[0] for p in pasma[1:]]})
+        for a, b in zip(rezy, rezy[1:]):
+            m = (a + b) / 2
+            d = next((d for d in dvere if d[0] - 1e-6 <= m <= d[1] + 1e-6), None)
+            if d:
+                if yh - d[3] > 0.005:
+                    k.plocha([(s * xs, d[3], a), (s * xs, d[3], b), (s * xs, yh, b), (s * xs, yh, a)], (-s, 0, 0), 'stena')
+                continue
+            stena_s_okny(k, s, xs, a, b, vyska_podlahy(pasma, m) - 0.01, yh, [o for o in okna[s] if o.zb > a and o.za < b])
+        for o in okna[s]:
+            z0, z1 = max(o.za, za), min(o.zb, zb)
+            if z0 == o.za and z1 == o.zb:
+                obrys = o.obrys(1)
+            else:
+                obrys = [(z0, o.ya), (z1, o.ya), (z1, o.yb), (z0, o.yb)]
+            osteni_okna(k, s, xs, X - 0.006, obrys)
+            rovina(okna_k, ramec_boku(s, X - 0.012), [obrys], 'sklo')
+            for ya, yb in o.pricky:
+                rovina(k, (lambda a, b, s=s: Vector((s * (X - 0.02), b, a)), (-s, 0, 0)), [[(z0, ya), (z1, ya), (z1, yb), (z0, yb)]], o.pricka_skupina)
+        # Pevné dveře na protější straně (tramvaj): ostění a guma mezi křídly.
+        if s > 0:
+            for a, b, y0, y1 in dvere:
+                for zz, n in ((a, 1), (b, -1)):
+                    k.plocha([(xs, y0, zz), (X - 0.009, y0, zz), (X - 0.009, y1, zz), (xs, y1, zz)], (0, 0, n), 'cerna')
+                k.plocha([(xs, y1, a), (X - 0.009, y1, a), (X - 0.009, y1, b), (xs, y1, b)], (0, -1, 0), 'cerna')
+                zm = (a + b) / 2
+                k.plocha([(X - 0.005, y0, zm - 0.03), (X - 0.005, y0, zm + 0.03), (X - 0.005, y1, zm + 0.03), (X - 0.005, y1, zm - 0.03)], (-1, 0, 0), 'guma')
+
+    # Strop se dvěma pásy světel, madla na držácích a visací displeje u dveří.
+    strop(k, profil, za, zb)
+    za_s, zb_s = za + 0.3, zb - 0.3
+    if konce[1][0] == 'ridic':
+        zb_s = konce[1][1] - 0.1
+    for x in (-0.48, 0.48):
+        svetla.kvadr((x, ys - 0.02, (za_s + zb_s) / 2), (0.1, 0.02, zb_s - za_s), 'stropni', bez=('nahore',))
+    y_madla = max(y for _, _, y in pasma) + 1.72
+    n_drzaku = max(2, round((zb_s - za_s) / 2.2) + 1)
+    for x in (-MADLO_X, MADLO_X):
+        valec(k, (x, y_madla, za_s), (x, y_madla, zb_s), 0.017, 6, 'kov')
+        for i in range(n_drzaku):
+            zd = lerp(za_s + 0.1, zb_s - 0.1, i / (n_drzaku - 1))
+            k.kvadr((x, (y_madla + ys) / 2, zd), (0.02, ys - y_madla, 0.02), 'kov', bez=('dole', 'nahore'))
+    dvere_z = sorted({round((a + b) / 2, 4) for s in r['dvere'] for a, b, _, _ in r['dvere'][s]})
+    for z in dvere_z:
+        displej(k, z, ys - 0.14)
+    # Tyč u druhé hrany každých dveří (u první ji má nástupní prostor karoserie).
+    for a, b, y0, y1 in r['dvere'].get(-1, []):
+        valec(k, (-(X - 0.42), y0, a + 0.14), (-(X - 0.42), y1 - 0.05, a + 0.14), 0.02, 6, 'zluta', konce=(False, False))
+
+    # Sedadla na místech z tram-cabin.js; nad koly autobusu na krytu kola.
+    kryty = r.get('kola', [])
+    x0k, horni_k, pul_k = KRYT_KOLA
+    for z in cfg['rady']:
+        for x in (-SEDADLO_X, SEDADLO_X):
+            y0 = vyska_podlahy(pasma, z)
+            nad_kolem = any(abs(z - kz) < pul_k + 0.22 for kz in kryty)
+            sedadlo(k, x, y0, z, cfg['sedadlo'], horni_k + 0.06 - 0.47 - y0 if nad_kolem else 0.0)
+    # Svislé tyče za opěradly každé druhé řady, s tlačítkem „stop“.
+    for i, z in enumerate(cfg['rady']):
+        if i % 2:
+            continue
+        for x in (-MADLO_X, MADLO_X):
+            zt = z - 0.33
+            y0 = vyska_podlahy(pasma, zt)
+            valec(k, (x, y0, zt), (x, y_madla, zt), 0.018, 6, 'zluta' if vuz in ('bus', 'trolejbus') else 'kov', konce=(False, False))
+            zastavka_na_tyci(k, x, y0 + 1.35, zt)
+
+    # Podesty nad podvozky tramvaje a kryty kol autobusu.
+    for z in cfg.get('podesty', []):
+        for s in (-1, 1):
+            k.kvadr((s * (0.55 + xs) / 2, (cfg['podlaha'] + 0.66) / 2, z), (xs - 0.55, 0.66 - cfg['podlaha'], 2.4), 'stena', bez=('dole',))
+    for kz in kryty:
+        for s in (-1, 1):
+            k.kvadr((s * (x0k + xs) / 2, (cfg['podlaha'] + horni_k) / 2, kz), (xs - x0k, horni_k - cfg['podlaha'], 2 * pul_k), 'vnitrek', bez=('dole',))
+
+    # Konce vnitřku.
+    for konec, (druh, ze) in konce.items():
+        y0 = vyska_podlahy(pasma, ze) - 0.01
+        if druh == 'kloub':
+            cela_stena(k, profil, xs, y0, ze, -konec, (-0.9, 0.9, y0, 2.35))
+            kraj = konec * polovina
+            for x, n in ((-0.9, 1), (0.9, -1)):
+                k.plocha([(x, y0, ze), (x, y0, kraj), (x, 2.35, kraj), (x, 2.35, ze)], (n, 0, 0), 'guma')
+            k.plocha([(-0.9, 2.35, ze), (0.9, 2.35, ze), (0.9, 2.35, kraj), (-0.9, 2.35, kraj)], (0, -1, 0), 'guma')
+            k.plocha([(-0.9, y0 + 0.007, ze), (0.9, y0 + 0.007, ze), (0.9, y0 + 0.007, kraj), (-0.9, y0 + 0.007, kraj)], (0, 1, 0), 'kov')
+        elif druh == 'kabina':
+            cela_stena(k, profil, xs, y0, ze, -konec)
+            rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.004)), (0, 0, -konec)), [zaobleny(-0.05, y0 + 0.01, 0.66, y0 + 1.96, 0.03)], 'vnitrek')
+            rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.008)), (0, 0, -konec)), [zaobleny(0.06, y0 + 1.2, 0.55, y0 + 1.86, 0.04)], 'sklo')
+            rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.004)), (0, 0, -konec)), [zaobleny(-0.62, yh - 0.36, -0.1, yh - 0.14, 0.02)], 'cerna')
+            rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.008)), (0, 0, -konec)), [zaobleny(-0.58, yh - 0.32, -0.14, yh - 0.18, 0.01)], 'obrysove')
+        elif druh == 'zad':
+            okno = (-0.85, 0.85, 1.55, 2.55) if vuz == 'tatra' else (-0.8, 0.8, 1.35, 2.25)
+            cela_stena(k, profil, xs, y0, ze, -konec, okno)
+            x0, x1, oy0, oy1 = okno
+            rovina(okna_k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze + konec * 0.01)), (0, 0, -konec)), [zaobleny(x0, oy0, x1, oy1)], 'sklo')
+            if 'plosina' in cfg:
+                # Vyvýšená plošina nad motorem až k místu, kam hráč dojde.
+                hloubka = cfg['plosina'] - ze
+                k.kvadr((0, (y0 + 0.85) / 2, ze + hloubka / 2), (2 * xs, 0.85 - y0, hloubka), 'stena', bez=('dole',))
+        else:
+            # Stanoviště řidiče autobusu: palubní deska, přepážka za řidičem a nadpraží čelního skla.
+            zp = ze
+            k.kvadr((0, (y0 + 1.1) / 2, (zp + 0.2 + zb) / 2), (2 * xs, 1.1 - y0, zb - zp - 0.2), 'cerna', bez=('dole',))
+            k.kvadr(((0.2 + xs) / 2, (y0 + 1.55) / 2, zp), (xs - 0.2, 1.55 - y0, 0.03), 'stena', bez=('dole',))
+            cela_stena(k, profil, xs, 2.3, zb, -1)
+
+
 # ---------------------------------------------------------------------------------------- export ---
 
 
@@ -1543,12 +1885,24 @@ def objekt(dily, nazev, barvy=None):
     return obj
 
 
+# Náhledy zevnitř: rub ploch je průhledný jako ve hře, která kreslí jen líc (FrontSide).
+JEN_LIC = False
+
+
 def material_nahledu(nazev, rgb, skupina):
     mat = bpy.data.materials.new(nazev)
     mat.diffuse_color = (*rgb, 1.0)
     if mat.node_tree is None:
         mat.use_nodes = True
     bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    if JEN_LIC:
+        uzly, spoje = mat.node_tree.nodes, mat.node_tree.links
+        vystup = next(n for n in uzly if n.type == 'OUTPUT_MATERIAL')
+        smes, pruhledny, geometrie = uzly.new('ShaderNodeMixShader'), uzly.new('ShaderNodeBsdfTransparent'), uzly.new('ShaderNodeNewGeometry')
+        spoje.new(geometrie.outputs['Backfacing'], smes.inputs['Fac'])
+        spoje.new(bsdf.outputs['BSDF'], smes.inputs[1])
+        spoje.new(pruhledny.outputs['BSDF'], smes.inputs[2])
+        spoje.new(smes.outputs['Shader'], vystup.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (*rgb, 1.0)
     drsnost = {'sklo': 0.08, 'kov': 0.35, 'disk': 0.3, 'zluta': 0.3, 'cervena': 0.3, 'zelena': 0.3, 'bila': 0.32}
     bsdf.inputs['Roughness'].default_value = drsnost.get(skupina, 0.7)
@@ -1644,10 +1998,14 @@ def stav_kridlo(styl, plna=True):
 def site():
     """Všechny sítě GLB: (jméno, [(kus, číslo dílu)])."""
     vysledek = []
+    vnejsi, vnitrni = DILY[:3], DILY[3:]
     for vuz in VOZY:
         for uroven in UROVNE:
             st = stav(vuz, uroven == 'plna')
-            vysledek.append(('%s-%s' % (vuz, uroven), [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj]))
+            vysledek.append(('%s-%s' % (vuz, uroven), [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj and d in vnejsi]))
+            if uroven == 'plna':
+                interier(st, vuz)
+                vysledek.append(('%s-interier' % vuz, [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj and d in vnitrni]))
     for styl in STYLY:
         for uroven in UROVNE:
             kus = stav_kridlo(styl, uroven == 'plna')
@@ -1698,11 +2056,15 @@ def kridla_nahledu(vuz, dx, dz, plna):
             o.location = B(dx, 0, dz + z + smer * sirka / 4)
 
 
-def ukazkove_vozy(uroven='plna', interier=False):
-    plna = uroven == 'plna'
+def ukazkove_vozy(uroven='plna', vnitrek=False):
+    """Vozy do náhledů. S vnitřkem jako při svezení ve hře: karoserie, světla a interiér bez vnějších skel."""
+    plna = uroven == 'plna' or vnitrek
+    dily_nahledu = ('karoserie', 'svetla', 'interier', 'stropni-svetla') if vnitrek else ('karoserie', 'vnejsi', 'svetla')
     for vuz, dx, dz in rozmisteni():
         st = stav(vuz, plna)
-        dily = [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj and (interier or d in ('karoserie', 'vnejsi', 'svetla'))]
+        if vnitrek:
+            interier(st, vuz)
+        dily = [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj and d in dily_nahledu]
         obj = objekt(dily, 'nahled-' + vuz, BARVY)
         obj.location = B(dx, 0, dz)
         kridla_nahledu(vuz, dx, dz, plna)
@@ -1756,9 +2118,20 @@ POHLEDY = {
     'trolejbus-4-bok': ((3 * ROZESTUP - 19.0, 2.6, 0.0), (3 * ROZESTUP, 2.2, 0.0), 1600, 700, 3 * ROZESTUP),
     'vse-shora': ((-14.0, 26.0, 18.0), (6.0, 0.0, -6.0), 1600, 900),
 }
+# Pohledy zevnitř (volba --vnitrek), oči ve výšce jako cabinCamera() ve hře.
+POHLEDY_UVNITR = {
+    'uvnitr-tram-predni': ((0.35, 2.1, -3.9), (0.0, 1.55, 3.29), 1600, 900),
+    'uvnitr-tram-stredni': ((-0.3, 2.1, -9.87 + 4.4), (0.0, 1.4, -9.87 - 4.9), 1600, 900),
+    'uvnitr-tram-sedadla': ((-0.45, 1.75, -2.9), (1.25, 1.1, -1.2), 1600, 900),
+    'uvnitr-tatra': ((ROZESTUP + 0.3, 2.44, -3.0 - 6.2), (ROZESTUP, 1.7, -3.0 + 6.72), 1600, 900),
+    'uvnitr-tatra-stred': ((ROZESTUP - 0.4, 2.44, -3.0 + 4.3), (ROZESTUP, 0.8, -3.0 - 1.2), 1600, 900),
+    'uvnitr-bus': ((2 * ROZESTUP + 0.25, 2.1, -4.9), (2 * ROZESTUP, 1.4, 5.7), 1600, 900),
+    'uvnitr-bus-zad': ((2 * ROZESTUP - 0.2, 2.1, 4.7), (2 * ROZESTUP, 1.3, -5.7), 1600, 900),
+    'uvnitr-trolejbus': ((3 * ROZESTUP + 0.25, 2.1, -4.8), (3 * ROZESTUP, 1.4, 5.6), 1600, 900),
+}
 
 
-def vykresli_nahledy(slozka, vybrane=None, vzorky=32):
+def vykresli_nahledy(slozka, vybrane=None, vzorky=32, vnitrek=False):
     os.makedirs(slozka, exist_ok=True)
     kamera = priprav_scenu()
     scena = bpy.context.scene
@@ -1766,8 +2139,8 @@ def vykresli_nahledy(slozka, vybrane=None, vzorky=32):
     scena.cycles.samples = vzorky
     scena.render.image_settings.file_format = 'JPEG'
     scena.render.image_settings.quality = 88
-    kamera.data.lens = 40
-    for nazev, (poloha, cil, sirka, vyska, *samotny) in POHLEDY.items():
+    kamera.data.lens = 17 if vnitrek else 40
+    for nazev, (poloha, cil, sirka, vyska, *samotny) in (POHLEDY_UVNITR if vnitrek else POHLEDY).items():
         if vybrane and not any(nazev.startswith(v) for v in vybrane):
             continue
         # Boční pohled ukáže jen jeden vůz, aby ho nezakryly sousední.
@@ -1792,10 +2165,12 @@ def argumenty():
     parser.add_argument('--pohledy', help='jen vybrané náhledy (začátky jmen oddělené čárkou)')
     parser.add_argument('--vzorky', type=int, default=32, help='vzorky na pixel při vykreslení náhledů')
     parser.add_argument('--uroven', default='plna', choices=UROVNE, help='úroveň vozů v náhledech')
+    parser.add_argument('--vnitrek', action='store_true', help='náhledy zevnitř vozů (interiér, rub ploch průhledný)')
     return parser.parse_args(argv)
 
 
 def main():
+    global JEN_LIC
     volby = argumenty()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objekty = []
@@ -1810,10 +2185,11 @@ def main():
             obj.hide_render = True
             obj.hide_set(True)
     if volby.nahledy or volby.blend:
-        ukazkove_vozy(volby.uroven)
+        JEN_LIC = volby.vnitrek
+        ukazkove_vozy(volby.uroven, volby.vnitrek)
     if volby.nahledy:
         vybrane = volby.pohledy.split(',') if volby.pohledy else None
-        vykresli_nahledy(volby.nahledy, vybrane, volby.vzorky)
+        vykresli_nahledy(volby.nahledy, vybrane, volby.vzorky, volby.vnitrek)
     if volby.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(volby.blend))
         print('Scéna uložena:', volby.blend)

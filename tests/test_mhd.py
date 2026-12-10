@@ -1,4 +1,4 @@
-"""Vozy MHD z Blenderu (E139): obsah distribuovaného GLB, rozměry, dveře, kola, cedule a opakovatelné sestavení.
+"""Vozy MHD z Blenderu (E139): obsah distribuovaného GLB, rozměry, dveře, kola, cedule, interiér a opakovatelné sestavení.
 
 Kontrola obsahu stačí s čistým Pythonem. Sestavení potřebuje Blender 5.3: proměnná BLENDER (cesta
 k programu blender) nebo BLENDER_PYTHON (Python s modulem bpy 5.3.0 z PyPI). Bez nich se přeskočí.
@@ -64,6 +64,37 @@ CEDULE = {
     'bus': (2.34, 6.0 - 0.121, -0.08, 1.65, (1.284, 2.58, 2.0)),
     'trolejbus': (2.34, 5.9 - 0.121, -0.08, 1.65, (1.284, 2.58, 2.0)),
 }
+# Interiér podle tram-cabin.js: délka článku, kudy hráč chodí (min, max) a řady sedadel v x = ±0,81.
+DELKA = {'tram-predni': 9.4, 'tram-stredni': 10.34, 'tram-zadni': 9.4}
+KLOUB = {'tram-predni': {-1}, 'tram-stredni': {-1, 1}, 'tram-zadni': {1}}
+CHUZE = {
+    'tram-predni': (-4.7, 3.05),
+    'tram-stredni': (-5.17, 5.17),
+    'tram-zadni': (-3.05, 4.7),
+    'tatra': (-6.53, 6.48),
+    'bus': (-5.1, 5.04),
+    'trolejbus': (-5.0, 4.96),
+}
+RADY = {
+    'tram-predni': [-1.9, -0.85, 0.2, 1.25],
+    'tram-stredni': [-3.6, -2.5, -1.4, 1.4, 2.5, 3.6],
+    'tram-zadni': [-1.25, -0.2, 0.85, 1.9],
+    'tatra': [-4.9, -3.85, -2.8, -1.75, 1.55, 2.6, 3.65, 4.7],
+    'bus': [-3.07, -1.95, 0.63, 1.76, 2.94],
+    'trolejbus': [-4.35, -3.18, -0.25, 0.94, 2.19],
+}
+SEDADLO_X = 0.81
+# Podlaha: tramvaje 0,36 m, autobusy 0,34 m (jako dnešní vozy); Tatra má vysokou podlahu 0,82 m
+# a uprostřed snížený nástup se schodem na každé straně.
+PODLAHA = {'tram': 0.36, 'bus': 0.34, 'trolejbus': 0.34}
+TATRA_PODLAHA = [(-1.2, -1.0, 0.635), (-1.0, 1.0, 0.45), (1.0, 1.2, 0.635)]
+# Sedák je 0,47 m nad podlahou; nad koly autobusu a trolejbusu leží na krytu kola ve výšce 1,1 m.
+SEDAK = 0.47
+SEDAK_NAD_KOLEM = (1.10, 0.78)
+# Výška pohledu z uličky na okna (nad opěradly sedadel a pod madly).
+OKNA_Y = {'tram': 1.8, 'tatra': 2.2, 'bus': 1.8, 'trolejbus': 1.8}
+VYSKA_HLAVY = 1.9
+TL = 0.07
 
 
 def command(output):
@@ -159,18 +190,67 @@ def paprsek(trojuhelniky_site, pocatek, smer):
     return nejblizsi
 
 
+class Steny:
+    """Trojúhelníky s obalovými kvádry pro rychlé paprsky podél os."""
+
+    def __init__(self, trojuhelniky_site):
+        self.troj = [(t, tuple(min(b[i] for b in t) for i in range(3)), tuple(max(b[i] for b in t) for i in range(3))) for t in trojuhelniky_site]
+
+    def paprsek(self, pocatek, osa, smer):
+        jine = [i for i in range(3) if i != osa]
+        kandidati = []
+        for t, lo, hi in self.troj:
+            if all(lo[i] - 1e-6 <= pocatek[i] <= hi[i] + 1e-6 for i in jine):
+                if (hi[osa] - pocatek[osa]) * smer > 0 or (lo[osa] - pocatek[osa]) * smer > 0:
+                    kandidati.append(t)
+        vektor = tuple(float(smer) if i == osa else 0.0 for i in range(3))
+        return paprsek(kandidati, pocatek, vektor)
+
+
+def podlaha(vuz, z):
+    if vuz == 'tatra':
+        return next((y for a, b, y in TATRA_PODLAHA if a <= z <= b), 0.82)
+    return PODLAHA[styl(vuz)]
+
+
+def interier(vuz, skupiny=None, dily=('interier', 'okna', 'stropni-svetla')):
+    sit = site()['%s-interier' % vuz]
+    body, uv, indexy = sit['POSITION'], sit['TEXCOORD_0'], sit['indexy']
+    vysledek = []
+    for i in range(0, len(indexy), 3):
+        a, b, c = indexy[i : i + 3]
+        if DILY[uv[a][1]] in dily and (skupiny is None or SKUPINY[uv[a][0]] in skupiny):
+            vysledek.append((tuple(body[a]), tuple(body[b]), tuple(body[c])))
+    return vysledek
+
+
+def rozsah_sten(vuz):
+    """Kde má vnitřek boční stěny: kudy hráč chodí, u kloubu tramvaje jen po průchod."""
+    lo, hi = CHUZE[vuz]
+    if vuz in DELKA:
+        konec = DELKA[vuz] / 2 - 0.26
+        lo, hi = max(lo, -konec), min(hi, konec)
+    return lo, hi
+
+
+def kroky(a, b, krok):
+    n = int(math.floor((b - a) / krok + 1e-9))
+    return [a + i * krok for i in range(n + 1)]
+
+
 class TransitModelTest(unittest.TestCase):
     def test_glb_has_every_vehicle_level_and_door_leaf_with_groups_and_parts(self):
         model = site()
         jmena = {'%s-%s' % (v, u) for v in VOZY for u in UROVNE} | {'kridlo-%s-%s' % (s, u) for s in STYLY for u in UROVNE}
+        jmena |= {'%s-interier' % v for v in VOZY}
         self.assertEqual(set(model), jmena)
         for jmeno, sit in model.items():
             self.assertEqual(sorted(k for k in sit if k != 'indexy'), ['NORMAL', 'POSITION', 'TEXCOORD_0'], jmeno)
+            # Vnějšek nese karoserii, vnější sklo a světla, interiér jen vnitřek, okna a stropní světla.
+            povolene = {0} if jmeno.startswith('kridlo-') else {3, 4, 5} if jmeno.endswith('-interier') else {0, 1, 2}
             for skupina, dil in sit['TEXCOORD_0']:
                 self.assertTrue(0 <= skupina < len(SKUPINY), jmeno)
-                self.assertTrue(0 <= dil < len(DILY), jmeno)
-                if jmeno.startswith('kridlo-'):
-                    self.assertEqual(dil, 0, jmeno)
+                self.assertIn(dil, povolene, jmeno)
             for nx, ny, nz in sit['NORMAL']:
                 self.assertAlmostEqual(math.sqrt(nx * nx + ny * ny + nz * nz), 1.0, places=3, msg=jmeno)
 
@@ -182,6 +262,9 @@ class TransitModelTest(unittest.TestCase):
                 kridlo = trojuhelniky(model['kridlo-%s-%s' % (styl(vuz), uroven)])
                 pocet = trojuhelniky(model['%s-%s' % (vuz, uroven)]) + pocet_kridel(vuz) * kridlo
                 self.assertLessEqual(pocet, limit, (vuz, uroven))
+            # Při svezení se kreslí plný vnějšek s křídly a interiér: nejvýš 9 000 trojúhelníků.
+            plny = trojuhelniky(model['%s-plna' % vuz]) + pocet_kridel(vuz) * trojuhelniky(model['kridlo-%s-plna' % styl(vuz)])
+            self.assertLessEqual(plny + trojuhelniky(model['%s-interier' % vuz]), 9000, vuz)
         self.assertLess(DISTRIBUTED.stat().st_size, 1_500_000)
 
     def test_body_fits_todays_length_width_and_height(self):
@@ -198,8 +281,8 @@ class TransitModelTest(unittest.TestCase):
                     if y < 1.9:
                         self.assertLessEqual(abs(x), dnes['x'] + TOLERANCE, misto)
                     elif abs(x) > dnes['x'] + TOLERANCE:
-                        # Do strany přečnívají jen zrcátka u čela.
-                        self.assertTrue(zrcatko and z > zmax - 1.6, misto)
+                        # Do strany přečnívají jen zrcátka u kabiny (40T je obousměrná, kabiny má na obou koncích).
+                        self.assertTrue(zrcatko and (z > zmax - 1.6 or (vuz == 'tram-zadni' and z < zmin + 1.6)), misto)
                     if not (zmin - TOLERANCE <= z <= zmax + TOLERANCE):
                         self.assertTrue(zrcatko or tyc, misto)
                     if y > dnes['y'] + TOLERANCE:
@@ -344,6 +427,108 @@ class TransitModelTest(unittest.TestCase):
                 self.assertAlmostEqual(max(zs) - min(zs), sirka / 2 - 0.024, delta=0.005, msg=styl_kridla)
                 # Vnější líc leží jako dnešní křídlo 2,1 cm vně boku.
                 self.assertAlmostEqual(min(xs), -(PULSIRKA[styl_kridla] + 0.021), delta=0.005, msg=styl_kridla)
+
+    def test_interior_floor_and_headroom_where_the_player_walks(self):
+        for vuz in VOZY:
+            steny = Steny(interier(vuz))
+            lo, hi = CHUZE[vuz]
+            body = [(x, z) for z in kroky(lo + 0.01, hi - 0.01, 0.2) for x in (0.0, -0.35, 0.35, -0.5, 0.5)]
+            # U dveří hráč chodí až k nástupu (−x); tyč stojí 14 cm od hrany otvoru.
+            sirka = OTVOR['tram' if vuz.startswith('tram-') else 'tatra' if vuz == 'tatra' else 'bus'][0]
+            for zd in DVERE[vuz]:
+                body += [(x, z) for z in kroky(zd - sirka / 2 + 0.22, zd + sirka / 2 - 0.22, 0.1) for x in (-0.7, -0.9) if lo <= z <= hi]
+            for x, z in body:
+                if vuz == 'tatra' and any(abs(z - hrana) < 0.04 for a, b, _ in TATRA_PODLAHA for hrana in (a, b)):
+                    continue
+                y = podlaha(vuz, z)
+                misto = (vuz, x, round(z, 2))
+                # Podlaha leží 3 mm pod výškou podlahy vozu, nad ní je volno aspoň 1,9 m.
+                t = steny.paprsek((x, y + 1.0, z), 1, -1)
+                self.assertIsNotNone(t, misto)
+                self.assertAlmostEqual(y + 1.0 - t, y - 0.003, delta=0.006, msg=misto)
+                t = steny.paprsek((x, y + 0.02, z), 1, 1)
+                self.assertIsNotNone(t, misto)
+                self.assertGreaterEqual(t + 0.02, VYSKA_HLAVY, misto)
+
+    def test_seats_sit_at_cabin_positions_facing_forward(self):
+        for vuz in VOZY:
+            skupina = 'sedadlo-bus' if vuz in ('bus', 'trolejbus') else 'sedadlo'
+            sedadla = Steny(interier(vuz, (skupina, 'cerna'), ('interier',)))
+            for z in RADY[vuz]:
+                vyska, dosah = SEDAK_NAD_KOLEM
+                nad_kolem = any(abs(z - kz) < dosah for kz in KOLA.get(vuz, []))
+                sedak = vyska if nad_kolem else podlaha(vuz, z) + SEDAK
+                for x in (-SEDADLO_X, SEDADLO_X):
+                    misto = (vuz, x, z)
+                    t = sedadla.paprsek((x, 2.2, z), 1, -1)
+                    self.assertIsNotNone(t, misto)
+                    self.assertAlmostEqual(2.2 - t, sedak, delta=0.01, msg=misto)
+                    # Opěradlo je za sedákem (sedí se čelem k +z), před ním je volno.
+                    t = sedadla.paprsek((x, sedak + 0.3, z - 0.6), 2, 1)
+                    self.assertIsNotNone(t, misto)
+                    self.assertTrue(0.2 < t < 0.45, misto + (t,))
+
+    def test_interior_walls_have_windows_and_ceiling_lights(self):
+        for vuz in VOZY:
+            X = PULSIRKA[styl(vuz)]
+            steny = Steny(interier(vuz, None, ('interier', 'okna')))
+            y = OKNA_Y[styl(vuz)]
+            lo, hi = rozsah_sten(vuz)
+            sirka = OTVOR['tram' if vuz.startswith('tram-') else 'tatra' if vuz == 'tatra' else 'bus'][0]
+            tyce = [z - 0.33 for z in RADY[vuz][::2]]
+            for strana in (-1, 1):
+                # Tramvaj má dveře na obou bocích (na +x zavřené), ostatní vozy jen na −x.
+                dvere = DVERE[vuz] if strana < 0 or vuz.startswith('tram-') else []
+                sklo = 0
+                vzorky = [z for z in kroky(lo + 0.05, hi - 0.05, 0.1) if all(abs(z - zd) > sirka / 2 + 0.06 for zd in dvere)]
+                vzorky = [z for z in vzorky if all(abs(z - zt) > 0.04 for zt in tyce)]
+                for z in vzorky:
+                    t = steny.paprsek((0.0, y, z), 0, strana)
+                    misto = (vuz, strana, round(z, 2))
+                    # Z uličky je vidět stěna vnitřku nebo sklo okna, nikdy ven mimo dveře.
+                    self.assertIsNotNone(t, misto)
+                    self.assertTrue(X - TL - 0.005 <= t <= X, misto + (t,))
+                    sklo += t > X - 0.03
+                self.assertGreater(sklo, 0.5 * len(vzorky), (vuz, strana))
+            okna = {SKUPINY[s] for (s, d) in site()['%s-interier' % vuz]['TEXCOORD_0'] if DILY[d] == 'okna'}
+            self.assertEqual(okna, {'sklo'}, vuz)
+            # Dva pásy stropních světel pod stropem podél většiny vnitřku.
+            svetla = interier(vuz, None, ('stropni-svetla',))
+            self.assertTrue(svetla, vuz)
+            body = [b for t in svetla for b in t]
+            for strana in (-1, 1):
+                pas = [b for b in body if b[0] * strana > 0]
+                self.assertTrue(all(0.4 < abs(b[0]) < 0.56 for b in pas), vuz)
+                self.assertGreaterEqual(min(b[1] for b in pas), podlaha(vuz, 3.0) + VYSKA_HLAVY, vuz)
+                self.assertGreater(max(b[2] for b in pas) - min(b[2] for b in pas), 0.7 * (hi - lo), vuz)
+            skupiny = {SKUPINY[s] for (s, d) in site()['%s-interier' % vuz]['TEXCOORD_0'] if DILY[d] == 'stropni-svetla'}
+            self.assertEqual(skupiny, {'stropni'}, vuz)
+
+    def test_interior_stays_inside_the_body(self):
+        model = site()
+        for vuz in VOZY:
+            obal = Steny(troj_dilu(model['%s-plna' % vuz], ('karoserie', 'vnejsi')))
+            sirka, _, vrch = OTVOR['tram' if vuz.startswith('tram-') else 'tatra' if vuz == 'tatra' else 'bus']
+            body = {tuple(round(c, 4) for c in b) for t in interier(vuz) for b in t}
+            kloub = KLOUB.get(vuz, set())
+            krajni = {}
+            for b in body:
+                x, y, z = b
+                # Průchod do kloubu tramvaje končí na konci článku, dál je měch (není součástí vozu).
+                if any(z * konec > DELKA[vuz] / 2 - 0.3 for konec in kloub):
+                    continue
+                for klic, hodnota in (((0, x > 0, round(y / 0.25), round(z / 0.25)), abs(x)), ((2, z > 0, round(x / 0.25), round(y / 0.25)), abs(z)), ((1, True, round(x / 0.25), round(z / 0.25)), y)):
+                    if hodnota > krajni.get(klic, (-1, None))[0]:
+                        krajni[klic] = (hodnota, b)
+            for (osa, kladny, _, _), (_, b) in sorted(krajni.items()):
+                smer = 1 if kladny else -1
+                if osa == 2 and smer in kloub:
+                    continue
+                # Otvor dveří na −x i jeho hrany zakryjí zavřená křídla (ověřuje test dveří).
+                if osa == 0 and smer < 0 and b[1] < vrch + 0.01 and any(abs(b[2] - zd) < sirka / 2 + 0.01 for zd in DVERE[vuz]):
+                    continue
+                t = obal.paprsek(b, osa, smer)
+                self.assertIsNotNone(t, (vuz, osa, smer, b))
 
     def test_blender_rebuilds_distributed_glb_byte_for_byte(self):
         with tempfile.TemporaryDirectory() as directory:
