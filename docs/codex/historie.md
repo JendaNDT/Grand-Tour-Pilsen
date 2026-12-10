@@ -1,3 +1,18 @@
+# E140 · Trolejbus 26Tr se třemi dveřmi
+
+Trolejbus Škoda 26Tr má rozvržení skutečného vozu podle výkresu boku z produktového listu výrobce
+(12,0 m = 1 444 bodů obrazu): délka 12,0 m, dveře [4,88, 0,54, −4,24], nápravy [3,30, −2,59] (dříve 11,8 m,
+dvoje dveře [3,9, −1,5], nápravy [2,52, −3,36]). Deset sedadel: u dveří jen mezi nimi a nad koly, naproti
+prostředním dveřím volná plocha, na druhé straně i sedadlo na zadní plošině. Změna je v `TROLLEY_CABIN`
+(`tram-cabin.js`), ve voze z kódu (tyče sběračů od zádi) i v modelu z Blenderu (sedadla po stranách, deska
+řidiče jen na jeho straně). Lehká úroveň má i s třetími dveřmi 1 465 trojúhelníků (dříve 1 475), plná 4 563,
+při svezení 5 931; ostatní vozy v GLB beze změny. Nastupuje se dál předními dveřmi (E62), vystupuje všemi.
+Rozpočet: stejná volání, na náměstí o 46 až 138 trojúhelníků méně. Node 944/944, Python 95, Blender 13/13;
+prohlížečové zkoušky trolejbusu, směny 16, provozu v Tylově a rozpočtu prošly v cloudu. Jízda autobusem 33
+se v cloudu zasekává na Americké i na verzi E139 (chyba provozu). Na přání autora zveřejněno na GitHub
+Pages před uzavřením, bez zkoušek na Macu.
+[Protokol](../E140.md)
+
 # E139 · Hezčí MHD z Blenderu
 
 Článková tramvaj 40T, dvojice Tater T3R.PLF, autobus SOR NS 12 a trolejbus Škoda 26Tr se kreslí podle modelu
