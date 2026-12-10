@@ -48,6 +48,8 @@ const chapelBays = [
 export function cathedralGeometry(pack, shell) {
   if (pack.fileHash !== 'b9ad9ff6') return null;
   const tower = pack.tower;
+  // Loď z Blenderu (pack.nave, E135) nahradí všechny měřené díly mimo věž i kreslené detaily lodi.
+  const nave = pack.nave;
   const positions = [],
     coords = [];
   const original = shell.getAttribute('position');
@@ -72,7 +74,7 @@ export function cathedralGeometry(pack, shell) {
     const points = Array.from(ids, (i) => [original.getX(i), original.getY(i), original.getZ(i)]);
     const cart = points.map(cathedralLocal);
     // Věž z Blenderu (pack.tower, E134) nahradí měřenou věž včetně pilířů a špice.
-    if (tower && isTowerTriangle(cart)) continue;
+    if (isTowerTriangle(cart) ? tower : nave) continue;
     const first = ids[0] * 3;
     const across = Math.abs(pack.n[first] * east + pack.n[first + 2] * south) > 0.72 * 127;
     const roof = pack.c[first] === 23;
@@ -152,16 +154,18 @@ export function cathedralGeometry(pack, shell) {
   }
 
   // Větší prostřední pole má čtyřdílnou kružbu. Západní pole nízké jižní věže je slepé.
-  for (const [s, t, sign, r] of [
-    [-16.38, 17.23, 1, 1.3],
-    [-7.82, 17.12, 1, 2.12],
-    [0.68, 17.0, 1, 1.32],
-    [8.55, 16.91, 1, 1.35],
-    [-16.15, -9.33, -1, 1.36],
-    [-7.7, -9.34, -1, 1.91],
-    [0.71, -9.3, -1, 1.35],
-    [8.23, -9.22, -1, 1.36],
-  ]) {
+  for (const [s, t, sign, r] of nave
+    ? []
+    : [
+        [-16.38, 17.23, 1, 1.3],
+        [-7.82, 17.12, 1, 2.12],
+        [0.68, 17.0, 1, 1.32],
+        [8.55, 16.91, 1, 1.35],
+        [-16.15, -9.33, -1, 1.36],
+        [-7.7, -9.34, -1, 1.91],
+        [0.71, -9.3, -1, 1.35],
+        [8.23, -9.22, -1, 1.36],
+      ]) {
     opening(wall(s, t, 0, sign), 3.35, 19.55, r, r > 1.8 ? 1 : 0);
   }
   function measuredWindow([a, b, c, d], base, h, r) {
@@ -174,16 +178,20 @@ export function cathedralGeometry(pack, shell) {
       0,
     );
   }
-  for (const bay of choirBays) measuredWindow(bay, 2.55, 18.2, 1.32);
-  for (const bay of chapelBays) measuredWindow(bay, 2.35, 7.0, 0.96);
-  opening(wall(-29.37, 4.2, -1, 0), 10.0, 14.1, 2.22, 1);
-  opening(wall(-29.38, 4.2, -1, 0), -0.36, 8.32, 2.15, 3);
-  opening(wall(-29.32, 12.6, -1, 0), 2.7, 7.65, 0.75, 0);
+  if (!nave) {
+    for (const bay of choirBays) measuredWindow(bay, 2.55, 18.2, 1.32);
+    for (const bay of chapelBays) measuredWindow(bay, 2.35, 7.0, 0.96);
+    opening(wall(-29.37, 4.2, -1, 0), 10.0, 14.1, 2.22, 1);
+    opening(wall(-29.38, 4.2, -1, 0), -0.36, 8.32, 2.15, 3);
+    opening(wall(-29.32, 12.6, -1, 0), 2.7, 7.65, 0.75, 0);
+  }
   if (!tower) opening(wall(-29.32, -4.65, -1, 0), 2.8, 7.4, 0.83, 0);
-  measuredWindow([20.7, -10.98, 21.8, -10.92], 2.8, 5.8, 0.48);
-  opening(wall(-5.85, 21.79, 0.734, 0.68), -0.35, 5.5, 1.05, 3);
-  opening(wall(-9.52, 22.05, -0.656, 0.755), 1.24, 3.65, 0.64, 0);
-  for (const s of [-11.25, -8.95, -6.6, -4.35]) opening(wall(s, -13.05, 0, -1), 0.25, 5.15, 0.55, 2);
+  if (!nave) {
+    measuredWindow([20.7, -10.98, 21.8, -10.92], 2.8, 5.8, 0.48);
+    opening(wall(-5.85, 21.79, 0.734, 0.68), -0.35, 5.5, 1.05, 3);
+    opening(wall(-9.52, 22.05, -0.656, 0.755), 1.24, 3.65, 0.64, 0);
+    for (const s of [-11.25, -8.95, -6.6, -4.35]) opening(wall(s, -13.05, 0, -1), 0.25, 5.15, 0.55, 2);
+  }
 
   for (const settings of clockFaces) {
     const place = wall(...settings);
@@ -247,15 +255,17 @@ export function cathedralGeometry(pack, shell) {
     for (const h of levels) prismFootprint(lip, h, 0.17, trim);
   }
   if (!tower) for (const corners of towerPiers) drip(corners, [5.55, 15.2, 25.6, 34.8, 42.82, 51.2]);
-  for (const [s, t, depth] of [
-    [-12.35, 17.2, 2.0],
-    [-3.18, 17.04, 1.86],
-    [4.4, 16.93, 1.91],
-    [-12.37, -9.28, -2.02],
-    [-2.9, -9.31, -2.07],
-    [4.41, -9.23, -2.04],
-    [12.2, -9.2, -2.05],
-  ]) {
+  for (const [s, t, depth] of nave
+    ? []
+    : [
+        [-12.35, 17.2, 2.0],
+        [-3.18, 17.04, 1.86],
+        [4.4, 16.93, 1.91],
+        [-12.37, -9.28, -2.02],
+        [-2.9, -9.31, -2.07],
+        [4.41, -9.23, -2.04],
+        [12.2, -9.2, -2.05],
+      ]) {
     drip(
       [
         [s - 0.7, t],
@@ -284,15 +294,18 @@ export function cathedralGeometry(pack, shell) {
   }
   // Světlý štít nad presbytářem je vidět z východní strany náměstí.
   const gable = wall(12.91, 4.14, 1, 0);
-  const end = [
-    [-13.08, 25.5],
-    [-5.62, 33.49],
-    [-5.62, 34.55],
-    [0, 43.75],
-    [5.5, 34.55],
-    [5.5, 33.49],
-    [13.3, 25.5],
-  ];
+  // S modelem lodi odpadne celý štít včetně okének: model má vlastní štít s obrubou.
+  const end = nave
+    ? []
+    : [
+        [-13.08, 25.5],
+        [-5.62, 33.49],
+        [-5.62, 34.55],
+        [0, 43.75],
+        [5.5, 34.55],
+        [5.5, 33.49],
+        [13.3, 25.5],
+      ];
   for (let i = 1; i < end.length - 1; i++) {
     const vertices = [end[0], end[i], end[i + 1]];
     triangle(
@@ -300,11 +313,13 @@ export function cathedralGeometry(pack, shell) {
       vertices.map(([x, h]) => uv(1280 + x * 10, 614 - (h - 25) * 4)),
     );
   }
-  for (const [x, h] of [
-    [-2, 37.8],
-    [1.65, 37.8],
-    [2.1, 32.7],
-  ]) {
+  for (const [x, h] of nave
+    ? []
+    : [
+        [-2, 37.8],
+        [1.65, 37.8],
+        [2.1, 32.7],
+      ]) {
     solid(
       [
         gable(x - 0.18, h, 0.09),
@@ -374,10 +389,12 @@ export function cathedralGeometry(pack, shell) {
     for (let i = 0; i < 4; i++)
       triangle([corners[i], corners[(i + 1) % 4], west(0, y + h, 0.39)], [light, light, trim]);
   }
-  canopy(9.93, 0.59, 0.61);
-  canopy(8.64, 0.43, -0.32);
-  lantern(-3, 4.17, 43.77, 1.02);
-  lantern(20.5, 4.12, 32.53, 0.82);
+  if (!nave) {
+    canopy(9.93, 0.59, 0.61);
+    canopy(8.64, 0.43, -0.32);
+    lantern(-3, 4.17, 43.77, 1.02);
+    lantern(20.5, 4.12, 32.53, 0.82);
+  }
   if (!tower)
     turned(
       -24.39,
@@ -401,15 +418,17 @@ export function cathedralGeometry(pack, shell) {
     triangle([a, c, ridge], [slate, slate, slate]);
     triangle([c, b, ridge], [slate, slate, slate]);
   }
-  for (const s of [-16.4, -8, 0.4, 8.6]) {
+  for (const s of nave ? [] : [-16.4, -8, 0.4, 8.6]) {
     dormer(s, 13.3, 1, 29.25, 0.65);
     dormer(s, -5.9, -1, 29.1, 0.65);
     dormer(s, 8.63, 1, 36.45, 0.39);
     dormer(s, -0.4, -1, 36.2, 0.39);
   }
-  if (tower) {
-    for (let i = 0; i < tower.p.length; i += 3) positions.push(...point(tower.p[i], tower.p[i + 1], tower.p[i + 2]));
-    for (const v of tower.uv) coords.push(v);
+  // Modely leží na konci geometrie: nejdřív věž, potom loď.
+  for (const model of [tower, nave]) {
+    if (!model) continue;
+    for (let i = 0; i < model.p.length; i += 3) positions.push(...point(model.p[i], model.p[i + 1], model.p[i + 2]));
+    for (const v of model.uv) coords.push(v);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

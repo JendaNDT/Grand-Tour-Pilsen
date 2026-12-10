@@ -26,7 +26,7 @@ import { SolidBuf } from './solid-buffer.js';
 import { attachRoadFurniture } from './road-furniture.js';
 import { drawStreetFixture, installStreetPaving, streetFixtures } from './street-furniture.js';
 import { StreetDetails } from './street-details.js';
-import { loadCathedralTower, loadCityTile } from '../data.js';
+import { loadCathedralNave, loadCathedralTower, loadCityTile } from '../data.js';
 import { HeritageRoofs } from './heritage-geometry.js';
 import { landmarkTextureOwner } from './landmark-materials.js';
 import { env, makeBuildingMaterial, makeMillraceMaterial, makeSurfaceMaterial } from './materials.js';
@@ -185,8 +185,10 @@ export class Heritage {
               pack.street = await this.streets.forTile(tile.name, pack.fileHash, n / 3, pack.scenery, pack.entrances);
             }
             if (tile.name === cathedralTile && cathedralTowerWanted(QUALITY, PARAMS)) {
-              pack.tower = await this.cathedralTower();
-              if (!pack.tower) delete pack.tower;
+              // Věž (E134) a loď (E135) jsou na sobě nezávislé: chybějící model nahradí měření.
+              const [tower, nave] = await Promise.all([this.cathedralTower(), this.cathedralNave()]);
+              if (tower) pack.tower = tower;
+              if (nave) pack.nave = nave;
             }
             if (!controller.signal.aborted) ch.cityData = pack;
           }
@@ -207,6 +209,15 @@ export class Heritage {
       return model;
     });
     return this.towerRequest;
+  }
+
+  /** Model lodi katedrály stáhne jednou za hru, po neúspěchu znovu s další dlaždicí jako věž. */
+  cathedralNave() {
+    this.naveRequest ??= loadCathedralNave().then((model) => {
+      if (!model) this.naveRequest = null;
+      return model;
+    });
+    return this.naveRequest;
   }
 
   roofHeight(x, z) {
