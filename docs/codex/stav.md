@@ -32,9 +32,20 @@ Zadání: [E135](E135.md). Větev: `claude/pensive-mccarthy-s9gyvl` (navazuje na
    - Střecha kaple a předsíně je podle měřených rovin. Kaple má valbu k lodi i nad závěrem, předsíň
      má krátký hřeben kolmo ke zdi.
 
+4. Zapojení do hry.
+   - `src/world/cathedral-model.js` čte modely věže i lodi stejně a kontroluje jejich meze.
+     `src/world/cathedral-nave.js` určuje meze lodi, `loadCathedralNave()` v `src/data.js` model stáhne
+     s podepsaným otiskem.
+   - `heritage.js` stahuje věž a loď souběžně. Selhání jednoho modelu druhý neovlivní.
+   - S modelem lodi `cathedral.js` vynechá 787 měřených trojúhelníků mimo věž a staré detaily lodi:
+     okna, portály, otvory přístavků, kapky pilířů, východní štít, vikýře a sanktusníky.
+     Ciferníky věže zůstávají vždy.
+   - Bez modelu lodi je katedrála bit po bitu stejná jako v E134 (s věží i bez ní).
+   - Katedrála: bez modelů 4 729 trojúhelníků, jen věž 7 038, jen loď 7 252, oba modely 9 561
+     (+2 523 proti E134 se věží).
+
 ## Zbývá
 
-4. Načtení a zapojení do `cathedral.js`, testy Node.
 5. Prohlížečové zkoušky, rozpočet, snímky před a po.
 6. Protokol, README, „O hře“, historie.
 
@@ -47,6 +58,7 @@ Zadání: [E135](E135.md). Větev: `claude/pensive-mccarthy-s9gyvl` (navazuje na
 
 ## Poslední testy
 
+- `npm test`: 890 testů, vše prošlo (nový `tests/cathedral-nave.test.js`).
+- `npm run lint`, `npm run format:check`, `npm run build`: bez chyb.
 - `BLENDER_PYTHON=… npm run test:python`: 73 testů, OK (1 přeskočen). Sestavení věže i lodi v Blenderu
   dalo stejné bajty jako distribuované soubory.
-- `ruff check --select F tools/blender/`: bez chyb.

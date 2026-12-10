@@ -23,7 +23,7 @@ from glb_kanon import cti_pristup, nacti_glb, prepis_kanonicky  # noqa: E402
 
 # Půdorys a výška, do kterých se model musí vejít: stejné meze kontroluje hra (NAVE_BOUNDS
 # v src/world/cathedral-nave.js). s vede podél lodi, t napříč k jihu, h je výška hry.
-MEZE = {'s': (-32.5, 31.6), 'h': (-3.2, 51.5), 't': (-14.2, 24.2)}
+MEZE = {'s': (-32.35, 31.6), 'h': (-3.2, 51.5), 't': (-14.2, 24.2)}
 
 
 def command(output):

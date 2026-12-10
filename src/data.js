@@ -2,6 +2,7 @@
 import { assetFingerprint } from './fingerprint.js';
 import { canopyEnabled, validCanopy } from './world/canopy-trees.js';
 import { CATHEDRAL_TOWER_URL, cathedralTowerModel } from './world/cathedral-tower.js';
+import { CATHEDRAL_NAVE_URL, cathedralNaveModel } from './world/cathedral-nave.js';
 import { matchesGraphicAsset } from './world/graphic-asset.js';
 export { assetFingerprint } from './fingerprint.js';
 import { validRailSections } from './world/rail-deck.js';
@@ -374,6 +375,21 @@ export async function loadCathedralTower(request = fetch, base = import.meta.env
     return cathedralTowerModel(buffer);
   } catch (error) {
     console.warn('Vynechávám model ' + CATHEDRAL_TOWER_URL + ' · ' + error.message);
+    return null;
+  }
+}
+
+/**
+ * Model lodi, presbytáře a kaplí katedrály z Blenderu (E135). Stahuje se spolu s věží a stejně jako ona nikdy
+ * nevyhodí chybu: při výpadku sítě, cizím otisku nebo vadném modelu vrátí null a loď se nakreslí z měření.
+ */
+export async function loadCathedralNave(request = fetch, base = import.meta.env?.BASE_URL || '/') {
+  try {
+    const buffer = await fetchBuffer(base + CATHEDRAL_NAVE_URL, null, OPTIONAL_LIMITS, request);
+    if (!matchesGraphicAsset(CATHEDRAL_NAVE_URL, buffer)) throw new Error('nesouhlasí otisk');
+    return cathedralNaveModel(buffer);
+  } catch (error) {
+    console.warn('Vynechávám model ' + CATHEDRAL_NAVE_URL + ' · ' + error.message);
     return null;
   }
 }
