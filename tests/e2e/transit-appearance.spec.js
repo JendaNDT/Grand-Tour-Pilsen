@@ -27,7 +27,8 @@ test('E24 – noční souprava a chůze s jedenácti klouby @webgpu', async ({ p
     await g.renderer.backend.device?.queue.onSubmittedWorkDone();
     return [actor.isSkinnedMesh, actor.skeleton.bones.length, Boolean(shell.material.emissiveNode), g.env.night];
   });
-  expect(result.slice(0, 3)).toEqual([true, 11, true]);
+  // Jedenáct kloubů postavy a od E137 pomocná kost telefonu v pravé dlani.
+  expect(result.slice(0, 3)).toEqual([true, 12, true]);
   expect(result[3]).toBeGreaterThan(0.8);
   expect(errors).toEqual([]);
 });
