@@ -10,6 +10,7 @@ import { validRoadSurfaces } from './world/road-surfaces.js';
 import { modelParts, SHELTER_MODEL_URL, validShelterModel } from './world/street-models.js';
 import { CHARACTER_MODEL_URL, characterModelParts, validCharacterModel } from './entities/character-model.js';
 import { CAR_MODEL_URL, carModelParts, validCarModel } from './entities/car-model.js';
+import { TRANSIT_MODEL_URL, validTransitModel } from './entities/transit-model.js';
 
 const TYPES = {
   i1: Int8Array,
@@ -118,6 +119,7 @@ const FILES = [
   ['shelterModel', SHELTER_MODEL_URL, 37_000],
   ['characterModel', CHARACTER_MODEL_URL, 275_000],
   ['carModel', CAR_MODEL_URL, 689_000],
+  ['transitModel', TRANSIT_MODEL_URL, 1_349_000],
 ];
 
 export async function loadCityTile(file, signal, fingerprint = false) {
@@ -269,9 +271,10 @@ const signedLayers = new Set([
   'shelterModel',
   'characterModel',
   'carModel',
+  'transitModel',
 ]);
-// Čtení modelů GLB podle vrstvy (výchozí je model vybavení ulic).
-const glbReaders = { characterModel: characterModelParts, carModel: carModelParts };
+// Čtení modelů GLB podle vrstvy (výchozí je model vybavení ulic). MHD má stejný zápis sítí jako auta.
+const glbReaders = { characterModel: characterModelParts, carModel: carModelParts, transitModel: carModelParts };
 const rowsOf = (rows, length) =>
   Array.isArray(rows) && rows.every((row) => Array.isArray(row) && row.length === length && row.every(Number.isFinite));
 const gradeProfiles = (rows) =>
@@ -339,6 +342,7 @@ const optionalLayers = {
   shelterModel: validShelterModel,
   characterModel: validCharacterModel,
   carModel: validCarModel,
+  transitModel: validTransitModel,
 };
 
 // Vrstvy, jejichž otisk (hash celého souboru) potvrzuje, že na sebe navazující soubory vznikly spolu.
@@ -419,10 +423,12 @@ export async function loadAll(onProgress, request = fetch, options = {}) {
   const skipped = (name) =>
     // ?povrchy=0 vrstvu povrchu cest (E108) nenačte.
     (name === 'roadSurfaces' && searchParam('povrchy') === '0') ||
-    // ?modely=0 modely z Blenderu nenačte: přístřešky zůstanou z kvádrů, postavy a auta z kódu.
-    (['shelterModel', 'characterModel', 'carModel'].includes(name) && searchParam('modely') === '0') ||
+    // ?modely=0 modely z Blenderu nenačte: přístřešky zůstanou z kvádrů, postavy, auta a MHD z kódu.
+    (['shelterModel', 'characterModel', 'carModel', 'transitModel'].includes(name) && searchParam('modely') === '0') ||
     // ?auta=puvodni a ?obraz=puvodni model aut (E138) nenačtou.
     (name === 'carModel' && (searchParam('auta') === 'puvodni' || searchParam('obraz') === 'puvodni')) ||
+    // ?mhd=puvodni a ?obraz=puvodni model MHD (E139) nenačtou.
+    (name === 'transitModel' && (searchParam('mhd') === 'puvodni' || searchParam('obraz') === 'puvodni')) ||
     // ?stromy=puvodni a ?obraz=puvodni vrstvu stromů podle výšky (E113) nenačtou, nízká předvolba ji odloží.
     (name === 'canopyTrees' && !canopyNow);
   const totalSize = FILES.reduce((s, [name, , size]) => s + (skipped(name) ? 0 : size), 0);

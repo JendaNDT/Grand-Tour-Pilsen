@@ -52,14 +52,21 @@ Zadání: [E139](E139.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `766c348`
     z karoserie (paprsky z krajních bodů ven).
   - Náhledy zevnitř (40T přední a střední článek, sedadla, Tatra, autobus, trolejbus) prohlédnuté.
 
+- **Krok 4:** hra čte `models/mhd.glb` jako podepsanou nepovinnou vrstvu (`src/entities/transit-model.js`).
+  - Vůz z modelu má stejnou skupinu jako vůz z kódu (karoserie, světla, okna, křídla dveří
+    `InstancedMesh`, cedule), takže dveře, cedule, směrovky i noční okna fungují beze změny.
+  - Venku plný model do 60 m od kamery, lehký od 75 m (hystereze), v předvolbě „nízká“ vždy lehký.
+    Při svezení plný vnějšek s interiérem a skly oken.
+  - Měch mezi články 40T s modelem má podlahu 0,357 m (článek 0,36 m), dnešní měch zůstal 0,475 m.
+  - Výška pohledu: vsedě podle sedáku pod hráčem (sedadla nad koly autobusu +0,29 m), u Tatry vestoje
+    podle podlahy (nízká část 0,45 m, schod 0,635 m).
+  - `?mhd=puvodni`, `?obraz=puvodni` i `?modely=0` vrací vozy z kódu; vadný soubor se odmítne podle otisku.
+  - Testy `tests/transit-model.test.js` (11) a prohlížečový `tests/e2e/mhd-models.spec.js` (všechny čtyři
+    typy zvenku, uvnitř, z dálky; nízká předvolba; `?mhd=puvodni`).
+
 ## Zbývá
 
-4. Načtení modelu ve hře a testy v Node.
-   - Při svezení plný vnějšek a síť `vuz-interier`; měch mezi články s podlahou 0,36 m (dnešní má
-     0,475 m).
-   - Výška pohledu vsedě podle výšky sedáku (sedadla nad koly autobusu jsou výš), u Tatry vestoje
-     podle podlahy (v nízké části je dnes oko 2 m nad podlahou).
-5. Zkoušky v prohlížeči, rozpočet, výkon a snímky.
+5. Zkoušky v prohlížeči, rozpočet, výkon a snímky před a po.
 6. Protokol, README, „O hře“ a historie.
 
 ## Otevřené otázky
@@ -67,6 +74,12 @@ Zadání: [E139](E139.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `766c348`
 - Trolejbus má ve hře dvoje dveře, skutečný 26Tr troje. Polohy dveří se v etapě nemění (mimo rozsah).
 
 ## Poslední zkoušky
+
+- Krok 4: `npm test` 942/942, `npm run build` v pořádku, `npm run lint` a `npm run format:check` bez nálezů.
+  Chromium 158 v cloudovém kontejneru bez okna ztratí zařízení WebGPU už při startu hry („A valid
+  external Instance reference no longer exists“), stejně na čisté `main`. S oknem ve virtuální obrazovce
+  (`xvfb-run -a npx playwright test --headed`) běží i se snímky; nastavení projektu se nemění.
+  `tests/e2e/mhd-models.spec.js` 3/3 (4,2 min). Ostatní prohlížečové zkoušky MHD v kroku 5.
 
 - Krok 3: `npm test` 931/931, `npm run build` v pořádku, `npm run test:python` 95 testů (7 přeskočeno bez
   Blenderu), `tests/test_mhd.py` s `BLENDER_PYTHON` 13/13 včetně opakovaného sestavení, `npm run lint`

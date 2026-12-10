@@ -14,6 +14,8 @@ import { makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { smoothNormals } from './car-body.js';
 import { pageLook } from '../world/daylight.js';
+import { PARAMS, QUALITY } from '../config.js';
+import { composeTransit, seatLift, standingLift, transitLevelFor, validTransitModel } from './transit-model.js';
 
 // Nový vzhled: oblé čelo a zaoblené přechody bez viditelných plošek, ostré hrany zůstávají.
 const shade = (geometry) => (pageLook() === 'novy' ? smoothNormals(geometry, 28) : geometry);
@@ -650,7 +652,18 @@ function pantograph(parts, base, z, paint) {
 }
 
 const interiorGeometry = new Map();
+const TRAM_NAMES = ['tram-predni', 'tram-stredni', 'tram-zadni'];
+function sectionSign(section, style) {
+  if (!section.front) return undefined;
+  return style === TRAM
+    ? { y: 2.66, z: 4.276, tilt: -0.35, width: 1.58, sideX: 1.259, sideY: 2.65, sideZ: -0.5 }
+    : { y: 2.34, z: section.length / 2 - 0.121, tilt: -0.08, width: 1.65, sideX: 1.284, sideY: 2.58, sideZ: 2.0 };
+}
 function makeSection(section, style, interior = false) {
+  if (transitModelActive()) {
+    const name = style === TRAM ? TRAM_NAMES[TRAM_SECTIONS.indexOf(section)] : style === BUS ? 'bus' : 'trolejbus';
+    return modelSection(name, interior, sectionSign(section, style), section.doors, style.doorWidth, 2);
+  }
   const cache = interior ? interiorGeometry : geometry;
   if (!cache.has(section)) {
     const panes = interior ? new Parts() : null;
@@ -700,12 +713,7 @@ function makeSection(section, style, interior = false) {
   group.add(shell);
   if (panes) group.add(new THREE.Mesh(panes, windowMat));
   if (lamps) group.add(new THREE.Mesh(lamps, lampMat));
-  if (section.front) {
-    group.userData.sign =
-      style === TRAM
-        ? { y: 2.66, z: 4.276, tilt: -0.35, width: 1.58, sideX: 1.259, sideY: 2.65, sideZ: -0.5 }
-        : { y: 2.34, z: section.length / 2 - 0.121, tilt: -0.08, width: 1.65, sideX: 1.284, sideY: 2.58, sideZ: 2.0 };
-  }
+  if (section.front) group.userData.sign = sectionSign(section, style);
 
   const roadInterior = style !== TRAM && interior;
   const leafKey = roadInterior ? section : style;
@@ -1016,7 +1024,9 @@ function tatraInterior(body, lights) {
   }
   body.box(0.04, 0.04, 12.9, 0.59, 2.69, 0, YELLOW);
 }
+const TATRA_SIGN = { y: 2.91, z: 7.25, tilt: -0.2, width: 1.17, color: '#c9db6a' };
 export function makeTatraCar(interior = false) {
+  if (transitModelActive()) return modelSection('tatra', interior, TATRA_SIGN, TATRA_DOORS, TATRA_DOOR_WIDTH, 4);
   if (!tatraModels.has(interior)) {
     const body = new Parts(SURFACE.transitPaint, transitSurfaces),
       lights = new Parts();
@@ -1055,7 +1065,7 @@ export function makeTatraCar(interior = false) {
   if (model.panes) group.add(new THREE.Mesh(model.panes, windowMat));
   shell.castShadow = true;
   group.add(shell, new THREE.Mesh(model.lamps, lampMat));
-  group.userData.sign = { y: 2.91, z: 7.25, tilt: -0.2, width: 1.17, color: '#c9db6a' };
+  group.userData.sign = TATRA_SIGN;
   mountDoors(group, model.leaves, TATRA_DOORS, TATRA_DOOR_WIDTH, 4);
   return group;
 }
@@ -1066,8 +1076,22 @@ export function makeTatraCoupler() {
   return new THREE.Mesh(couplerGeometry, couplerMaterial);
 }
 
-let openBellows, bellows;
+let openBellows, bellows, modelBellows;
 export function makeTramJoint(interior = false) {
+  if (interior && transitModelActive()) {
+    // Podlaha měchu navazuje na podlahu článků z modelu (0,36 m); měch stojí ve výšce 1,75 m.
+    if (!modelBellows) {
+      const p = new Parts(SURFACE.rubber);
+      for (const x of [-1.04, 1.04]) {
+        p.box(0.12, 2.6, 1, x, -0.09, 0, RUBBER);
+        for (let i = -3; i <= 3; i++) p.box(0.16, 2.6, 0.045, x, -0.09, i * 0.13, DARK);
+      }
+      p.box(2.16, 0.12, 1, 0, -1.453, 0, METAL);
+      p.box(2.16, 0.15, 1, 0, 1.12, 0, RUBBER);
+      modelBellows = p.geometry();
+    }
+    return new THREE.Mesh(modelBellows, shellMat);
+  }
   if (interior) {
     if (!openBellows) {
       const p = new Parts(SURFACE.rubber);
@@ -1088,4 +1112,103 @@ export function makeTramJoint(interior = false) {
     bellows = p.geometry();
   }
   return new THREE.Mesh(bellows, shellMat);
+}
+
+// ------------------------------------------------------- vozy z Blenderu ----
+// Model MHD z Blenderu (E139). Bez něj, s ?modely=0, ?mhd=puvodni, ?obraz=puvodni a ve vzhledu
+// „puvodni“ zůstanou vozy z kódu.
+const ORIGINAL_TRANSIT = PARAMS.get('mhd') === 'puvodni' || PARAMS.get('obraz') === 'puvodni';
+let transitModel = null;
+const transitModelGeo = new Map();
+
+/** Nastaví model MHD z Blenderu (nebo null). Volá se před vytvořením prvního vozu. */
+export function installTransitModel(model) {
+  transitModel = !ORIGINAL_TRANSIT && validTransitModel(model) ? model : null;
+  transitModelGeo.clear();
+  return transitModel !== null;
+}
+
+export const transitModelActive = () => transitModel !== null && pageLook() === 'novy';
+export const installedTransitModel = () => transitModel;
+
+function modelBuffer(part, surface = true) {
+  if (!part) return null;
+  const buffer = new THREE.BufferGeometry();
+  buffer.setAttribute('position', new THREE.BufferAttribute(part.position, 3));
+  buffer.setAttribute('normal', new THREE.BufferAttribute(part.normal, 3));
+  buffer.setAttribute('color', new THREE.BufferAttribute(part.color, 3));
+  if (surface) buffer.setAttribute('aSurface', new THREE.BufferAttribute(part.surface, 2, true));
+  buffer.setIndex(new THREE.BufferAttribute(part.index, 1));
+  buffer.computeBoundingSphere();
+  return buffer;
+}
+
+/** Geometrie článku z modelu; vozy stejného typu ji sdílejí. */
+export function transitModelGeometry(name, level, interior = false) {
+  const key = `${name}/${interior ? 'interier' : level}`;
+  let g = transitModelGeo.get(key);
+  if (g) return g;
+  const parts = composeTransit(transitModel, name, level, interior);
+  g = {
+    shell: modelBuffer(parts.shell),
+    lamps: modelBuffer(parts.lamps, false),
+    panes: modelBuffer(parts.panes, false),
+    leaf: modelBuffer(parts.leaf),
+  };
+  transitModelGeo.set(key, g);
+  return g;
+}
+
+/** Článek z modelu se stejnými dětmi jako vůz z kódu: karoserie, okna, světla a křídla dveří. */
+function modelSection(name, interior, sign, doors, width, leaves) {
+  const level = interior || QUALITY.name !== 'low' ? 'plna' : 'lehka';
+  const g = transitModelGeometry(name, level, interior);
+  const group = new THREE.Group();
+  const shell = new THREE.Mesh(g.shell, shellMat);
+  shell.castShadow = true;
+  group.add(shell);
+  if (g.panes) group.add(new THREE.Mesh(g.panes, windowMat));
+  const lamps = g.lamps ? new THREE.Mesh(g.lamps, lampMat) : null;
+  if (lamps) group.add(lamps);
+  if (sign) group.userData.sign = sign;
+  group.userData.transitModel = { name, level, interior, shell, lamps };
+  mountDoors(group, g.leaf, doors, width, leaves);
+  return group;
+}
+
+/**
+ * Přepne článek z modelu na jinou úroveň podrobnosti (vnějšek; interiér zůstává plný).
+ * Vrátí true, když se úroveň změnila.
+ */
+export function setTransitLevel(group, level) {
+  const state = group.userData.transitModel;
+  if (!state || state.interior || state.level === level || !transitModel) return false;
+  const g = transitModelGeometry(state.name, level);
+  state.shell.geometry = g.shell;
+  if (state.lamps && g.lamps) state.lamps.geometry = g.lamps;
+  group.userData.doors.mesh.geometry = g.leaf;
+  state.level = level;
+  return true;
+}
+
+/** Úroveň podrobnosti celé soupravy podle vzdálenosti jejího středu od kamery. */
+export function updateTransitLevel(meshes, distance2) {
+  const state = meshes[0]?.userData.transitModel;
+  if (!state || state.interior) return;
+  const level = transitLevelFor(state.level, distance2, QUALITY.name === 'low');
+  for (const mesh of meshes) setTransitLevel(mesh, level);
+}
+
+const seatLifts = new Map();
+/**
+ * O kolik se pohled hráče ve voze z modelu zvedne proti vozu z kódu: vsedě podle výšky sedáku
+ * (sedadla nad koly autobusu), vestoje v Tatře podle snížené podlahy uprostřed.
+ */
+export function cabinEyeLift(mesh, pos, seated) {
+  const state = mesh?.userData.transitModel;
+  if (!state || !transitModel) return 0;
+  if (!seated) return standingLift(state.name, pos.z);
+  const key = `${state.name}/${pos.x}/${pos.z}`;
+  if (!seatLifts.has(key)) seatLifts.set(key, seatLift(transitModel, state.name, pos));
+  return seatLifts.get(key);
 }

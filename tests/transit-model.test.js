@@ -1,0 +1,368 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { Matrix4, Raycaster, Vector3 } from 'three/webgpu';
+import { parseGlb } from '../src/util/glb.js';
+import { carModelParts } from '../src/entities/car-model.js';
+import {
+  TRANSIT_DETAIL_FAR,
+  TRANSIT_DETAIL_NEAR,
+  TRANSIT_MODEL_URL,
+  TRANSIT_PIECES,
+  TRANSIT_SLOTS,
+  TRANSIT_SLOT_LOOK,
+  composeTransit,
+  interiorFloor,
+  seatLift,
+  standingLift,
+  transitLevelFor,
+  transitTriangles,
+  validTransitModel,
+} from '../src/entities/transit-model.js';
+import { QUALITY, applyQualityProfile } from '../src/config.js';
+import {
+  BUS_SECTION,
+  TATRA_SECTIONS,
+  TRAM_SECTIONS,
+  TROLLEY_SECTION,
+  cabinEyeLift,
+  installTransitModel,
+  makeSorBus,
+  makeTatraCar,
+  makeTramJoint,
+  makeTramSection,
+  makeTrolleybus,
+  setModelDoors,
+  setTransitLevel,
+  transitModelActive,
+  updateTransitLevel,
+} from '../src/entities/transit-models.js';
+import { SURFACE } from '../src/world/material-table.js';
+import { loadAll } from '../src/data.js';
+
+applyQualityProfile('high');
+const raw = readFileSync('public/' + TRANSIT_MODEL_URL);
+const model = carModelParts(raw);
+
+// Článek nebo vůz ve hře: jméno v modelu, výroba skupiny, článek z tram-cabin.js a počet křídel u dveří.
+const VEHICLES = [
+  ['tram-predni', (i) => makeTramSection(TRAM_SECTIONS[0], i), TRAM_SECTIONS[0], 2],
+  ['tram-stredni', (i) => makeTramSection(TRAM_SECTIONS[1], i), TRAM_SECTIONS[1], 2],
+  ['tram-zadni', (i) => makeTramSection(TRAM_SECTIONS[2], i), TRAM_SECTIONS[2], 2],
+  ['tatra', (i) => makeTatraCar(i), TATRA_SECTIONS[0], 4],
+  ['bus', (i) => makeSorBus(i), BUS_SECTION, 2],
+  ['trolejbus', (i) => makeTrolleybus(i), TROLLEY_SECTION, 2],
+];
+
+const triangles = (geometry) => (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
+function groupTriangles(group) {
+  let sum = 0;
+  for (const child of group.children) sum += triangles(child.geometry) * (child.isInstancedMesh ? child.count : 1);
+  return sum;
+}
+// Druhy dětí skupiny (pořadí nehraje roli): počet volání kreslení a materiály.
+const describe = (group) =>
+  group.children
+    .map(
+      (child) =>
+        (child.isInstancedMesh ? 'dvere' : child.material.transparent ? 'okna' : 'jine') + ':' + child.material.type,
+    )
+    .sort();
+const shellOf = (group) => group.children.find((c) => !c.isInstancedMesh && c.material.type !== 'MeshBasicMaterial');
+function withModel(fn) {
+  assert.equal(installTransitModel(model), true);
+  try {
+    return fn();
+  } finally {
+    installTransitModel(null);
+    applyQualityProfile('high');
+  }
+}
+
+test('model MHD obsahuje všechny sítě se skupinou a dílem jako celými čísly', () => {
+  assert.deepEqual([...model.keys()].sort(), [...TRANSIT_PIECES].sort());
+  assert.ok(validTransitModel(model));
+  const uv = parseGlb(raw).json.accessors.filter((a) => a.type === 'VEC2');
+  assert.ok(uv.length === TRANSIT_PIECES.length && uv.every((a) => a.componentType === 5123));
+  for (const name of TRANSIT_SLOTS) {
+    const look = TRANSIT_SLOT_LOOK[name];
+    assert.ok(
+      look.color.every((c) => c >= 0 && c <= 1),
+      name,
+    );
+    assert.ok(look.surface.roughness > 0 && look.surface.roughness <= 1, name);
+    // Podle drsnosti skla svítí v noci kabina; žádná jiná skupina ji nemá.
+    assert.equal(
+      Math.round(look.surface.roughness * 255) === Math.round(SURFACE.glass.roughness * 255),
+      name === 'sklo',
+    );
+  }
+});
+
+test('neúplný nebo poškozený model MHD hra odmítne', () => {
+  assert.equal(validTransitModel(null), false);
+  assert.equal(validTransitModel(new Map()), false);
+  const missing = new Map(model);
+  missing.delete('bus-interier');
+  assert.equal(validTransitModel(missing), false);
+  const piece = model.get('tatra-plna');
+  const badPart = new Map(model);
+  badPart.set('tatra-plna', { ...piece, part: piece.part.map((p, i) => (i === 3 ? 6 : p)) });
+  assert.equal(validTransitModel(badPart), false);
+  const nan = new Map(model);
+  const position = piece.position.slice();
+  position[4] = NaN;
+  nan.set('tatra-plna', { ...piece, position });
+  assert.equal(validTransitModel(nan), false);
+  assert.equal(installTransitModel(missing), false);
+  assert.equal(transitModelActive(), false);
+});
+
+test('vozy z modelu se vejdou do rozpočtu: lehké nejvýš jako vozy z kódu, s interiérem do 9 000', () => {
+  for (const [name, make, { doors }, leaves] of VEHICLES) {
+    const count = doors.length * leaves;
+    const full = transitTriangles(composeTransit(model, name, 'plna'), count);
+    const light = transitTriangles(composeTransit(model, name, 'lehka'), count);
+    const inside = transitTriangles(composeTransit(model, name, 'plna', true), count);
+    assert.ok(full <= (name.startsWith('tram-') ? 3500 : 5000), `${name} plná ${full}`);
+    assert.ok(light <= groupTriangles(make(false)), `${name} lehká ${light}`);
+    assert.ok(light < full * 0.5, name);
+    assert.ok(inside <= 9000 && inside > full, `${name} interiér ${inside}`);
+  }
+});
+
+test('karoserie svítí jen ve světlech: světlomety vpředu, koncová světla vzadu, displeje uvnitř', () => {
+  const glow = (mesh) => {
+    const points = [];
+    for (let i = 0; mesh && i < mesh.color.length; i += 3)
+      if (mesh.color[i] >= 0.9) points.push(mesh.position.slice(i, i + 3));
+    return points;
+  };
+  for (const [name] of VEHICLES) {
+    for (const level of ['plna', 'lehka']) {
+      const parts = composeTransit(model, name, level);
+      // Vnějšek karoserie nemá barvu, která by v transitMaterial svítila.
+      assert.equal(glow(parts.shell).length, 0, `${name} ${level}`);
+      assert.ok(parts.shell.surface.some((v, i) => i % 2 === 0 && v === Math.round(SURFACE.glass.roughness * 255)));
+      const lamps = glow(parts.lamps);
+      const front = ['tram-predni', 'tatra', 'bus', 'trolejbus'].includes(name);
+      const rear = ['tram-zadni', 'tatra', 'bus', 'trolejbus'].includes(name);
+      assert.equal(lamps.length > 0, front || rear, `${name} ${level}`);
+      if (front) assert.ok(lamps.some(([x, , z]) => z > 3 && x > 0.4) && lamps.some(([x, , z]) => z > 3 && x < -0.4));
+      if (rear) assert.ok(lamps.some(([x, , z]) => z < -3 && x > 0.4) && lamps.some(([x, , z]) => z < -3 && x < -0.4));
+    }
+    // Uvnitř svítí stropní pásy a displeje u dveří.
+    const inside = composeTransit(model, name, 'plna', true);
+    assert.ok(
+      glow(inside.lamps).some(([, y]) => y > 2.4),
+      name,
+    );
+    assert.ok(glow(inside.shell).length > 0, name);
+  }
+});
+
+test('článek z modelu má stejné části, cedule a dveře jako vůz z kódu a kreslí se stejným počtem volání', () => {
+  const plain = VEHICLES.map(([, make]) => [false, true].map((interior) => make(interior)));
+  withModel(() => {
+    assert.ok(transitModelActive());
+    for (const [v, [name, make, { doors }, leaves]] of VEHICLES.entries()) {
+      for (const [k, interior] of [false, true].entries()) {
+        const group = make(interior),
+          code = plain[v][k];
+        const label = `${name} ${interior ? 'uvnitř' : 'zvenku'}`;
+        assert.equal(group.userData.transitModel.name, name, label);
+        assert.deepEqual(describe(group), describe(code), label);
+        assert.deepEqual(group.userData.sign, code.userData.sign, label);
+        const { mesh, centers } = group.userData.doors;
+        assert.deepEqual(centers, doors, label);
+        assert.equal(mesh.count, doors.length * leaves, label);
+        assert.equal(mesh.material, code.userData.doors.mesh.material, label);
+        assert.equal(shellOf(group).material, shellOf(code).material, label);
+        assert.equal(group.children[0].castShadow, true, label);
+        // Vozy stejného typu sdílejí geometrii.
+        assert.equal(make(interior).children[0].geometry, group.children[0].geometry, label);
+      }
+    }
+  });
+});
+
+test('zavřená a otevřená křídla z modelu sedí v otvoru dveří jako dnes', () => {
+  withModel(() => {
+    const matrix = new Matrix4(),
+      point = new Vector3();
+    for (const [name, make, { doors }, leaves] of VEHICLES) {
+      const group = make(false);
+      const { mesh } = group.userData.doors;
+      mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox;
+      if (leaves === 2) {
+        // Vnější líc křídla leží 2,1 cm vně boku, šířka je polovina otvoru bez spáry.
+        const halfWidth = name === 'bus' || name === 'trolejbus' ? 1.275 : 1.25;
+        assert.ok(Math.abs(box.min.x + halfWidth + 0.021) < 0.005, name);
+      } else assert.ok(box.max.y <= 1.005 && box.min.y >= -0.005, 'skládací křídlo Tatry má jednotkovou výšku');
+      for (const fraction of [0, 1]) {
+        setModelDoors(group, fraction);
+        for (const [d, z] of doors.entries()) {
+          for (let leaf = 0; leaf < leaves; leaf++) {
+            mesh.getMatrixAt(d * leaves + leaf, matrix);
+            point.setFromMatrixPosition(matrix);
+            assert.ok(Math.abs(point.z - z) < (fraction ? 1.3 : 0.7), `${name} ${z} ${fraction}`);
+          }
+        }
+      }
+    }
+  });
+});
+
+test('souprava přepíná úrovně podrobnosti s odstupem, uvnitř zůstává plná a nízká předvolba lehká', () => {
+  assert.equal(transitLevelFor('lehka', 10 ** 2), 'plna');
+  assert.equal(transitLevelFor('plna', (TRANSIT_DETAIL_FAR + 1) ** 2), 'lehka');
+  const between = ((TRANSIT_DETAIL_NEAR + TRANSIT_DETAIL_FAR) / 2) ** 2;
+  assert.equal(transitLevelFor('plna', between), 'plna');
+  assert.equal(transitLevelFor('lehka', between), 'lehka');
+  assert.equal(transitLevelFor('plna', 1, true), 'lehka');
+  withModel(() => {
+    const tram = TRAM_SECTIONS.map((section) => makeTramSection(section));
+    assert.ok(tram.every((mesh) => mesh.userData.transitModel.level === 'plna'));
+    updateTransitLevel(tram, (TRANSIT_DETAIL_FAR + 5) ** 2);
+    assert.ok(tram.every((mesh) => mesh.userData.transitModel.level === 'lehka'));
+    const light = composeTransit(model, 'tram-predni', 'lehka');
+    assert.equal(tram[0].children[0].geometry.index.count, light.shell.index.length);
+    assert.equal(tram[0].userData.doors.mesh.geometry.index.count, light.leaf.index.length);
+    assert.equal(setTransitLevel(tram[0], 'lehka'), false, 'už je lehký');
+    updateTransitLevel(tram, 5 ** 2);
+    assert.equal(tram[2].userData.transitModel.level, 'plna');
+    // Při svezení zůstává interiér plný.
+    const inside = makeTatraCar(true);
+    updateTransitLevel([inside], 400 ** 2);
+    assert.equal(inside.userData.transitModel.level, 'plna');
+    applyQualityProfile('low');
+    assert.equal(QUALITY.name, 'low');
+    const bus = makeSorBus();
+    assert.equal(bus.userData.transitModel.level, 'lehka');
+    updateTransitLevel([bus], 1);
+    assert.equal(bus.userData.transitModel.level, 'lehka');
+    assert.equal(makeSorBus(true).userData.transitModel.level, 'plna');
+  });
+  // Bez modelu zůstanou vozy z kódu.
+  const plain = makeSorBus();
+  assert.equal(plain.userData.transitModel, undefined);
+  assert.equal(setTransitLevel(plain, 'lehka'), false);
+});
+
+test('okny vozu z modelu je při svezení vidět ven ze sedadla i dovnitř z ulice', () => {
+  withModel(() => {
+    for (const [name, make] of VEHICLES) {
+      const group = make(true);
+      group.updateMatrixWorld(true);
+      // Uprostřed okna nad opěradlem sedadla (u Tatry jako dnešní zkouška pilotního vozu).
+      const [y, z] =
+        name === 'tatra'
+          ? [1.93, 4.7]
+          : name.startsWith('tram-')
+            ? [1.8, name === 'tram-stredni' ? 2.5 : 0.2]
+            : [1.8, 1.2];
+      for (const side of [-1, 1]) {
+        for (const outside of [false, true]) {
+          const start = new Vector3(side * (outside ? 1.6 : 0.81), y, z);
+          const ray = new Raycaster(start, new Vector3(side * (outside ? -1 : 1), 0, 0), 0, 0.75);
+          const hits = ray.intersectObject(group);
+          assert.ok(hits.length > 0, `${name} ${side} ${outside}`);
+          assert.ok(
+            hits.every((hit) => hit.object.material.transparent && hit.object.material.opacity < 0.15),
+            `${name} ${side} ${outside}`,
+          );
+        }
+      }
+    }
+  });
+});
+
+test('pohled ve voze z modelu sleduje sníženou podlahu Tatry a vyšší sedadla nad koly autobusu', () => {
+  assert.equal(interiorFloor('tatra', 5), 0.82);
+  assert.equal(interiorFloor('tatra', 0), 0.45);
+  assert.equal(interiorFloor('tatra', -1.1), 0.635);
+  assert.equal(interiorFloor('bus', 2), 0.34);
+  assert.equal(standingLift('tatra', 6), 0);
+  assert.ok(Math.abs(standingLift('tatra', 0.3) - (0.45 - 0.82)) < 1e-9);
+  assert.equal(standingLift('tram-predni', 0), 0);
+  // Po schodech kamera stoupá plynule.
+  let previous = standingLift('tatra', -3);
+  for (let z = -3; z <= 3; z += 0.01) {
+    const lift = standingLift('tatra', z);
+    assert.ok(Math.abs(lift - previous) < 0.03, z);
+    previous = lift;
+  }
+  const wheels = { bus: [3.3, -2.6], trolejbus: [2.52, -3.36] };
+  for (const [name, make, { seats }] of VEHICLES) {
+    assert.ok(seats.length >= 8, name);
+    for (const seat of seats) {
+      const raised = (wheels[name] ?? []).some((axle) => Math.abs(seat.z - axle) < 0.78);
+      const lift = seatLift(model, name, seat);
+      assert.ok(Math.abs(lift - (raised ? 1.1 - 0.81 : 0)) < 0.01, `${name} ${seat.x} ${seat.z} ${lift}`);
+    }
+    withModel(() => {
+      const group = make(true);
+      const seat = seats.find((s) => (wheels[name] ?? []).some((axle) => Math.abs(s.z - axle) < 0.78)) ?? seats[0];
+      assert.ok(Math.abs(cabinEyeLift(group, seat, true) - seatLift(model, name, seat)) < 1e-9, name);
+      assert.equal(cabinEyeLift(group, { x: 0, z: 0 }, false), standingLift(name, 0));
+    });
+    assert.equal(cabinEyeLift(make(true), seats[0], true), 0, 'vůz z kódu');
+  }
+});
+
+test('měch mezi články z modelu navazuje na jejich podlahu', () => {
+  const floorTop = (mesh) => {
+    const position = mesh.geometry.getAttribute('position'),
+      normal = mesh.geometry.getAttribute('normal');
+    let top = -Infinity;
+    for (let i = 0; i < position.count; i++)
+      if (normal.getY(i) > 0.99 && position.getY(i) < 0) top = Math.max(top, position.getY(i));
+    return top + 1.75;
+  };
+  assert.ok(Math.abs(floorTop(makeTramJoint(true)) - 0.475) < 0.002, 'měch vozu z kódu');
+  withModel(() => {
+    assert.ok(Math.abs(floorTop(makeTramJoint(true)) - 0.357) < 0.002, 'měch vozu z modelu');
+    assert.notEqual(makeTramJoint(false).geometry, makeTramJoint(true).geometry);
+  });
+});
+
+function mockFiles(t, change = (url, bytes) => bytes) {
+  const urls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(url);
+    return new Response(change(url, await readFile('public' + url)));
+  });
+  return urls;
+}
+
+test('hra načte model MHD, ?mhd=puvodni ho vynechá a podvržený soubor odmítne', async (t) => {
+  const urls = mockFiles(t);
+  const city = await loadAll(() => {}, undefined, { canopy: false });
+  assert.ok(validTransitModel(city.transitModel));
+  assert.ok(urls.some((url) => url.endsWith(TRANSIT_MODEL_URL)));
+
+  for (const search of ['?mhd=puvodni', '?modely=0', '?obraz=puvodni']) {
+    globalThis.location = { search };
+    t.after(() => delete globalThis.location);
+    urls.length = 0;
+    const plain = await loadAll(() => {}, undefined, { canopy: false });
+    assert.equal(plain.transitModel, undefined, search);
+    assert.ok(!urls.some((url) => url.endsWith(TRANSIT_MODEL_URL)), search);
+    delete globalThis.location;
+  }
+
+  t.mock.restoreAll();
+  const warnings = [];
+  t.mock.method(console, 'warn', (message) => warnings.push(message));
+  mockFiles(t, (url, bytes) => {
+    if (!url.endsWith(TRANSIT_MODEL_URL)) return bytes;
+    const copy = new Uint8Array(bytes);
+    copy[copy.length - 5] ^= 1;
+    return copy;
+  });
+  const tampered = await loadAll(() => {}, undefined, { canopy: false });
+  assert.equal(tampered.transitModel, undefined);
+  assert.ok(warnings.some((message) => message.includes(TRANSIT_MODEL_URL) && message.includes('otisk')));
+});
