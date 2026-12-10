@@ -50,13 +50,14 @@ function deform(car, name, point, normal, amount, spawn) {
     const geom = writable(target),
       positions = geom.attributes.position;
     const original = source(target).attributes.position;
-    const hidden = Object.entries(panels).filter(
-      ([key, part]) => part.batch === batch && car.damage[key] === 1 && key !== name,
-    );
-    // Drobné vybavení za nárazníky má pevný tvar.
-    const end = batch === 'detail' ? panels.rearBumper.start + panels.rearBumper.count : positions.count;
+    const hidden = hiddenRanges(car, batch, name);
+    // Drobné vybavení za nárazníky má pevný tvar. U aut z Blenderu (E138) určuje pevnou část rigidDetail.
+    const end =
+      batch === 'detail'
+        ? (car.mesh.userData.rigidDetail ?? panels.rearBumper.start + panels.rearBumper.count)
+        : positions.count;
     for (let i = 0; i < end; i++) {
-      if (hidden.some(([, part]) => i >= part.start && i < part.start + part.count)) continue;
+      if (hidden.some((part) => i >= part.start && i < part.start + part.count)) continue;
       vertex.fromBufferAttribute(original, i);
       const falloff = 1 - point.distanceTo(vertex) / 2.1;
       if (falloff <= 0) continue;
@@ -73,26 +74,62 @@ function deform(car, name, point, normal, amount, spawn) {
     geom.computeVertexNormals();
     geom.computeBoundingSphere();
   }
-  const geom = mesh.geometry,
-    positions = geom.attributes.position;
   if (car.damage[name] === 1) {
+    // Plech odpadne i se svým vybavením z dávky detailů (mřížka, kliky, lišty u aut z Blenderu).
+    const trim = range.attached?.count ? [batches[range.attached.batch], range.attached] : null;
     if (spawn) {
-      const loose = new BufferGeometry();
-      for (const [key, attr] of Object.entries(geom.attributes)) {
-        const start = range.start * attr.itemSize,
-          end = (range.start + range.count) * attr.itemSize;
-        loose.setAttribute(key, new BufferAttribute(attr.array.slice(start, end), attr.itemSize, attr.normalized));
-      }
+      const loose = looseGeometry(mesh.geometry, range);
       loose.computeBoundingBox();
       loose.boundingBox.getCenter(center);
       const localCenter = center.clone();
       loose.translate(-center.x, -center.y, -center.z);
-      spawn(car, new Mesh(loose, mesh.material), localCenter);
+      const panel = new Mesh(loose, mesh.material);
+      if (trim) {
+        const trimGeometry = looseGeometry(trim[0].geometry, trim[1]);
+        trimGeometry.translate(-center.x, -center.y, -center.z);
+        panel.add(new Mesh(trimGeometry, trim[0].material));
+      }
+      spawn(car, panel, localCenter);
     }
-    for (let i = range.start; i < range.start + range.count; i++) positions.setXYZ(i, 0, 0, 0);
-    positions.needsUpdate = true;
-    geom.computeBoundingSphere();
+    for (const [target, part] of [[mesh, range], ...(trim ? [trim] : [])]) {
+      const geom = target.geometry,
+        positions = geom.attributes.position;
+      for (let i = part.start; i < part.start + part.count; i++) positions.setXYZ(i, 0, 0, 0);
+      positions.needsUpdate = true;
+      geom.computeBoundingSphere();
+    }
   }
+}
+
+// Úseky vrcholů dávky, které patří už odpadlým dílům (kromě právě poškozeného), i s jejich vybavením.
+function hiddenRanges(car, batch, name) {
+  const ranges = [];
+  for (const [key, part] of Object.entries(car.mesh.userData.panels)) {
+    if (key === name || car.damage[key] !== 1) continue;
+    if (part.batch === batch) ranges.push(part);
+    if (part.attached?.batch === batch && part.attached.count) ranges.push(part.attached);
+  }
+  return ranges;
+}
+
+// Kopie úseku vrcholů jako samostatná geometrie. U sítí s indexy převezme trojúhelníky úseku.
+function looseGeometry(geom, range) {
+  const loose = new BufferGeometry();
+  for (const [key, attr] of Object.entries(geom.attributes)) {
+    const start = range.start * attr.itemSize,
+      end = (range.start + range.count) * attr.itemSize;
+    loose.setAttribute(key, new BufferAttribute(attr.array.slice(start, end), attr.itemSize, attr.normalized));
+  }
+  if (geom.index) {
+    const source = geom.index.array,
+      kept = [];
+    for (let k = 0; k < source.length; k += 3) {
+      if (source[k] < range.start || source[k] >= range.start + range.count) continue;
+      kept.push(source[k] - range.start, source[k + 1] - range.start, source[k + 2] - range.start);
+    }
+    loose.setIndex(kept);
+  }
+  return loose;
 }
 
 export function dentCar(car, speed, point, normal, spawn) {

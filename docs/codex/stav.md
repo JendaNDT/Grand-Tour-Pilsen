@@ -23,9 +23,17 @@ Zadání: [E138](E138.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `19a010c`
     aby se utrhly s ním. Pod díly jsou tmavé kryty, aby utržený díl neodkryl prázdné auto.
   - `glb_kanon.py` umí volbou `cela_uv` zapsat celočíselné souřadnice textury v 16 bitech (−75 kB).
 
+- **Krok 3:** model ve hře (`src/entities/car-model.js`, `models.js`, `damage.js`, `vehicles.js`).
+  - `composeCar()` složí plech (díly 0–5), vybavení (díly 6–11 a doplňky), směrovky po stranách a kolo.
+    Sítě mají indexy, proto po promáčknutí zůstane karoserie hladká.
+  - Odpadlý plech vezme své vybavení (vnořená síť dílu). Sklo, světla a maska se promáčknou s plechem.
+  - Plný model do 45 m od kamery, lehký od 55 m; nízká předvolba má vždy lehký. Promáčknutý vůz
+    zůstane na své úrovni, dokud se neopraví.
+  - Majáky policie sedí na rampě z modelu. `?auta=puvodni` a `?modely=0` vrátí auta z kódu.
+  - SPZ má modrý pruh EU vlevo při pohledu zepředu i zezadu (oprava v `auta.py`).
+
 ## Zbývá
 
-3. Načtení modelu ve hře, poškození, světla, směrovky, přepínání úrovní a testy v Node.
 4. Zkoušky v prohlížeči, rozpočet, výkon a snímky před a po.
 5. Protokol, README, „O hře“ a historie.
 
@@ -38,3 +46,6 @@ Zadání: [E138](E138.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `19a010c`
 - Krok 1: beze změny kódu. Výchozí stav: E137 sloučená, kontroly `rychle` a `prohlizec` zelené.
 - Krok 2: `npm run test:python` 82 testů v pořádku (6 přeskočeno bez Blenderu). S `BLENDER_PYTHON`
   se auta i postavy sestaví bajtově stejně jako v `public/models/`.
+- Krok 3: `npm test` v pořádku (nově `tests/car-model.test.js`, 8 testů), `npm run lint`,
+  `npm run format:check` a `npm run build` v pořádku. `tests/test_auta.py` 6 testů v pořádku.
+  Snímky řady aut ve hře bez chyb stránky.

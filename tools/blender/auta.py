@@ -1214,8 +1214,8 @@ class Auto:
         for pohled, dil, y in konce:
             self.nalepka(dil, 'znacka', pohled, zaobleny(-0.26, y - 0.055, 0.26, y + 0.055), strany=(1,))
             if self.plna:
-                # Pruh EU je vlevo z pohledu zepředu i zezadu: vpředu u +x auta, vzadu u −x.
-                x0 = 0.222 if pohled == 'predek' else -0.258
+                # Pruh EU je vlevo z pohledu zepředu i zezadu: vpředu u −x auta, vzadu u +x.
+                x0 = -0.258 if pohled == 'predek' else 0.222
                 self.nalepka(dil, 'modra', pohled, zaobleny(x0, y - 0.05, x0 + 0.036, y + 0.05), odsazeni=o2, strany=(1,))
         if self.nazev in ('suv', 'pickup', 'van', 'sport'):
             # Spodní černý díl zadního nárazníku (u sporťáku difuzor s koncovkami výfuku).

@@ -1,0 +1,334 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { Vector3 } from 'three/webgpu';
+import { parseGlb } from '../src/util/glb.js';
+import {
+  CAR_DETAIL_FAR,
+  CAR_DETAIL_NEAR,
+  CAR_MODEL_URL,
+  CAR_PANELS,
+  CAR_PIECES,
+  CAR_SLOTS,
+  CAR_SLOT_LOOK,
+  carLevelFor,
+  carModelParts,
+  carTriangles,
+  composeCar,
+  validCarModel,
+} from '../src/entities/car-model.js';
+import { QUALITY, applyQualityProfile } from '../src/config.js';
+import { CAR_TYPES, carModelActive, installCarModel, makeCarMesh, setCarLevel } from '../src/entities/models.js';
+import { dentCar, restorePanels } from '../src/entities/damage.js';
+import { loadAll } from '../src/data.js';
+
+// Světelný kužel před autem kreslí texturu na plátno prohlížeče; v Node ho vynecháme.
+const highQuality = () => {
+  applyQualityProfile('high');
+  QUALITY.carLights = false;
+};
+highQuality();
+const raw = readFileSync('public/' + CAR_MODEL_URL);
+const model = carModelParts(raw);
+const TYPES = ['hatch', 'sedan', 'kombi', 'suv', 'van', 'sport', 'pickup', 'taxi', 'police'];
+
+const point = (mesh, i) => [mesh.position[3 * i], mesh.position[3 * i + 1], mesh.position[3 * i + 2]];
+function center(mesh, { start, count }) {
+  const sum = [0, 0, 0];
+  for (let i = start; i < start + count; i++) point(mesh, i).forEach((v, c) => (sum[c] += v / count));
+  return sum;
+}
+
+test('model aut obsahuje všechny sítě se skupinou a dílem jako celými čísly', () => {
+  assert.deepEqual([...model.keys()].sort(), [...CAR_PIECES].sort());
+  assert.ok(validCarModel(model));
+  const uv = parseGlb(raw).json.accessors.filter((a) => a.type === 'VEC2');
+  assert.ok(uv.length === CAR_PIECES.length && uv.every((a) => a.componentType === 5123));
+  // každá skupina má barvu a povrch v mezích
+  for (const name of CAR_SLOTS) {
+    const look = CAR_SLOT_LOOK[name];
+    assert.ok(
+      look.color.every((c) => c >= 0 && c <= 1),
+      name,
+    );
+    assert.ok(look.surface.roughness > 0 && look.surface.roughness <= 1, name);
+  }
+});
+
+test('neúplný nebo poškozený model aut hra odmítne', () => {
+  assert.equal(validCarModel(null), false);
+  assert.equal(validCarModel(new Map()), false);
+  const missing = new Map(model);
+  missing.delete('van-lehka-kolo');
+  assert.equal(validCarModel(missing), false);
+  const piece = model.get('sport-plna');
+  const badSlot = new Map(model);
+  badSlot.set('sport-plna', { ...piece, slot: piece.slot.map((s, i) => (i === 3 ? CAR_SLOTS.length : s)) });
+  assert.equal(validCarModel(badSlot), false);
+  // trojúhelník přes dva díly by se při odpadnutí dílu roztrhl
+  const mixed = new Map(model);
+  const index = piece.index.slice();
+  const other = piece.part.findIndex((p) => p !== piece.part[index[0]]);
+  index[1] = other;
+  mixed.set('sport-plna', { ...piece, index });
+  assert.equal(validCarModel(mixed), false);
+  const nan = new Map(model);
+  const position = piece.position.slice();
+  position[7] = NaN;
+  nan.set('sport-plna', { ...piece, position });
+  assert.equal(validCarModel(nan), false);
+});
+
+test('každý typ vozu se složí v obou úrovních s díly poškození na správných místech', () => {
+  for (const type of TYPES) {
+    const t = CAR_TYPES[type];
+    const full = composeCar(model, type, 'plna'),
+      light = composeCar(model, type, 'lehka');
+    assert.ok(carTriangles(full) <= 3600 && carTriangles(light) <= 1500, type);
+    assert.ok(carTriangles(light) < carTriangles(full) * 0.5, type);
+    for (const [level, car] of [
+      ['plna', full],
+      ['lehka', light],
+    ]) {
+      const label = `${type} ${level}`;
+      const bodyCount = car.body.position.length / 3,
+        detailCount = car.detail.position.length / 3;
+      // plech je bílý, barvu mu dává lak vozu
+      assert.ok(
+        car.body.color.every((c) => c === 1),
+        label,
+      );
+      assert.deepEqual(Object.keys(car.panels).sort(), Object.keys(CAR_PANELS).sort());
+      for (const [name, range] of Object.entries(car.panels)) {
+        assert.equal(range.batch, 'body');
+        assert.equal(range.attached.batch, 'detail');
+        assert.ok(range.count > 0 && range.start + range.count <= bodyCount, `${label} ${name}`);
+        assert.ok(range.attached.start + range.attached.count <= detailCount, `${label} ${name}`);
+        // žádný trojúhelník nespojuje díl se zbytkem vozu
+        const { index } = car.body;
+        for (let k = 0; k < index.length; k += 3) {
+          const inside = [0, 1, 2].map((c) => index[k + c] >= range.start && index[k + c] < range.start + range.count);
+          assert.ok(
+            inside.every((v) => v === inside[0]),
+            `${label} ${name}`,
+          );
+        }
+      }
+      const [lx] = center(car.body, car.panels.leftDoor),
+        [rx] = center(car.body, car.panels.rightDoor);
+      assert.ok(lx < -0.6 && rx > 0.6, label);
+      const hood = center(car.body, car.panels.hood);
+      assert.ok(hood[2] > t.len / 2 - t.hood - 0.3 && hood[1] > 0.6, label);
+      assert.ok(center(car.body, car.panels.frontBumper)[2] > t.len / 2 - 0.5, label);
+      assert.ok(center(car.body, car.panels.rearBumper)[2] < -t.len / 2 + 0.5, label);
+      if (level === 'plna') {
+        for (const name of ['hood', 'leftDoor', 'rightDoor', 'frontBumper', 'rearBumper'])
+          assert.ok(car.panels[name].attached.count > 0, `${label} ${name} má vybavení`);
+      }
+      // směrovky: nejdřív strana −x, potom +x, na každé straně vpředu i vzadu
+      const [left, right] = car.hazards.sides;
+      assert.ok(left > 0 && right > 0 && left + right === car.hazards.position.length / 3, label);
+      for (const [from, to, sign] of [
+        [0, left, -1],
+        [left, left + right, 1],
+      ]) {
+        let front = false,
+          rear = false;
+        for (let i = from; i < to; i++) {
+          const [x, , z] = point(car.hazards, i);
+          assert.ok(x * sign > 0, label);
+          front ||= z > t.len / 2 - 0.6;
+          rear ||= z < -t.len / 2 + 0.6;
+        }
+        assert.ok(front && rear, label);
+      }
+      // čočky: přední světla vpředu, koncová a couvací vzadu, obě strany
+      for (const [lens, sign] of [
+        [1, 1],
+        [2, -1],
+        [3, -1],
+      ]) {
+        const sides = new Set();
+        for (let i = 0; i < detailCount; i++) {
+          if (car.detail.lens[i] !== lens) continue;
+          const [x, , z] = point(car.detail, i);
+          assert.ok(z * sign > t.len / 2 - 0.7, `${label} čočka ${lens}`);
+          sides.add(Math.sign(x));
+        }
+        assert.ok(sides.has(1) && sides.has(-1), `${label} čočka ${lens}`);
+      }
+      assert.equal(Boolean(car.bar), type === 'police', label);
+      const taxi = Math.fround(CAR_SLOT_LOOK.taxi.color[0]);
+      const hasTaxi = car.detail.color.some((c, i) => i % 3 === 0 && c === taxi);
+      assert.equal(hasTaxi, type === 'taxi', label);
+    }
+  }
+});
+
+test('úroveň podrobnosti se přepíná s odstupem, aby auto na hranici nepřeskakovalo', () => {
+  assert.equal(carLevelFor('lehka', 10 ** 2), 'plna');
+  assert.equal(carLevelFor('plna', (CAR_DETAIL_FAR + 1) ** 2), 'lehka');
+  const between = ((CAR_DETAIL_NEAR + CAR_DETAIL_FAR) / 2) ** 2;
+  assert.equal(carLevelFor('plna', between), 'plna');
+  assert.equal(carLevelFor('lehka', between), 'lehka');
+  assert.equal(carLevelFor('plna', 1, true), 'lehka', 'nízká předvolba');
+});
+
+test('auto z modelu přepíná úrovně, promáčkne se a odpadlé dveře vezmou i své vybavení', () => {
+  assert.equal(installCarModel(model), true);
+  assert.ok(carModelActive());
+  try {
+    const mesh = makeCarMesh('kombi', 0x335577);
+    const { body, detail } = mesh.userData.batches;
+    assert.deepEqual(mesh.userData.carModel, { typeId: 'kombi', level: 'plna' });
+    const full = composeCar(model, 'kombi', 'plna');
+    assert.equal(body.geometry.index.count, full.body.index.length);
+    assert.equal(detail.geometry.getAttribute('aLens').count, full.detail.lens.length);
+    assert.equal(mesh.userData.indicators[0].geometry.drawRange.count, full.hazards.sides[0]);
+    assert.equal(mesh.userData.wheels.geometry.index.count, full.wheel.index.length);
+    assert.equal(makeCarMesh('kombi', 0x112233).userData.batches.body.geometry, body.geometry, 'sdílená geometrie');
+
+    assert.equal(setCarLevel(mesh, 'lehka'), true);
+    assert.equal(mesh.userData.carModel.level, 'lehka');
+    assert.equal(body.geometry.index.count, composeCar(model, 'kombi', 'lehka').body.index.length);
+    assert.equal(setCarLevel(mesh, 'lehka'), false, 'už je lehký');
+    assert.equal(setCarLevel(mesh, 'plna'), true);
+
+    // promáčknutý vůz zůstane na své úrovni, dokud se neopraví
+    const car = { mesh, damage: {}, vx: 0, vy: 0, vz: 0 };
+    const original = { body: body.geometry, detail: detail.geometry };
+    const side = new Vector3(-0.9, 0.7, 0.2),
+      inward = new Vector3(1, 0, 0);
+    let spawned = null;
+    dentCar(car, 31, side, inward, (_, piece, localCenter) => (spawned = { piece, localCenter }));
+    assert.equal(car.damage.leftDoor, 1);
+    assert.equal(setCarLevel(mesh, 'lehka'), false);
+    const { leftDoor } = mesh.userData.panels;
+    const zeroed = (geometry, { start, count }) =>
+      geometry.attributes.position.array.slice(start * 3, (start + count) * 3).every((v) => v === 0);
+    assert.ok(zeroed(body.geometry, leftDoor), 'plech dveří zmizel z vozu');
+    assert.ok(zeroed(detail.geometry, leftDoor.attached), 'vybavení dveří zmizelo z vozu');
+    assert.ok(spawned.localCenter.x < -0.6);
+    assert.equal(spawned.piece.geometry.index.count / 3, countTriangles(full.body.index, leftDoor));
+    const trim = spawned.piece.children[0];
+    assert.equal(trim.material, detail.material);
+    assert.equal(trim.geometry.index.count / 3, countTriangles(full.detail.index, leftDoor.attached));
+    assert.ok(trim.geometry.index.array.every((k) => k < leftDoor.attached.count));
+    // promáčknutí neposune žádný vrchol o víc než čtvrt metru a normály zůstanou konečné
+    const after = detail.geometry.attributes,
+      before = original.detail.attributes.position;
+    const a = new Vector3(),
+      b = new Vector3();
+    let moved = 0;
+    for (let i = 0; i < before.count; i++) {
+      const d = a.fromBufferAttribute(before, i).distanceTo(b.fromBufferAttribute(after.position, i));
+      if (d > 1e-6 && !(i >= leftDoor.attached.start && i < leftDoor.attached.start + leftDoor.attached.count)) {
+        moved++;
+        assert.ok(d <= 0.250001);
+      }
+    }
+    assert.ok(moved > 20, 'sklo a světla se promáčknou s plechem');
+    assert.ok(after.normal.array.every(Number.isFinite));
+    // další náraz zepředu nevrátí odpadlé dveře zpět
+    dentCar(car, 12, new Vector3(0, 0.6, 2.3), new Vector3(0, 0, -1));
+    assert.ok(zeroed(body.geometry, leftDoor) && zeroed(detail.geometry, leftDoor.attached));
+    restorePanels(car, {});
+    assert.equal(body.geometry, original.body);
+    assert.equal(detail.geometry, original.detail);
+    assert.equal(setCarLevel(mesh, 'lehka'), true, 'opravený vůz se zase přepíná');
+  } finally {
+    installCarModel(null);
+  }
+});
+
+function countTriangles(index, { start, count }) {
+  let n = 0;
+  for (let k = 0; k < index.length; k += 3) if (index[k] >= start && index[k] < start + count) n++;
+  return n;
+}
+
+test('policejní majáky sedí na rampě z modelu, nízká předvolba začne lehkým modelem', () => {
+  assert.equal(installCarModel(model), true);
+  try {
+    const police = makeCarMesh('police', 0);
+    const { bar } = composeCar(model, 'police', 'plna');
+    for (const beacon of police.userData.beacons) {
+      beacon.geometry.computeBoundingBox();
+      const box = beacon.geometry.boundingBox.clone().translate(beacon.position);
+      assert.ok(box.min.y <= bar.min[1] + 0.01 && box.max.y >= bar.max[1], 'maják zakryje výšku rampy');
+      assert.ok(box.min.z < bar.min[2] && box.max.z > bar.max[2], 'maják zakryje hloubku rampy');
+      assert.ok(Math.abs(beacon.position.x) + 0.17 < bar.max[0]);
+    }
+    applyQualityProfile('low');
+    assert.equal(makeCarMesh('hatch', 0x445566).userData.carModel.level, 'lehka');
+  } finally {
+    highQuality();
+    installCarModel(null);
+  }
+  // bez modelu zůstanou auta z kódu
+  assert.ok(!carModelActive());
+  const plain = makeCarMesh('hatch', 0x445566);
+  assert.equal(plain.userData.carModel, undefined);
+  assert.equal(setCarLevel(plain, 'lehka'), false);
+  assert.equal(installCarModel(new Map()), false);
+});
+
+function mockFiles(t, change = (url, bytes) => bytes) {
+  const urls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(url);
+    return new Response(change(url, await readFile('public' + url)));
+  });
+  return urls;
+}
+
+test('hra načte model aut, ?auta=puvodni ho vynechá a podvržený soubor odmítne', async (t) => {
+  const urls = mockFiles(t);
+  const city = await loadAll(() => {}, undefined, { canopy: false });
+  assert.ok(validCarModel(city.carModel));
+  assert.ok(urls.some((url) => url.endsWith(CAR_MODEL_URL)));
+
+  globalThis.location = { search: '?auta=puvodni' };
+  t.after(() => delete globalThis.location);
+  urls.length = 0;
+  const plain = await loadAll(() => {}, undefined, { canopy: false });
+  assert.equal(plain.carModel, undefined);
+  assert.ok(plain.characterModel, 'postavy z Blenderu zůstanou');
+  assert.ok(!urls.some((url) => url.endsWith(CAR_MODEL_URL)));
+  delete globalThis.location;
+
+  t.mock.restoreAll();
+  const warnings = [];
+  t.mock.method(console, 'warn', (message) => warnings.push(message));
+  mockFiles(t, (url, bytes) => {
+    if (!url.endsWith(CAR_MODEL_URL)) return bytes;
+    const copy = new Uint8Array(bytes);
+    copy[copy.length - 5] ^= 1;
+    return copy;
+  });
+  const tampered = await loadAll(() => {}, undefined, { canopy: false });
+  assert.equal(tampered.carModel, undefined);
+  assert.ok(warnings.some((message) => message.includes(CAR_MODEL_URL) && message.includes('otisk')));
+});
+
+test('odklizený díl auta uvolní geometrii plechu i vnořeného vybavení', async () => {
+  const { BoxGeometry, Mesh } = await import('three/webgpu');
+  const { CarFragments } = await import('../src/physics/car-fragments.js');
+  const noop = () => {};
+  const physics = {
+    debris: { forget: noop },
+    bodies: { RemoveBody: noop, DestroyBody: noop },
+    Jolt: { RVec3: class {}, Quat: class {}, Vec3: class {} },
+  };
+  const fragments = new CarFragments(physics, null);
+  const panel = new Mesh(new BoxGeometry()),
+    trim = new Mesh(new BoxGeometry());
+  panel.add(trim);
+  const disposed = [];
+  for (const part of [panel, trim]) part.geometry.addEventListener('dispose', () => disposed.push(part));
+  const body = { GetID: () => 1 };
+  fragments.active.set(body, panel);
+  fragments.remove(body);
+  assert.deepEqual(disposed, [panel, trim]);
+});
