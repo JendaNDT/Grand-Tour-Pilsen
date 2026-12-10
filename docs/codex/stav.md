@@ -32,10 +32,16 @@ Zadání: [E138](E138.md). Větev `claude/pensive-mccarthy-s9gyvl`, od `19a010c`
   - Majáky policie sedí na rampě z modelu. `?auta=puvodni` a `?modely=0` vrátí auta z kódu.
   - SPZ má modrý pruh EU vlevo při pohledu zepředu i zezadu (oprava v `auta.py`).
 
+- **Krok 4:** zkoušky v prohlížeči, rozpočet a snímky.
+  - Poškozené auto se před promáčknutím i při obnovení uložené hry přepne na plný model.
+  - Rozpočet všech předvoleb: stejný počet volání, na náměstí nejvýš +0,1 % trojúhelníků.
+  - Ranní špička: trojúhelníky aut −40 % (vysoká), −28 % (nízká). Snímky před a po ve dne, v noci,
+    zblízka a z vrtulníku.
+
 ## Zbývá
 
-4. Zkoušky v prohlížeči, rozpočet, výkon a snímky před a po.
-5. Protokol, README, „O hře“ a historie.
+4. Dokončit zkoušky provozu, taxi, vody a volitelných vrstev a druhé měření nízké předvolby.
+5. Uzavřít protokol a historii.
 
 ## Otevřené otázky
 
