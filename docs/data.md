@@ -163,3 +163,21 @@ v 16 bitech. Rozměry typů jsou v tabulkách `ROZMERY` a `VZHLED` na začátku 
 vzory disků v `DISKY`. Volba `--uroven lehka` ukáže v náhledech lehkou úroveň, `--pohledy 1-,4-0` vybere
 jen některé náhledy. Shodu bajtů, rozměry a rozpočet hlídá `tests/test_auta.py`, skládání ve hře
 `tests/car-model.test.js`. [Protokol E138](E138.md)
+
+Vozy MHD (`public/models/mhd.glb`) sestavuje skript `tools/blender/mhd.py`:
+
+```bash
+blender --background --python tools/blender/mhd.py -- --glb public/models/mhd.glb --nahledy data-raw/nahledy-mhd
+```
+
+Soubor obsahuje 26 sítí: tři články tramvaje 40T (`tram-predni`, `tram-stredni`, `tram-zadni`), vůz Tatry
+(`tatra`), autobus (`bus`) a trolejbus (`trolejbus`), každý v plné a lehké úrovni a s interiérem
+(`{vuz}-plna`, `{vuz}-lehka`, `{vuz}-interier`), a křídla dveří čtyř stylů ve dvou úrovních
+(`kridlo-{styl}-{uroven}`). Souřadnice jsou souřadnice článku nebo vozu ve hře (x do strany, y nahoru,
+z dopředu, počátek na zemi pod středem), dveře pro nástup jsou na straně −x. Každý vrchol nese v souřadnici
+textury barevnou skupinu (žlutá, červená, zelená, bílá, sklo, světla, sedadla…) a díl (karoserie, vnější
+sklo a nástupní prostor, světla, interiér, okna, stropní světla). Rozměry vozů jsou v tabulkách `TRAM`,
+`CLANKY`, `SILNICNI`, `BUS` a `TATRA`, tvary čel v `TRAM_CELO`, `BUS_CELO`, `BUS_ZAD` a `TATRA_CELO`,
+interiéry v `INTERIERY`. Volba `--pohledy` vybere náhledy, `--uroven lehka` ukáže lehkou úroveň a `--vnitrek`
+vykreslí pohledy zevnitř. Shodu bajtů, rozměry, dveře, kola, sedadla a podlahu hlídá `tests/test_mhd.py`,
+skládání ve hře `tests/transit-model.test.js`. [Protokol E139](E139.md)
