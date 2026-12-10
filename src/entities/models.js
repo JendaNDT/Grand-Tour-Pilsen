@@ -8,6 +8,7 @@ import {
   CHARACTER_SHADING,
   HAIR_STYLES,
   ORIGINAL_CHARACTER,
+  ORIGINAL_MOTION,
   characterOcclusion,
   stylizedPart,
 } from './character-shape.js';
@@ -15,8 +16,10 @@ import {
   CHARACTER_SLOTS,
   FEMALE_HAIR,
   MALE_HAIR,
+  PHONE_BONE,
   characterPieces,
   composeCharacter,
+  phonePivot,
   validCharacterModel,
 } from './character-model.js';
 import { characterPose } from './character-pose.js';
@@ -857,6 +860,8 @@ export function modelLook(variant, hero = false) {
       accessory: style === 2 ? 'batoh' : style === 3 ? 'ksiltovka' : null,
       female,
       style,
+      // Telefon má asi 40 % chodců (E137); bez nových pohybů ho nikdo nevytahuje, proto ho nemá nikdo.
+      phone: !ORIGINAL_MOTION && (variant * 7) % 5 < 2,
     };
     Object.assign(colors, {
       kuze: skin,
@@ -893,7 +898,7 @@ function modelShape(variant, hero) {
   body.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4));
   body.setIndex(new THREE.BufferAttribute(c.position.length / 3 > 65535 ? c.index : Uint16Array.from(c.index), 1));
   body.computeBoundingSphere();
-  return { body, model: true, look };
+  return { body, model: true, look, phonePivot: phonePivot(characterModel, look.body) };
 }
 
 const joints = ragdollParts.map((part) => part.joint ?? [part.x, part.y]);
@@ -972,7 +977,18 @@ export function makePedMesh(variant, hero = false) {
     bones[i].position.set(start[0] - base[0], start[1] - base[1], 0);
     (bones[parent] ?? mesh).add(bones[i]);
   });
+  if (geo.model) {
+    // Pomocná kost telefonu v pravé dlani (E137): po svázání se zmenší na nulu, telefon zmizí.
+    const phone = new THREE.Bone(),
+      hand = jointIndex.get('predlokti-1'),
+      [px, py, pz] = geo.phonePivot;
+    phone.name = 'telefon';
+    phone.position.set(px - joints[hand][0], py - joints[hand][1], pz);
+    bones[hand].add(phone);
+    bones.push(phone);
+  }
   mesh.bind(new THREE.Skeleton(bones));
+  if (geo.model) bones[PHONE_BONE].scale.setScalar(0);
   mesh.castShadow = true;
   // Sdílená mez zahrnuje krajní polohy rukou, nohou i čepice.
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.91, 0), 1.14);
@@ -994,6 +1010,12 @@ export function makeFallenMesh(walkingMesh) {
       return bone;
     });
     const inverses = ragdollParts.map((part) => new THREE.Matrix4().makeTranslation(-part.x, -part.y, 0));
+    // Telefon při pádu není vidět: jeho kost visí na předloktí (skupina má dál jen 11 potomků) s nulovou velikostí.
+    const phone = new THREE.Bone();
+    phone.scale.setScalar(0);
+    bones[jointIndex.get('predlokti-1')].add(phone);
+    bones.push(phone);
+    inverses.push(new THREE.Matrix4());
     const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
     mesh.castShadow = true;
     mesh.frustumCulled = false; // kosti se pohybují ve světě, pevná mez sítě by neplatila
@@ -1017,12 +1039,17 @@ export function makeFallenMesh(walkingMesh) {
 export function poseCharacter(mesh, state) {
   if (ORIGINAL_CHARACTER)
     return animatePed(mesh, state.phase, Math.min(1, (state.speed ?? 0) / (state.calm ? 2.5 : 3)));
-  const pose = characterPose(state),
+  const pose = characterPose(state, !ORIGINAL_MOTION),
     bones = mesh.skeleton.bones;
-  for (let i = 0; i < bones.length; i++) bones[i].rotation.set(...pose.joints[ragdollParts[i].name]);
+  for (let i = 0; i < ragdollParts.length; i++) bones[i].rotation.set(...pose.joints[ragdollParts[i].name]);
   const root = bones[0];
   root.rotation.set(pose.root.x, pose.root.yaw, pose.root.z);
   root.position.y = joints[0][1] + pose.root.y;
+  const phone = bones[PHONE_BONE];
+  if (phone) {
+    phone.scale.setScalar(pose.phone.scale);
+    phone.rotation.set(...pose.phone.rotation);
+  }
   return pose;
 }
 

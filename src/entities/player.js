@@ -9,7 +9,7 @@ import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater, waterWalking } from '../world/water-profile.js';
 import { WalkingCharacter } from '../physics/character.js';
 import { makePedMesh, poseCharacter } from './models.js';
-import { LANDING_TIME, landingStrength, phaseRate } from './character-pose.js';
+import { DODGE_TIME, LANDING_TIME, STARTLE_TIME, WAVE_TIME, landingStrength, phaseRate } from './character-pose.js';
 import { ORIGINAL_CHARACTER } from './character-shape.js';
 import { QUALITY, RC, RF } from '../config.js';
 import { wrapAngle } from './vehicles.js';
@@ -216,6 +216,20 @@ class Ped {
   }
 }
 
+/** Zpoždění reakce 0–1 podle čísla chodce (bez náhody simulace). */
+function reactionDelay(id) {
+  const x = Math.sin(id * 78.233 + 1.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** Posune časy reakcí chodce a ukončí doběhnuté. */
+function advanceReactions(p, dt) {
+  if (p.dodgeTime !== undefined && (p.dodgeTime += dt) > DODGE_TIME) p.dodgeTime = undefined;
+  if (p.startleTime !== undefined && (p.startleTime += dt) > STARTLE_TIME) p.startleTime = undefined;
+  if (p.waveTime !== undefined && (p.waveTime += dt) > WAVE_TIME) p.waveTime = undefined;
+  if (p.startleTime === undefined && p.waveTime === undefined) p.lookAt = null;
+}
+
 export class PedManager {
   constructor(scene, world, game) {
     this.scene = scene;
@@ -289,6 +303,34 @@ export class PedManager {
     this.peds.push(p);
     this.scene.add(p.mesh);
     return p;
+  }
+
+  /**
+   * Klakson auta nebo vozu MHD (E137): chodci do 15 m sebou trhnou a otočí hlavu za zvukem.
+   * Reakce mění jen pohyb těla, ne dráhu, a nepoužívá náhodu simulace.
+   */
+  hearHorn(source) {
+    for (const p of this.peds) {
+      if (p.state === 'down' || this.game.falls.active.has(p)) continue;
+      if ((p.x - source.x) ** 2 + (p.z - source.z) ** 2 > 15 * 15) continue;
+      p.startleTime = -0.05 - 0.15 * reactionDelay(p.id);
+      p.lookAt = source;
+    }
+  }
+
+  /** Hráč pěšky zamával: chodci do 12 m, kteří ho mají před sebou, po chvíli zamávají zpět (E137). */
+  answerWave(player) {
+    for (const p of this.peds) {
+      if (p.state === 'down' || p.state === 'flee' || this.game.falls.active.has(p)) continue;
+      const dx = player.x - p.x,
+        dz = player.z - p.z,
+        d = Math.hypot(dx, dz);
+      if (d > 12 || d < 0.5) continue;
+      // vidí ho: hráč leží do 75° od směru pohledu chodce
+      if ((dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d < Math.cos((75 * Math.PI) / 180)) continue;
+      p.waveTime = -0.4 - 0.5 * reactionDelay(p.id);
+      p.lookAt = player;
+    }
   }
 
   _visibleFromOverhead(cam, x, z) {
@@ -483,6 +525,7 @@ export class PedManager {
             if (approaching < -0.75 && dd < 64) {
               p.state = 'flee';
               p.timer = 1.6;
+              p.dodgeTime = 0; // uskočení před rozběhem (E137), dráha útěku se nemění
               const sgn = dx * fz - dz * fx >= 0 ? 1 : -1;
               p.fx = fz * sgn;
               p.fz = -fx * sgn;
@@ -583,13 +626,20 @@ export class PedManager {
       p.mesh.position.set(p.x, p.y, p.z);
       p.mesh.rotation.y = p.yaw;
       if (d2 < 120 * 120) {
-        const pose = (p.pose ??= { grounded: true, calm: 1, seed: p.phase });
+        const pose = (p.pose ??= { grounded: true, calm: 1, seed: p.phase, phone: !!p.mesh.userData.geo.look?.phone });
         pose.speed = moving;
         pose.phase = p.phase;
         pose.time = p.time;
         pose.idle = p.idle;
+        // čekání u přechodu a na nástupišti: telefon, ruce v bok, přešlapování, rozhlížení (E137)
+        pose.waiting = p.state === 'crossWait' || p.state === 'platform';
+        pose.dodgeTime = p.dodgeTime;
+        pose.startleTime = p.startleTime;
+        pose.waveTime = p.waveTime;
+        pose.lookYaw = p.lookAt ? wrapAngle(Math.atan2(p.lookAt.x - p.x, p.lookAt.z - p.z) - p.yaw) : undefined;
         poseCharacter(p.mesh, pose);
       }
+      advanceReactions(p, dt);
     }
   }
 }

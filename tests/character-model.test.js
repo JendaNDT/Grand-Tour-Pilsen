@@ -25,7 +25,9 @@ import {
   makeFallenMesh,
   makePedMesh,
   modelLook,
+  poseCharacter,
 } from '../src/entities/models.js';
+import { idleActivity } from '../src/entities/character-pose.js';
 import { parts } from '../src/physics/ragdoll.js';
 import { loadAll } from '../src/data.js';
 
@@ -281,10 +283,13 @@ test('s modelem má chodec jednu síť s kostmi a pád ji ohýbá stejnými 11 k
   const geometry = walker.geometry;
   assert.ok(walker.userData.geo.model);
   assert.equal(geometry.index.count, characterTriangles(model, characterPieces(modelLook(6))) * 3);
+  // E137: za kostmi dílů je pomocná kost telefonu, mimo použití zmenšená na nulu
   assert.deepEqual(
     walker.skeleton.bones.map((b) => b.name),
-    parts.map((p) => p.name),
+    [...parts.map((p) => p.name), 'telefon'],
   );
+  assert.equal(walker.skeleton.bones[PHONE_BONE].parent.name, 'predlokti-1');
+  assert.equal(walker.skeleton.bones[PHONE_BONE].scale.x, 0);
   assert.equal(makePedMesh(6).geometry, geometry);
 
   // ohnuté koleno a loket: body na stejném místě se pohnou stejně, síť se v kloubech netrhá
@@ -307,6 +312,8 @@ test('s modelem má chodec jednu síť s kostmi a pád ji ohýbá stejnými 11 k
 
   const fall = makeFallenMesh(walker);
   assert.equal(fall.children.length, parts.length);
+  const fallPhone = fall.children[partIndex.get('predlokti-1')].children.find((child) => child.isBone);
+  assert.equal(fallPhone.scale.x, 0, 'telefon při pádu schovaný');
   fall.children.forEach((bone, i) => {
     assert.ok(bone.isBone);
     assert.deepEqual(bone.position.toArray(), [parts[i].x, parts[i].y, 0]);
@@ -343,6 +350,43 @@ test('s modelem má chodec jednu síť s kostmi a pád ji ohýbá stejnými 11 k
   assert.ok(!plain.userData.geo.model);
   assert.equal(makeFallenMesh(plain).children.length, parts.length);
   assert.equal(installCharacterModel(new Map()), false);
+});
+
+test('chodec s telefonem ho při čekání drží před hrudníkem, jinak je telefon schovaný', () => {
+  assert.equal(installCharacterModel(model), true);
+  const variant = Array.from({ length: 40 }, (_, v) => v).find((v) => modelLook(v).phone);
+  const looks = Array.from({ length: 40 }, (_, v) => modelLook(v));
+  assert.equal(looks.filter((look) => look.phone).length, 16, 'telefon má 40 % chodců');
+  assert.ok(looks.every((look) => characterTriangles(model, characterPieces(look)) <= 2400));
+  const walker = makePedMesh(variant),
+    geometry = walker.geometry,
+    position = geometry.attributes.position,
+    skinIndex = geometry.attributes.skinIndex;
+  const phoneVertices = [];
+  for (let i = 0; i < position.count; i++) if (skinIndex.getX(i) === PHONE_BONE) phoneVertices.push(i);
+  assert.equal(phoneVertices.length, 24);
+  const placed = () => {
+    walker.updateMatrixWorld(true);
+    return phoneVertices.map((i) => walker.applyBoneTransform(i, new Vector3().fromBufferAttribute(position, i)));
+  };
+  const state = { grounded: true, calm: 1, seed: 0, speed: 0, phase: 0, time: 2, waiting: true, phone: true };
+  // stojí, ale ještě nečeká dost dlouho: telefon je bod (nulová velikost)
+  poseCharacter(walker, { ...state, idle: 0.5 });
+  const hidden = placed();
+  assert.ok(hidden.every((p) => p.distanceTo(hidden[0]) < 1e-9));
+  let idle = 2;
+  while (idleActivity(idle, 0, true).telefon < 1) idle += 0.05;
+  const pose = poseCharacter(walker, { ...state, idle });
+  assert.equal(pose.phone.scale, 1);
+  const shown = placed();
+  const center = shown.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(shown.length);
+  assert.ok(center.y > 1.3 && center.y < 1.5 && center.z > 0.3 && Math.abs(center.x) < 0.1, center.toArray());
+  // displej míří nahoru a dozadu k obličeji
+  const screen = new Vector3(1, 0, 0).transformDirection(walker.skeleton.bones[PHONE_BONE].matrixWorld);
+  assert.ok(screen.y > 0.6 && screen.z < -0.4, screen.toArray());
+  // ?animace=puvodni (extras vypnuté) a chodec bez telefonu ho nevytáhnou
+  poseCharacter(walker, { ...state, idle, phone: false });
+  assert.ok(placed().every((p, _, all) => p.distanceTo(all[0]) < 1e-9));
 });
 
 function mockFiles(t, change = (url, bytes) => bytes) {

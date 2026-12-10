@@ -63,7 +63,152 @@ export function moveBlend(speed) {
 function emptyPose() {
   const joints = {};
   for (const part of parts) joints[part.name] = [0, 0, 0];
-  return { joints, root: { y: 0, x: 0, z: 0, yaw: 0 } };
+  // phone: velikost (0 = schovaný) a natočení pomocné kosti telefonu v pravé dlani (E137)
+  return { joints, root: { y: 0, x: 0, z: 0, yaw: 0 }, phone: { scale: 0, rotation: [0, 0, 0] } };
+}
+
+/** Pseudonáhodné číslo 0–1 ze semínka (stejné semínko, stejné číslo). */
+function hash(seed) {
+  const x = Math.sin(seed * 12.9898 + 4.1414) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** Činnosti čekajícího chodce (E137). */
+export const IDLE_ACTIVITIES = ['telefon', 'bok', 'preslap', 'rozhled'];
+export const IDLE_START = 1.5; // jak dlouho chodec stojí, než začne první činnost (s)
+const IDLE_BLEND = 0.7; // náběh a doběh činnosti (s)
+
+/**
+ * Váhy činností čekajícího chodce 0–1 podle doby stání a semínka. Činnosti se střídají po 5–8 s
+ * v pořadí podle semínka, mezi nimi chodec krátce jen stojí. Telefon vytáhne jen chodec, který ho má.
+ */
+export function idleActivity(idle, seed, hasPhone) {
+  const weights = { telefon: 0, bok: 0, preslap: 0, rozhled: 0 };
+  if (!(idle > IDLE_START)) return weights;
+  const length = 5 + 3 * hash(seed),
+    t = idle - IDLE_START,
+    k = Math.floor(t / length),
+    u = t - k * length;
+  const order = hasPhone ? ['telefon', 'rozhled', 'telefon', 'bok', 'preslap'] : ['rozhled', 'bok', 'preslap'];
+  const name = order[(k + Math.floor(hash(seed + 1) * order.length)) % order.length];
+  weights[name] = smooth(0, IDLE_BLEND, u) * (1 - smooth(length - IDLE_BLEND, length, u));
+  return weights;
+}
+
+// Natočení kosti telefonu vůči předloktí, aby displej v ruce před hrudníkem mířil k očím.
+const PHONE_ROTATION = [-1.238, -0.946, -1.323];
+
+/** Váha reakce v čase t (s) od jejího začátku: náběh za rise, drží do hold, odezní do end. */
+export function reactionWeight(t, rise, hold, end) {
+  if (!(t >= 0) || t >= end) return 0;
+  return smooth(0, rise, t) * (1 - smooth(hold, end, t));
+}
+
+// Délky reakcí (s): uskočení před autem, leknutí z klaksonu s otočením hlavy, zamávání.
+export const DODGE_TIME = 0.65,
+  STARTLE_TIME = 2.4,
+  WAVE_TIME = 2.4;
+
+/** Přiblíží natočení kloubu k cíli [x, y, z] s vahou w. */
+function blendJoint(J, name, target, w) {
+  const j = J[name];
+  for (let k = 0; k < 3; k++) j[k] = mix(j[k], target[k], w);
+}
+
+/**
+ * Gesta a reakce (E137): uskočení před autem (s.dodgeTime), leknutí z klaksonu (s.startleTime),
+ * mávání pravou rukou (s.waveTime) a otočení hlavy k autu nebo k hráči (s.lookYaw, rad vůči tělu).
+ * Časy jsou sekundy od začátku reakce, bez reakce undefined.
+ */
+function gesturePose(pose, s, add) {
+  const J = pose.joints,
+    root = pose.root;
+  const dodge = reactionWeight(s.dodgeTime, 0.08, 0.22, DODGE_TIME);
+  if (dodge > 0) {
+    // ruce před sebe, záklon a pokrčená kolena, pak se z toho chodec rozběhne
+    for (const side of [1, -1]) {
+      blendJoint(J, 'paze' + side, [-1.15, 0, side * 0.3], dodge);
+      blendJoint(J, 'predlokti' + side, [-1.45, 0, 0], dodge);
+      add('stehno' + side, -0.25 * dodge);
+      add('lytko' + side, 0.45 * dodge);
+    }
+    root.x -= 0.22 * dodge;
+    root.y -= 0.05 * dodge;
+    add('hlava', -0.15 * dodge);
+    add('hrudnik', -0.1 * dodge);
+  }
+  const flinch = reactionWeight(s.startleTime, 0.06, 0.16, 0.55);
+  if (flinch > 0) {
+    // trhnutí: přikrčení, ruce k tělu a nahoru, hlava dozadu
+    for (const side of [1, -1]) {
+      add('paze' + side, -0.3 * flinch, 0, -side * 0.04 * flinch);
+      add('predlokti' + side, -0.7 * flinch);
+    }
+    root.y -= 0.035 * flinch;
+    root.x -= 0.06 * flinch;
+    add('hlava', -0.12 * flinch);
+  }
+  const wave = reactionWeight(s.waveTime, 0.3, WAVE_TIME - 0.5, WAVE_TIME);
+  if (wave > 0) {
+    // pravá paže do strany a nahoru, dlaň vedle hlavy (úhly změřené na modelu), ruka kmitá ze strany na stranu
+    const swing = Math.sin(s.waveTime * TAU * 2.2) * 0.32;
+    blendJoint(J, 'paze-1', [-1.42, swing, -1.1], wave);
+    blendJoint(J, 'predlokti-1', [-1.84, 0, 0], wave);
+    add('hrudnik', 0, 0, 0.04 * wave);
+  }
+  const look = Math.max(reactionWeight(s.startleTime, 0.3, 1.6, STARTLE_TIME), wave);
+  if (look > 0 && Number.isFinite(s.lookYaw)) {
+    const yaw = clamp(s.lookYaw, -1.6, 1.6);
+    add('hlava', 0, clamp(yaw * 0.7, -0.95, 0.95) * look);
+    add('hrudnik', 0, clamp(yaw * 0.3, -0.3, 0.3) * look);
+  }
+}
+
+/** Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. */
+function idlePose(pose, s, w, add) {
+  const time = s.time ?? 0,
+    seed = s.seed ?? 0;
+  if (w.telefon > 0) {
+    const t = w.telefon,
+      scroll = 0.04 * Math.sin(time * 2.7 + seed) * t;
+    // pravá paže dopředu a k tělu, loket pokrčený, telefon v dlani před hrudníkem, hlava skloněná
+    add('paze-1', -0.8 * t, 0.5 * t, 0.15 * t);
+    add('predlokti-1', -1.5 * t + scroll);
+    add('paze1', -0.08 * t, 0, -0.03 * t);
+    add('predlokti1', -0.35 * t);
+    add('hlava', 0.3 * t);
+    add('hrudnik', 0.05 * t);
+    if (t > 0.3) {
+      pose.phone.scale = 1;
+      pose.phone.rotation = PHONE_ROTATION;
+    }
+  }
+  if (w.bok > 0) {
+    const t = w.bok;
+    // ruce v bok: lokty do stran a dozadu, dlaně na bocích v pase (úhly změřené na modelu postavy)
+    for (const side of [1, -1]) {
+      add('paze' + side, 0.78 * t, -side * 0.6 * t, side * 0.43 * t);
+      add('predlokti' + side, -1.28 * t);
+    }
+  }
+  if (w.preslap > 0) {
+    const t = w.preslap;
+    // přešlapování: střídavě zvednutá pata, váha na druhé noze
+    for (const side of [1, -1]) {
+      const lift = Math.max(0, Math.sin((time * TAU) / 1.4 + (side > 0 ? 0 : Math.PI))) * t;
+      add('stehno' + side, -0.16 * lift);
+      add('lytko' + side, 0.4 * lift);
+      pose.root.z += side * 0.025 * lift;
+      pose.root.y -= 0.008 * lift;
+    }
+  }
+  if (w.rozhled > 0) {
+    const t = w.rozhled,
+      dir = clamp(1.6 * Math.sin((time * TAU) / 4.5 + seed), -1, 1);
+    // rozhlížení na obě strany s krátkým zastavením pohledu
+    add('hlava', -0.05 * t, 0.85 * dir * t);
+    add('hrudnik', 0, 0.2 * dir * t);
+  }
 }
 
 /** Pozvolné „náhodné“ kolísání pro rozhlížení a přenášení váhy (stejné pro stejný čas a semínko). */
@@ -79,10 +224,13 @@ function drift(t, seed) {
  * s.idle: jak dlouho postava stojí (s), s.grounded, s.vy: svislá rychlost (m/s),
  * s.landing: síla dopadu 0–1 (doznívá), s.swimming, s.turn: rychlost otáčení (rad/s),
  * s.seed: odlišení postav, s.calm: 1 = chodec (menší rozmach, bez rozhlížení při chůzi).
- * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z } } – root je posun pánve nahoru (m),
- * předklon (x) a náklon do strany (z) celé postavy.
+ * Od E137: s.waiting = chodec čeká (činnosti v klidu), s.phone = chodec má telefon, gesta a reakce
+ * viz gesturePose().
+ * extras = false vrátí pohyby z E136 (?animace=puvodni).
+ * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation } } – root je
+ * posun pánve nahoru (m), předklon (x) a náklon do strany (z) celé postavy.
  */
-export function characterPose(s) {
+export function characterPose(s, extras = true) {
   const pose = emptyPose(),
     J = pose.joints,
     root = pose.root;
@@ -112,13 +260,17 @@ export function characterPose(s) {
   const shift = drift(time * 0.5, seed) * still;
   root.z += 0.025 * shift;
   add('hrudnik', 0, 0, -0.02 * shift);
-  const look = (s.idle ?? 0) > 2.5 ? smooth(2.5, 4, s.idle) : 0;
+  // činnost čekajícího chodce (E137) nahradí volné rozhlížení
+  const activity = extras && s.waiting ? idleActivity(s.idle, seed, s.phone) : null,
+    busy = activity ? Math.max(activity.telefon, activity.bok, activity.preslap, activity.rozhled) : 0;
+  const look = ((s.idle ?? 0) > 2.5 ? smooth(2.5, 4, s.idle) : 0) * (1 - busy);
   add('hlava', 0.05 * drift(time * 0.4, seed + 5) * look * still, 0.5 * drift(time * 0.3, seed + 1) * look * still);
   for (const side of [1, -1]) {
     // ruce volně podél těla, mírně od boků, lokty lehce pokrčené
     add('paze' + side, 0.02 * breath * still, 0, side * 0.07);
     add('predlokti' + side, -0.12);
   }
+  if (busy > 0 && still > 0) idlePose(pose, s, activity, add);
 
   // ---- chůze a běh
   if (move > 0) {
@@ -150,6 +302,8 @@ export function characterPose(s) {
     // náklon do zatáčky jen při rychlejším pohybu
     root.z += clamp(-(s.turn ?? 0) * speed * 0.035, -0.2, 0.2) * smooth(2, 5, speed);
   }
+
+  if (extras) gesturePose(pose, s, add);
 
   // ---- ve vzduchu: při stoupání pokrčené nohy, při pádu natažené a ruce do stran
   if (s.grounded === false) {

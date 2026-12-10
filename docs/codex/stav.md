@@ -18,18 +18,30 @@ Zadání: [E137](E137.md). Větev `claude/pensive-mccarthy-s9gyvl`, výchozí re
   - Tělo má 1 876 trojúhelníků (dříve 1 843), hlavní postava 1 996 (dříve 1 963). Nejtěžší chodec
     (culík, kšiltovka a telefon) má 2 388 trojúhelníků, limit je 2 400.
   - Telefon `telefon-muz` a `telefon-zena` (12 trojúhelníků) leží v pravé dlani na pomocné kosti 11
-    (`PHONE_BONE`). Hra ho zatím nepoužívá, přijde v kroku 3. GLB má 274 852 B.
+    (`PHONE_BONE`). GLB má 274 852 B.
   - Upravené testy a důvody:
     - Počty trojúhelníků v Node se změnily kvůli obličeji.
     - Neplatná kost je od E137 až 12, protože kost 11 patří telefonu.
     - Telefon je vyjmutý z testu kvádrů a má vlastní test.
     - Otevřené hrany smí být jen na přední straně obličeje, kde jsou okraje obočí, rtů, nosu a duhovky.
       Dřív to byly jen 3 hrany nosu, teď je jich nejvýš 62.
+- **Krok 3:** činnosti čekajícího chodce (`idleActivity`, `idlePose` v `character-pose.js`).
+  - Po 1,5 s stání u přechodu nebo na nástupišti chodec střídá činnosti po 5–8 s podle semínka:
+    telefon, rozhlížení, ruce v bok, přešlapování. Vždy jen jedna, přechod trvá 0,7 s.
+  - Telefon má 16 ze 40 chodců. Kost telefonu má při svázání velikost 1, potom 0. Ukáže se jen při
+    činnosti „telefon“. Změřeno: telefon 0,39 m před tělem ve výšce 1,41 m, displej míří k očím.
+  - Ruce v bok a mávání: úhly kloubů hledané na modelu tak, aby dlaně ležely na bocích, u mávání vedle hlavy.
+  - `?animace=puvodni` (`ORIGINAL_MOTION`) vrátí pohyby z E136 a nikdo nemá telefon.
+  - Výpočet pohybů 32 chodců v Node trvá asi 0,08 ms na snímek (limit 0,5 ms).
+- **Krok 4:** reakce chodců (`gesturePose` v `character-pose.js`, `PedManager` v `player.js`).
+  - Uskočení na začátku útěku (0,65 s): ruce před sebe, záklon, pokrčená kolena.
+  - Klakson auta i vozu MHD: chodci do 15 m sebou trhnou a 2,4 s se dívají k autu. Spadlí chodci ne.
+  - `PedManager.answerWave(hráč)`: chodci do 12 m, kteří hráče vidí (do 75° od směru pohledu),
+    zamávají zpět se zpožděním 0,4–0,9 s. Zpoždění plyne z čísla chodce, ne z náhody simulace.
+  - Cesty, rychlosti a čekání chodců se nemění, reakce mění jen pohyb těla.
 
 ## Zbývá
 
-3. Pohyby chodců v klidu a telefon ve hře.
-4. Reakce chodců: uskočení, leknutí z klaksonu, zamávání zpět.
 5. Pohyby hráče: rozběh, zastavení, otočka na místě, mávání.
 6. Ověření, snímky, protokol, README, „O hře“ a historie.
 
@@ -37,8 +49,9 @@ Zadání: [E137](E137.md). Větev `claude/pensive-mccarthy-s9gyvl`, výchozí re
 
 - Žádné. Autor vybral obličej, chodce v klidu, reakce chodců a pohyby hráče. Sezení přijde v E138.
 
-## Poslední zkoušky (krok 2)
+## Poslední zkoušky (kroky 3 a 4)
 
-- `npm test` 901/901, lint a zápis čisté, sestavení v pořádku.
-- `npm run test:python` s Blenderem 76 OK (1 přeskočen jako dřív). Dvě sestavení GLB jsou shodná s distribuovaným.
-- Prohlížeč: `character.spec.js` a `pedestrians.spec.js` 9/9.
+- `npm test` 913/913, lint a zápis čisté, sestavení v pořádku.
+- Krok 3: prohlížeč `street-life`, `station-walk`, `pedestrians` a `character` 20/20.
+- Krok 4: prohlížeč `pedestrians` a `character` běží, výsledek doplním.
+- Krok 2: `npm run test:python` s Blenderem 76 OK (1 přeskočen jako dřív), GLB bit po bitu stejný.
