@@ -3996,6 +3996,11 @@
       "fingerprint": "16add51f",
       "sha256": "6d3ec13fb2d9261aa08f727f1717f454a029d2e4b788c96eb2f908431ccb2273"
     },
+    "models/auta.glb": {
+      "bytes": 688840,
+      "fingerprint": "10766858",
+      "sha256": "1a72f0562aabd6b50ee7443e1cec6e017ffc3cc9866196da15361eaed09c56f7"
+    },
     "models/landmarks/lod-katedraly.glb": {
       "bytes": 239260,
       "fingerprint": "3bf81790",

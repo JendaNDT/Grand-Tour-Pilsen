@@ -23,9 +23,11 @@ import {
   validCharacterModel,
 } from './character-model.js';
 import { characterPose } from './character-pose.js';
+import { composeCar, validCarModel } from './car-model.js';
+import { onCarDamage } from './damage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carPaint, carLenses } from './car-appearance.js';
-import { QUALITY } from '../config.js';
+import { PARAMS, QUALITY } from '../config.js';
 import {
   fabiaNose,
   fabiaHood,
@@ -741,11 +743,116 @@ export function setCarAppearanceQuality(group) {
   detail.material = QUALITY.carLights ? carLenses() : getDetailMaterial();
 }
 
+// ------------------------------------------------------ auta z Blenderu ----
+// Model aut z Blenderu (E138). Bez něj, s ?modely=0, ?auta=puvodni, ?obraz=puvodni a ve vzhledu
+// „puvodni“ zůstanou auta z kódu.
+const ORIGINAL_CARS = PARAMS.get('auta') === 'puvodni' || PARAMS.get('obraz') === 'puvodni';
+let carModel = null;
+const carModelGeo = new Map();
+
+/** Nastaví model aut z Blenderu (nebo null). Volá se před vytvořením prvního auta. */
+export function installCarModel(model) {
+  carModel = !ORIGINAL_CARS && validCarModel(model) ? model : null;
+  carModelGeo.clear();
+  return carModel !== null;
+}
+
+export const carModelActive = () => carModel !== null && pageLook() === 'novy';
+
+function modelBuffer(part, { surface = true, lens = false } = {}) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(part.position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(part.normal, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(part.color, 3));
+  if (surface) geometry.setAttribute('aSurface', new THREE.BufferAttribute(part.surface, 2, true));
+  if (lens) geometry.setAttribute('aLens', new THREE.BufferAttribute(part.lens, 1));
+  if (part.index) geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Geometrie auta z modelu pro úroveň 'plna' nebo 'lehka'; vozy stejného typu ji sdílejí. */
+export function carModelGeometry(typeId, level) {
+  const key = typeId + '/' + level;
+  let g = carModelGeo.get(key);
+  if (g) return g;
+  const car = composeCar(carModel, typeId, level);
+  const body = modelBuffer(car.body, { surface: false });
+  body.setAttribute('aScratch', new THREE.BufferAttribute(new Float32Array(car.body.position.length / 3), 1));
+  const detail = modelBuffer(car.detail, { lens: true });
+  const hazards = modelBuffer(car.hazards);
+  // Levá a pravá polovina směrovek sdílejí jeden buffer, liší se jen rozsahem kreslení.
+  let first = 0;
+  const indicators = car.hazards.sides.map((count) => {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(hazards.attributes)) geometry.setAttribute(name, attr);
+    geometry.setDrawRange(first, count);
+    geometry.boundingSphere = hazards.boundingSphere;
+    first += count;
+    return geometry;
+  });
+  g = {
+    panels: car.panels,
+    body,
+    detail,
+    hazards,
+    indicators,
+    wheel: modelBuffer(car.wheel),
+    // Celé vybavení se při nárazu promáčkne s plechem (sklo, světla, mřížka).
+    rigidDetail: car.detail.position.length / 3,
+    bar: car.bar,
+  };
+  carModelGeo.set(key, g);
+  return g;
+}
+
+/**
+ * Přepne auto z modelu na jinou úroveň podrobnosti. Poškozený vůz má vlastní kopii geometrie,
+ * proto zůstane na své úrovni, dokud se neopraví. Vrátí true, když se úroveň změnila.
+ */
+export function setCarLevel(group, level) {
+  const state = group.userData.carModel;
+  if (!state || state.level === level || !carModel) return false;
+  const { body, detail } = group.userData.batches;
+  if (body.userData.undamaged || detail.userData.undamaged) return false;
+  const g = carModelGeometry(state.typeId, level);
+  body.geometry = g.body;
+  detail.geometry = g.detail;
+  group.userData.hazards.geometry = g.hazards;
+  group.userData.indicators.forEach((lamp, i) => (lamp.geometry = g.indicators[i]));
+  group.userData.wheels.geometry = g.wheel;
+  group.userData.panels = g.panels;
+  group.userData.rigidDetail = g.rigidDetail;
+  state.level = level;
+  return true;
+}
+
+/** Poškozené auto zůstane v plném modelu (na nízké předvolbě v lehkém). Volá se před promáčknutím. */
+export function fullCarForDamage(group) {
+  if (QUALITY.name !== 'low') setCarLevel(group, 'plna');
+}
+onCarDamage(fullCarForDamage);
+
+// Majáky policie zakryjí část rampy z modelu, jinak sedí nad střechou jako u aut z kódu.
+const barBeaconGeo = new Map();
+function beaconGeometry(bar) {
+  if (!bar) return (beaconGeo ??= new THREE.BoxGeometry(0.34, 0.12, 0.24));
+  const key = bar.min.join() + '/' + bar.max.join();
+  if (!barBeaconGeo.has(key))
+    barBeaconGeo.set(key, new THREE.BoxGeometry(0.34, bar.max[1] - bar.min[1] + 0.008, bar.max[2] - bar.min[2] + 0.02));
+  return barBeaconGeo.get(key);
+}
+
 /** Vytvoří 3D objekt auta. */
 export function makeCarMesh(typeId, colorHex) {
   const type = CAR_TYPES[typeId];
-  const g = carGeometry(type);
+  const level = carModelActive() ? (QUALITY.name === 'low' ? 'lehka' : 'plna') : null;
+  const g = level ? carModelGeometry(typeId, level) : carGeometry(type);
   const group = new THREE.Group();
+  if (level) {
+    group.userData.carModel = { typeId, level };
+    group.userData.rigidDetail = g.rigidDetail;
+  }
   group.userData.paint = type.police ? 0xdfe3e6 : type.sign ? 0xe0b020 : colorHex;
   const body = new THREE.Mesh(g.body, getBodyMaterial(group.userData.paint));
   const detail = new THREE.Mesh(g.detail, getDetailMaterial());
@@ -769,12 +876,15 @@ export function makeCarMesh(typeId, colorHex) {
   setCarAppearanceQuality(group);
   if (QUALITY.carLights) addCarLight(group, type);
   if (type.police) {
-    if (!beaconGeo) beaconGeo = new THREE.BoxGeometry(0.34, 0.12, 0.24);
-    const zc = -(type.hood - type.trunk) / 2;
-    const l = new THREE.Mesh(beaconGeo, new THREE.MeshBasicMaterial({ color: 0x1144ff }));
-    const r = new THREE.Mesh(beaconGeo, new THREE.MeshBasicMaterial({ color: 0xff2211 }));
-    l.position.set(0.3, type.h + 0.14, zc);
-    r.position.set(-0.3, type.h + 0.14, zc);
+    const bar = g.bar ?? null;
+    const geometry = beaconGeometry(bar);
+    const zc = bar ? (bar.min[2] + bar.max[2]) / 2 : -(type.hood - type.trunk) / 2;
+    const y = bar ? (bar.min[1] + bar.max[1]) / 2 + 0.002 : type.h + 0.14;
+    const x = bar ? 0.25 : 0.3;
+    const l = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x1144ff }));
+    const r = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xff2211 }));
+    l.position.set(x, y, zc);
+    r.position.set(-x, y, zc);
     group.add(l, r);
     group.userData.beacons = [l, r];
   }

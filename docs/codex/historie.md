@@ -1,3 +1,18 @@
+# E138 · Hezčí auta z Blenderu
+
+Všechna osobní auta (Fabia II hráče, sedan, kombi, SUV, dodávka, sporťák, pick-up, taxi a policie) se kreslí
+podle modelu z Blenderu (`tools/blender/auta.py`, 32 sítí, 689 kB). Karoserie ze dvou hladkých ploch z příčných
+řezů má prolis na bocích a lemy podběhů. Světlomety čtyř tvarů mají čočku a reflektor, maska se liší podle typu,
+zadní světla mají čtyři tvary a obě SPZ modrý pruh EU. Kola mají oblou pneumatiku a disky pěti vzorů.
+Plná úroveň (2 498 až 2 880 trojúhelníků se čtyřmi koly) se kreslí do 45 m od kamery, lehká (1 070 až 1 176)
+od 55 m a vždy v nízké předvolbě. Poškozené auto přejde na plnou úroveň. Sítě mají indexy, takže promáčknutý
+plech zůstane hladký, a utržený díl odnese i své vybavení. `?auta=puvodni`, `?modely=0`, `?obraz=puvodni`
+a chyba vrátí auta z kódu z E137. Počet vykreslovacích volání je stejný, na náměstí přibylo nejvýš 0,1 %
+trojúhelníků a v ranní špičce mají auta o 40 % trojúhelníků méně. Zkoušky aut, poškození, provozu (26 z 26),
+policie, taxi, vody a rozpočet všech předvoleb prošly; zkouška jasu světlometů čte nově trojúhelníky přes index.
+Fabia drží dosavadní výšku 1,51 m, tabulka typů uvádí 1,45 m.
+[Protokol](../E138.md)
+
 # E137 · Obličej a nové pohyby postav
 
 Postavy mají oči s bělmem a barevnou duhovkou, klenuté obočí, oblý nos a rty (`tools/blender/postavy.py`,

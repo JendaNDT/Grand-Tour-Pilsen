@@ -18,7 +18,8 @@ import {
   turnPoint,
 } from '../game/ai-turn.js';
 import * as THREE from 'three/webgpu';
-import { CAR_TYPES, CAR_COLORS, makeCarMesh } from './models.js';
+import { CAR_TYPES, CAR_COLORS, makeCarMesh, setCarLevel } from './models.js';
+import { carLevelFor } from './car-model.js';
 import { QUALITY, RC, RF } from '../config.js';
 import { boxesOverlap, clamp } from '../util/math.js';
 
@@ -1762,6 +1763,12 @@ export class VehicleManager {
       if (c.mode !== 'parked') trackCarDirt(c, this.world);
       refreshTraffic(this.cars, c);
       c.mesh.userData.batches.body.userData.dirt = c.dirt;
+      // Auta z Blenderu (E138): zblízka plný model, dál od kamery lehký.
+      const model = c.mesh.userData.carModel;
+      if (model) {
+        const near = Number.isFinite(cam?.x) ? (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 : d2;
+        setCarLevel(c.mesh, carLevelFor(model.level, near, QUALITY.name === 'low'));
+      }
       const running = !c.noLights && c.mode !== 'parked';
       c.mesh.userData.batches.detail.userData.carSignals.set(
         running && lightsOn ? (c.highBeam && c.mode === 'player' ? 3 : 1.6) : 0,

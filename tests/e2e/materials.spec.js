@@ -129,6 +129,10 @@ test('E15 – světlomety auta zůstávají v noci jasné', async ({ page, baseU
     window.__view(x + dx * 3.2, y + 1.05, z + dz * 3.2, x + dx * 1.5, y + 0.75, z + dz * 1.5);
     const mesh = car.mesh.userData.batches.detail;
     const { position, aLens } = mesh.geometry.attributes;
+    // Auta z Blenderu (E138) mají síť s indexy, auta z kódu trojúhelníky po třech vrcholech.
+    const index = mesh.geometry.index;
+    const corner = (t, k) => (index ? index.getX(3 * t + k) : 3 * t + k);
+    const triangles = (index ? index.count : aLens.count) / 3;
     const { width, height } = game.renderer.domElement;
     mesh.updateWorldMatrix(true, false);
     const project = (i) => {
@@ -139,9 +143,10 @@ test('E15 – světlomety auta zůstávají v noci jasné', async ({ page, baseU
       // Střed vepsané kružnice drží celý vzorek uvnitř čela čočky.
       let best = null,
         margin = 0;
-      for (let i = 0; i < aLens.count; i += 3) {
+      for (let t = 0; t < triangles; t++) {
+        const i = corner(t, 0);
         if (aLens.getX(i) !== 1 || Math.sign(position.getX(i)) !== side) continue;
-        const [a, b, c] = [project(i), project(i + 1), project(i + 2)];
+        const [a, b, c] = [project(i), project(corner(t, 1)), project(corner(t, 2))];
         const facing = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
         const ab = Math.hypot(a[0] - b[0], a[1] - b[1]);
         const bc = Math.hypot(b[0] - c[0], b[1] - c[1]);

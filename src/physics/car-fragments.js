@@ -54,7 +54,8 @@ export class CarFragments {
     this.physics.debris.forget(body);
     this.active.delete(body);
     mesh.removeFromParent();
-    mesh.geometry.dispose();
+    // Odpadlý díl auta z Blenderu nese i své vybavení jako vnořenou síť.
+    mesh.traverse((part) => part.geometry?.dispose());
     const id = body.GetID();
     this.physics.bodies.RemoveBody(id);
     this.physics.bodies.DestroyBody(id);
@@ -80,7 +81,7 @@ export class CarFragments {
 
   dispose() {
     for (const body of this.active.keys()) this.remove(body);
-    for (const { mesh } of this.pending) mesh.geometry.dispose();
+    for (const { mesh } of this.pending) mesh.traverse((part) => part.geometry?.dispose());
     this.pending.length = 0;
     for (const v of [this.position, this.rotation, this.vector]) this.physics.Jolt.destroy(v);
   }

@@ -31,16 +31,18 @@ def cti_pristup(popis, binarni, index):
     return [cisla[i : i + sirka] for i in range(0, len(cisla), sirka)] if sirka > 1 else list(cisla)
 
 
-def prepis_kanonicky(cesta):
+def prepis_kanonicky(cesta, cela_uv=False):
     """Přepíše GLB do pevného tvaru: seřazené vrcholy a trojúhelníky, vlastní rozložení bufferu.
 
-    Tvar, normály, souřadnice textury, materiály ani jména dílů se nezmění.
+    Tvar, normály, souřadnice textury, materiály ani jména dílů se nezmění. cela_uv: první souřadnice
+    textury nesou jen malá celá čísla (auta z E138) a zapíšou se jako 16bitová celá čísla místo čísel
+    s plovoucí čárkou; soubor je tak o čtyři bajty na vrchol menší.
     """
     popis, binarni = nacti_glb(cesta)
     buffer = bytearray()
     pohledy, pristupy = [], []
 
-    def pridej(hodnoty, fmt, typ, slozka, cil, meze=False):
+    def pridej(hodnoty, fmt, typ, slozka, cil, meze=False, normalizovane=False):
         while len(buffer) % 4:
             buffer.append(0)
         plocha = [c for h in hodnoty for c in (h if isinstance(h, tuple) else (h,))]
@@ -49,6 +51,8 @@ def prepis_kanonicky(cesta):
         buffer.extend(struct.pack('<%d%s' % (len(plocha), fmt), *plocha))
         pohledy.append(pohled)
         pristup = {'bufferView': len(pohledy) - 1, 'componentType': slozka, 'count': len(hodnoty), 'type': typ}
+        if normalizovane:
+            pristup['normalized'] = True
         if meze:
             pristup['min'] = [min(h[i] for h in hodnoty) for i in range(3)]
             pristup['max'] = [max(h[i] for h in hodnoty) for i in range(3)]
@@ -76,6 +80,12 @@ def prepis_kanonicky(cesta):
             atributy = {}
             for poradi, (jmeno, typ) in enumerate(jmena):
                 hodnoty = [v[poradi] for v in vrcholy]
+                if cela_uv and jmeno == 'TEXCOORD_0':
+                    cela = [tuple(int(round(c)) for c in h) for h in hodnoty]
+                    if any(abs(c - round(c)) > 1e-4 or not 0 <= round(c) < 65536 for h in hodnoty for c in h):
+                        raise ValueError('souřadnice textury nejsou malá celá čísla')
+                    atributy[jmeno] = pridej(cela, 'H', typ, 5123, 34962, normalizovane=True)
+                    continue
                 atributy[jmeno] = pridej(hodnoty, 'f', typ, 5126, 34962, meze=jmeno == 'POSITION')
             nova = {
                 'attributes': atributy,
