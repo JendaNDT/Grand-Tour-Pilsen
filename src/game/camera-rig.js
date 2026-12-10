@@ -7,6 +7,7 @@ import { wrapAngle } from '../entities/vehicles.js';
 import { input } from './input.js';
 import { clamp } from '../util/math.js';
 import { allowed } from './player-state.js';
+import { cabinEyeLift } from '../entities/transit-models.js';
 import {
   BEHIND,
   BEHIND_PITCH,
@@ -97,7 +98,7 @@ export function cabinCamera(game) {
   c.yaw = wrapAngle(c.yaw - input.lookDX * 0.0052);
   c.pitch = clamp(c.pitch + input.lookDY * 0.004, -1.25, 1.25);
   const pos = c.seat ?? c;
-  const eye = (c.seat ? 1.93 : 2.44) - (game.ride.isTatra ? 0 : 0.34);
+  const eye = (c.seat ? 1.93 : 2.44) - (game.ride.isTatra ? 0 : 0.34) + cabinEyeLift(mesh, pos, !!c.seat);
   cam.position.set(pos.x, eye, pos.z).applyQuaternion(mesh.quaternion).add(mesh.position);
   cam.quaternion.copy(mesh.quaternion);
   // V měchu se pohled plynule přikloní k ose sousedního článku z obou stran spoje.

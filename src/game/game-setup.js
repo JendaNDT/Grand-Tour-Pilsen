@@ -39,6 +39,7 @@ import { GameClock, parseDay } from './clock.js';
 import { roadWear } from '../world/road-surface.js';
 import { TrafficRhythm } from './traffic-rhythm.js';
 import { CAR_TYPES, installCarModel, installCharacterModel } from '../entities/models.js';
+import { installTransitModel } from '../entities/transit-models.js';
 import { restorePanels } from '../entities/damage.js';
 import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
@@ -131,8 +132,9 @@ export function initPopulation(game, data, physics) {
   game.soundPlaces = data.soundPlaces;
   game.particles.weirs = data.soundPlaces.map(([x, z]) => [x, game.world.heightAt(x, z), z]);
   game.audio = new GameAudio(game);
-  // Model aut z Blenderu (E138) musí být nastavený dřív, než vznikne první auto.
+  // Modely aut (E138) a MHD (E139) z Blenderu musí být nastavené dřív, než vznikne první vůz.
   installCarModel(data.carModel ?? null);
+  installTransitModel(data.transitModel ?? null);
   game.vehicles = new VehicleManager(game.scene, game.world, game);
   game.peds = new PedManager(game.scene, game.world, game);
   game.transit = new TransitManager(game.scene, game.world, game, data.timetable, data.stopSurvey?.platforms);

@@ -1,3 +1,19 @@
+# E139 · Hezčí MHD z Blenderu
+
+Článková tramvaj 40T, dvojice Tater T3R.PLF, autobus SOR NS 12 a trolejbus Škoda 26Tr se kreslí podle modelu
+z Blenderu (`tools/blender/mhd.py`, 26 sítí, 1,35 MB) v barvách PMDP a bez log. Čela mají velké čelní sklo,
+světlomety, obrysová a koncová světla a ceduli s linkou, boky pás oken se sloupky, prosklené dveře, kola
+a podvozky. Plzeňská 40T je obousměrná, má proto kabinu na obou koncích. Nový je i interiér (podlaha, sedadla
+na místech z `tram-cabin.js`, tyče s tlačítky, madla, stropní světla, displeje, kabina řidiče), pohled vsedě
+sleduje výšku sedáku. Plný model (1 702 až 4 802 trojúhelníků) se kreslí do 60 m, lehký (588 až 1 692, menší
+než dosavadní vozy) od 75 m a vždy venku v nízké předvolbě; vůz se svezením má plný vnějšek s interiérem
+(nejvýš 6 712). Dveře, cedule, směrovky a svezení fungují beze změny. `?mhd=puvodni`, `?modely=0`,
+`?obraz=puvodni` a chyba vrátí vozy z kódu. Počet vykreslovacích volání je stejný, trojúhelníků v rozpočtu
+ubylo a nízká předvolba je na náměstí na 98,9 % limitu. Poprvé měřeno na skutečné grafice (MacBook Air M4):
+svezení a špička jsou s novými vozy stejně rychlé jako dřív. Zkoušky MHD, svezení, zastávek, směn a rozpočet
+prošly; zkouška noční soupravy čeká od E137 12 kostí postavy (kost telefonu).
+[Protokol](../E139.md)
+
 # E138 · Hezčí auta z Blenderu
 
 Všechna osobní auta (Fabia II hráče, sedan, kombi, SUV, dodávka, sporťák, pick-up, taxi a policie) se kreslí

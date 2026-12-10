@@ -28,6 +28,7 @@ import {
   setModelDoors,
   TATRA_SECTIONS,
   TRAM_SECTIONS,
+  updateTransitLevel,
 } from './transit-models.js';
 
 export const TRANSIT_NAME = { tram: 'tramvaj', trolleybus: 'trolejbus', bus: 'autobus' };
@@ -315,6 +316,7 @@ export class TransitManager {
       mesh.userData.bodyParts = [...body.children];
       mesh.add(...mesh.userData.bodyParts);
       mesh.userData.doors = body.userData.doors;
+      mesh.userData.transitModel = body.userData.transitModel;
     }
     if (v.isTram && !v.isTatra) {
       const geometry = makeTramJoint(interior).geometry;
@@ -701,6 +703,10 @@ export class TransitManager {
         this.game.shifts.drive(v, dt, controls, limit, frontPoint, nearby, cars);
       } else this._drive(v, dt, now, nearby, cars, playerOnFoot, player);
       this._pose(v, dt);
+      // Vozy z Blenderu (E139): zblízka plný model, dál od kamery lehký.
+      const cam = this.game.camInfo;
+      const far = Number.isFinite(cam?.x) ? (v.x - cam.x) ** 2 + (v.z - cam.z) ** 2 : (v.x - px) ** 2 + (v.z - pz) ** 2;
+      updateTransitLevel(v.meshes, far);
       refreshTraffic(nearby, v);
       if (dt > 0 && (v.doorsOpen !== wasOpen || (!wasVisible && v.doorsOpen && v.justDispatched))) {
         this.game.audio.transitDoors(v, v.doorsOpen, v.stopTarget?.[1]);
