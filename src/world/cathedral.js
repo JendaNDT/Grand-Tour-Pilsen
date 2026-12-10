@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { texture } from 'three/tsl';
 import { landmarkSnow, landmarkTexture } from './landmark-materials.js';
+import { isTowerTriangle } from './cathedral-tower.js';
 
 export const cathedralTile = '-128-128.bin';
 const axis = Math.hypot(31.44, 6.98);
@@ -8,7 +9,7 @@ const east = 31.44 / axis,
   south = 6.98 / axis;
 // Podélná osa s míří od západního portálu k závěru. Kladné t vede k jižní kapli.
 const point = (s, t, h) => [east * s - south * t, h, south * s + east * t];
-const local = ([x, h, z]) => [east * x + south * z, -south * x + east * z, h];
+export const cathedralLocal = ([x, h, z]) => [east * x + south * z, -south * x + east * z, h];
 const uv = (x, y) => [x / 1536, 1 - y / 1024];
 const ink = (i) => uv(1257 + i * 27, 817);
 const trim = ink(0),
@@ -46,6 +47,7 @@ const chapelBays = [
 
 export function cathedralGeometry(pack, shell) {
   if (pack.fileHash !== 'b9ad9ff6') return null;
+  const tower = pack.tower;
   const positions = [],
     coords = [];
   const original = shell.getAttribute('position');
@@ -68,7 +70,9 @@ export function cathedralGeometry(pack, shell) {
   for (let j = 0; j < 3351; j += 3) {
     const ids = pack.i.subarray(j, j + 3);
     const points = Array.from(ids, (i) => [original.getX(i), original.getY(i), original.getZ(i)]);
-    const cart = points.map(local);
+    const cart = points.map(cathedralLocal);
+    // Věž z Blenderu (pack.tower, E134) nahradí měřenou věž včetně pilířů a špice.
+    if (tower && isTowerTriangle(cart)) continue;
     const first = ids[0] * 3;
     const across = Math.abs(pack.n[first] * east + pack.n[first + 2] * south) > 0.72 * 127;
     const roof = pack.c[first] === 23;
@@ -175,7 +179,7 @@ export function cathedralGeometry(pack, shell) {
   opening(wall(-29.37, 4.2, -1, 0), 10.0, 14.1, 2.22, 1);
   opening(wall(-29.38, 4.2, -1, 0), -0.36, 8.32, 2.15, 3);
   opening(wall(-29.32, 12.6, -1, 0), 2.7, 7.65, 0.75, 0);
-  opening(wall(-29.32, -4.65, -1, 0), 2.8, 7.4, 0.83, 0);
+  if (!tower) opening(wall(-29.32, -4.65, -1, 0), 2.8, 7.4, 0.83, 0);
   measuredWindow([20.7, -10.98, 21.8, -10.92], 2.8, 5.8, 0.48);
   opening(wall(-5.85, 21.79, 0.734, 0.68), -0.35, 5.5, 1.05, 3);
   opening(wall(-9.52, 22.05, -0.656, 0.755), 1.24, 3.65, 0.64, 0);
@@ -183,7 +187,7 @@ export function cathedralGeometry(pack, shell) {
 
   for (const settings of clockFaces) {
     const place = wall(...settings);
-    opening(place, 43.45, 6.66, 1.2, 2);
+    if (!tower) opening(place, 43.45, 6.66, 1.2, 2);
     const size = 2.03,
       y = 53.38;
     quad(
@@ -196,7 +200,7 @@ export function cathedralGeometry(pack, shell) {
       [uv(1060, 809), uv(1214, 809), uv(1214, 655), uv(1060, 655)],
     );
   }
-  for (const index of [0, 3]) {
+  for (const index of tower ? [] : [0, 3]) {
     const place = wall(...clockFaces[index]);
     for (const y of [16.6, 26.7, 35.9]) opening(place, y, 1.85, 0.18, 2);
   }
@@ -242,7 +246,7 @@ export function cathedralGeometry(pack, shell) {
     const lip = corners.map(([s, t]) => [s + 0.12 * Math.sign(s - center[0]), t + 0.12 * Math.sign(t - center[1])]);
     for (const h of levels) prismFootprint(lip, h, 0.17, trim);
   }
-  for (const corners of towerPiers) drip(corners, [5.55, 15.2, 25.6, 34.8, 42.82, 51.2]);
+  if (!tower) for (const corners of towerPiers) drip(corners, [5.55, 15.2, 25.6, 34.8, 42.82, 51.2]);
   for (const [s, t, depth] of [
     [-12.35, 17.2, 2.0],
     [-3.18, 17.04, 1.86],
@@ -269,8 +273,9 @@ export function cathedralGeometry(pack, shell) {
     [-19.28, 0.32],
     [-29.4, 0.45],
   ];
-  for (const h of [5.55, 15.2, 25.6, 34.8, 42.82, 55.95]) prismFootprint(rim, h, 0.18, h > 55 ? shade : trim);
-  for (const place of clockFaces.map((f) => wall(...f))) {
+  for (const h of tower ? [] : [5.55, 15.2, 25.6, 34.8, 42.82, 55.95])
+    prismFootprint(rim, h, 0.18, h > 55 ? shade : trim);
+  for (const place of tower ? [] : clockFaces.map((f) => wall(...f))) {
     const beam = (left, right, low, high, d, color) =>
       solid([place(left, low, d), place(right, low, d), place(right, high, d), place(left, high, d)], color);
     beam(-4.92, 4.92, 56.08, 56.48, 0.3, shade);
@@ -373,17 +378,18 @@ export function cathedralGeometry(pack, shell) {
   canopy(8.64, 0.43, -0.32);
   lantern(-3, 4.17, 43.77, 1.02);
   lantern(20.5, 4.12, 32.53, 0.82);
-  turned(
-    -24.39,
-    -4.72,
-    [
-      [100.47, 0.095],
-      [100.74, 0.145, brass],
-      [100.94, 0.05, brass],
-      [101.51, 0.012, brass],
-    ],
-    10,
-  );
+  if (!tower)
+    turned(
+      -24.39,
+      -4.72,
+      [
+        [100.47, 0.095],
+        [100.74, 0.145, brass],
+        [100.94, 0.05, brass],
+        [101.51, 0.012, brass],
+      ],
+      10,
+    );
 
   function dormer(s, t, sign, h, size) {
     const place = wall(s, t, 0, sign);
@@ -400,6 +406,10 @@ export function cathedralGeometry(pack, shell) {
     dormer(s, -5.9, -1, 29.1, 0.65);
     dormer(s, 8.63, 1, 36.45, 0.39);
     dormer(s, -0.4, -1, 36.2, 0.39);
+  }
+  if (tower) {
+    for (let i = 0; i < tower.p.length; i += 3) positions.push(...point(tower.p[i], tower.p[i + 1], tower.p[i + 2]));
+    for (const v of tower.uv) coords.push(v);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
