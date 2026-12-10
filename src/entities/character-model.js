@@ -1,10 +1,11 @@
-// Modely postav z Blenderu (tools/blender/postavy.py, etapa E136): těla muže, ženy a hlavní postavy,
-// účesy, kšiltovka a batoh. Modul jen čte a skládá pole čísel, takže jde testovat v Node bez prohlížeče.
+// Modely postav z Blenderu (tools/blender/postavy.py, etapy E136 a E137): těla muže, ženy a hlavní postavy,
+// účesy, kšiltovka, batoh a telefon. Modul jen čte a skládá pole čísel, takže jde testovat v Node bez prohlížeče.
 //
 // Každý vrchol nese dvě souřadnice textury:
 //   TEXCOORD_0 = (barevná skupina, díl fyzikální postavy stěny),
 //   TEXCOORD_1 = (16 · hlavní kost + vedlejší kost, váha vedlejší kosti).
-// Kosti a díly mají pořadí parts z physics/ragdoll.js. Souřadnice jsou souřadnice postavy ve hře
+// Díly mají pořadí parts z physics/ragdoll.js, kosti také a za nimi je pomocná kost telefonu
+// (PHONE_BONE, E137). Souřadnice jsou souřadnice postavy ve hře
 // (x do strany, y nahoru, z dopředu, počátek na zemi mezi chodidly), klidová poloha fyzikální postavy.
 import { parseGlb, readAccessor } from '../util/glb.js';
 
@@ -26,6 +27,10 @@ export const CHARACTER_SLOTS = [
   'vystrih',
   'doplnek',
   'batoh',
+  'belmo',
+  'duhovka',
+  'telefon',
+  'displej',
 ];
 export const MALE_HAIR = ['kratke', 'nakratko', 'pesinka'];
 export const FEMALE_HAIR = ['dlouhe', 'culik', 'drdol', 'mikado'];
@@ -38,8 +43,13 @@ export const CHARACTER_PIECES = [
   'ksiltovka-zena',
   'batoh-muz',
   'batoh-zena',
+  'telefon-muz',
+  'telefon-zena',
 ];
 const PART_COUNT = 11;
+// Pomocná kost telefonu v pravé dlani za kostmi dílů fyzikální postavy.
+export const PHONE_BONE = PART_COUNT;
+const BONE_COUNT = PART_COUNT + 1;
 
 /**
  * GLB → Map(jméno sítě → { position, normal, slot, part, boneA, boneB, weightB, index }).
@@ -102,18 +112,31 @@ export function validCharacterModel(model) {
     for (let i = 0; i < count; i++) {
       const w = piece.weightB[i];
       if (piece.slot[i] >= CHARACTER_SLOTS.length || piece.part[i] >= PART_COUNT) return false;
-      if (piece.boneA[i] >= PART_COUNT || piece.boneB[i] >= PART_COUNT || !(w >= 0 && w <= 0.5001)) return false;
+      if (piece.boneA[i] >= BONE_COUNT || piece.boneB[i] >= BONE_COUNT || !(w >= 0 && w <= 0.5001)) return false;
     }
     return piece.index.every((k) => k < count);
   });
 }
 
-/** Sítě, ze kterých se skládá postava: tělo, účes a nejvýš jeden doplněk. */
+/** Sítě, ze kterých se skládá postava: tělo, účes, nejvýš jeden doplněk a případně telefon. */
 export function characterPieces(look) {
   const names = [look.body, 'vlasy-' + look.hair];
   const fit = look.body === 'zena' ? 'zena' : 'muz';
   if (look.accessory) names.push(look.accessory + '-' + fit);
+  if (look.phone) names.push('telefon-' + fit);
   return names;
+}
+
+/** Střed telefonu v klidové poloze postavy: sem patří pomocná kost telefonu. */
+export function phonePivot(model, body) {
+  const piece = model.get('telefon-' + (body === 'zena' ? 'zena' : 'muz'));
+  const min = [Infinity, Infinity, Infinity],
+    max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < piece.position.length; i++) {
+    min[i % 3] = Math.min(min[i % 3], piece.position[i]);
+    max[i % 3] = Math.max(max[i % 3], piece.position[i]);
+  }
+  return min.map((v, i) => (v + max[i]) / 2);
 }
 
 /**

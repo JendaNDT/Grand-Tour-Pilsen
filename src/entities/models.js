@@ -793,6 +793,8 @@ const SHIRTS = [0x3d6fb0, 0xb23a2e, 0x4f8a4b, 0xe6c84a, 0x8c8c8c, 0xf2f2f2, 0x7a
   lin,
 );
 const PANTS = [0x2b3a55, 0x3a3a3a, 0x5a4a3a, 0x1f2933, 0x6a6f75].map(lin);
+// Duhovky (E137): hnědá, modrá, oříšková, zelená a šedá; tmavší pleť má hnědé oči.
+const IRIS = [0x5a3a22, 0x4a7aa8, 0x7a5a32, 0x5c7a45, 0x7a8288].map(lin);
 let pedMat = null;
 const pedGeoCache = new Map();
 // Model postav z Blenderu (E136); bez něj, s ?modely=0 nebo s ?postava=puvodni zůstanou postavy z kódu.
@@ -819,6 +821,10 @@ export function modelLook(variant, hero = false) {
     oci: lin(0x141416),
     pasek: lin(0x2a211b),
     batoh: [0.12, 0.18, 0.2],
+    belmo: lin(0xe6e2da),
+    duhovka: IRIS[0],
+    telefon: lin(0x1c1d21),
+    displej: lin(0x8fb4d8),
   };
   let look;
   if (hero) {
@@ -864,6 +870,7 @@ export function modelLook(variant, hero = false) {
       boty: shoes[0],
       podrazka: shoes[1],
       doplnek: scale(shirt, 0.9),
+      duhovka: variant % SKIN_WIDE.length >= 4 ? IRIS[0] : IRIS[(variant * 3 + (variant >> 2)) % IRIS.length],
     });
   }
   colors.rty = [colors.kuze[0] * 0.82, colors.kuze[1] * 0.52, colors.kuze[2] * 0.5];

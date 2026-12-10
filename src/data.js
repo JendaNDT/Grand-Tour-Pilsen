@@ -115,7 +115,7 @@ const FILES = [
   ['streetDetails', 'detail/streets/index.json', 600],
   ['heritage', 'detail/city/index.json', 75_000],
   ['shelterModel', SHELTER_MODEL_URL, 37_000],
-  ['characterModel', CHARACTER_MODEL_URL, 262_000],
+  ['characterModel', CHARACTER_MODEL_URL, 275_000],
 ];
 
 export async function loadCityTile(file, signal, fingerprint = false) {

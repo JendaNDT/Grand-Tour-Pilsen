@@ -10,10 +10,12 @@ import {
   CHARACTER_SLOTS,
   FEMALE_HAIR,
   MALE_HAIR,
+  PHONE_BONE,
   characterModelParts,
   characterPieces,
   characterTriangles,
   composeCharacter,
+  phonePivot,
   validCharacterModel,
 } from '../src/entities/character-model.js';
 import { ARM_INSET } from '../src/entities/character-shape.js';
@@ -30,6 +32,7 @@ import { loadAll } from '../src/data.js';
 const raw = readFileSync('public/' + CHARACTER_MODEL_URL);
 const model = characterModelParts(raw);
 const BODIES = ['muz', 'zena', 'hrdina'];
+const PHONES = ['telefon-muz', 'telefon-zena'];
 const partIndex = new Map(parts.map((part, i) => [part.name, i]));
 
 const at = (piece, i) => [piece.position[3 * i], piece.position[3 * i + 1], piece.position[3 * i + 2]];
@@ -56,11 +59,13 @@ function rebuildGlb(change) {
   return out;
 }
 
-test('GLB postav z Blenderu má 15 sítí s barevnými skupinami, díly a váhami kostí', () => {
+test('GLB postav z Blenderu má 17 sítí s barevnými skupinami, díly a váhami kostí', () => {
   assert.deepEqual([...model.keys()].sort(), [...CHARACTER_PIECES].sort());
   assert.ok(validCharacterModel(model));
-  assert.equal(characterTriangles(model, ['muz']), 1843);
-  assert.equal(characterTriangles(model, ['hrdina']), 1963);
+  // E137: obličej přidal 85 trojúhelníků, temeno pod vlasy a uši ubraly 48 (1 843 → 1 876, 1 963 → 1 996).
+  assert.equal(characterTriangles(model, ['muz']), 1876);
+  assert.equal(characterTriangles(model, ['hrdina']), 1996);
+  assert.equal(characterTriangles(model, ['telefon-zena']), 12);
 
   const without = new Map(model);
   without.delete('batoh-zena');
@@ -69,7 +74,8 @@ test('GLB postav z Blenderu má 15 sítí s barevnými skupinami, díly a váham
     ['weightB', 0.7],
     ['part', 11],
     ['slot', CHARACTER_SLOTS.length],
-    ['boneA', 11],
+    // kost 11 je od E137 pomocná kost telefonu, první neplatná kost je proto 12
+    ['boneA', PHONE_BONE + 1],
   ]) {
     const piece = model.get('muz'),
       copy = { ...piece, [field]: piece[field].slice() };
@@ -94,8 +100,9 @@ test('chodec má nejvýš 2 400 trojúhelníků a hlavní postava nejvýš 3 500
 });
 
 test('každá síť leží v kvádrech fyzikální postavy jako postava z kódu', () => {
+  // Telefon visí na vlastní kosti a při pádu je schovaný, proto ho hlídá samostatný test.
   for (const [name, piece] of model)
-    for (let i = 0; i < piece.part.length; i++) {
+    for (let i = 0; i < piece.part.length && !PHONES.includes(name); i++) {
       const part = parts[piece.part[i]],
         [w, h, d] = part.size,
         [x, y, z] = at(piece, i);
@@ -150,7 +157,38 @@ test('váhy spojují jen sousední díly a stejné místo má v síti stejné v�
   }
 });
 
-test('těla jsou uzavřená až na spodek nosu a všechny plochy míří ven', () => {
+test('telefon leží v pravé dlani na vlastní kosti, displejem k tělu', () => {
+  for (const name of PHONES) {
+    const piece = model.get(name),
+      fit = name.slice('telefon-'.length);
+    assert.ok(piece.boneA.every((b) => b === PHONE_BONE) && piece.weightB.every((w) => w === 0), name);
+    assert.ok(
+      piece.part.every((p) => p === partIndex.get('predlokti-1')),
+      name,
+    );
+    assert.deepEqual(new Set(piece.slot), new Set(['telefon', 'displej'].map((s) => CHARACTER_SLOTS.indexOf(s))));
+    // displej (2 trojúhelníky) míří k ose těla, tedy do +x u pravé ruky na straně −x
+    for (let t = 0; t < piece.index.length; t += 3) {
+      const i = piece.index[t];
+      if (piece.slot[i] !== CHARACTER_SLOTS.indexOf('displej')) continue;
+      assert.ok(piece.normal[3 * i] > 0.99, name + ': displej');
+    }
+    // střed telefonu leží uvnitř dlaně pravé ruky stejného těla (body ruky s dílem predlokti-1 pod zápěstím)
+    const [px, py, pz] = phonePivot(model, fit);
+    const hand = model.get(fit);
+    let near = Infinity;
+    for (let i = 0; i < hand.part.length; i++)
+      if (hand.part[i] === partIndex.get('predlokti-1') && hand.position[3 * i + 1] < 0.9)
+        near = Math.min(
+          near,
+          Math.hypot(hand.position[3 * i] - px, hand.position[3 * i + 1] - py, hand.position[3 * i + 2] - pz),
+        );
+    assert.ok(near < 0.035, `${name}: střed ${near} m od dlaně`);
+    assert.ok(px < -0.17 && px > -0.23 && py > 0.7 && py < 0.86, `${name}: střed ${[px, py, pz]}`);
+  }
+});
+
+test('těla jsou uzavřená až na prvky obličeje a všechny plochy míří ven', () => {
   for (const [name, piece] of model) {
     const id = new Map(),
       edges = new Map();
@@ -181,10 +219,15 @@ test('těla jsou uzavřená až na spodek nosu a všechny plochy míří ven', (
       [...edges.values()].every((list) => list.length <= 2),
       `${name}: hrana sdílená víc než dvěma plochami`,
     );
-    assert.ok(open.length <= 3, `${name}: ${open.length} otevřených hran`);
+    // E137: obočí, rty a nos leží na tváři bez zadní stěny (okraje jsou zanořené pod kůží) a duhovka je
+    // plochá ploška na bělmu. Otevřené hrany proto smí být jen na přední straně obličeje.
+    assert.ok(open.length <= 64, `${name}: ${open.length} otevřených hran`);
     for (const [i] of open) {
-      const [, y, z] = at(piece, i);
-      assert.ok(y > 1.5 && z > 0.08, `${name}: otevřená hrana mimo nos (${y}, ${z})`);
+      const [x, y, z] = at(piece, i);
+      assert.ok(
+        y > 1.58 && y < 1.74 && z > 0.06 && Math.abs(x) < 0.075,
+        `${name}: otevřená hrana mimo obličej (${x}, ${y}, ${z})`,
+      );
     }
   }
 });

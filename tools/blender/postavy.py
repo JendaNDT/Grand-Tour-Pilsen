@@ -64,9 +64,16 @@ SKUPINY = [
     'vystrih',  # výstřih: u halenek pleť, jinak barva vršku
     'doplnek',  # kšiltovka
     'batoh',
+    'belmo',  # bělmo očí (E137)
+    'duhovka',  # duhovka; zornice a linka víček mají skupinu oci
+    'telefon',  # tělo telefonu
+    'displej',
 ]
 SKUPINA = {nazev: i for i, nazev in enumerate(SKUPINY)}
 DIL = {nazev: i for i, nazev in enumerate(DILY)}
+# Kosti: díly fyzikální postavy a pomocná kost telefonu v pravé dlani (hra ji mimo použití zmenší na nulu).
+KOSTI = DILY + ['telefon']
+KOST = {nazev: i for i, nazev in enumerate(KOSTI)}
 
 # Ramena fyzikální postavy jsou 0,3 m od osy těla; paže se kreslí blíž k trupu (ARM_INSET = 0,07 m).
 RAMENO_X = 0.3
@@ -84,6 +91,8 @@ def argumenty():
     parser.add_argument('--glb', help='cesta k výstupnímu GLB')
     parser.add_argument('--blend', help='uložit scénu Blenderu')
     parser.add_argument('--nahledy', help='složka pro náhledy')
+    parser.add_argument('--pohledy', help='jen vybrané náhledy, např. 5-obliceje-a,5-obliceje-b')
+    parser.add_argument('--vzorky', type=int, default=48, help='vzorky Cycles na pixel (méně = rychlejší náhled)')
     return parser.parse_args(argv)
 
 
@@ -109,8 +118,8 @@ class Sit:
     def vahy(self, vrcholy, a, b=None, vaha=0.0):
         """Vrcholy patří kosti a, s podílem vaha kosti b (kosti zadané jménem dílu)."""
         for v in vrcholy:
-            v[self.kost_a] = DIL[a] + 1
-            v[self.kost_b] = DIL[b if b else a] + 1
+            v[self.kost_a] = KOST[a] + 1
+            v[self.kost_b] = KOST[b if b else a] + 1
             v[self.vaha_b] = vaha if b else 0.0
 
     def doplnit_vahy(self):
@@ -128,6 +137,14 @@ class Sit:
         stena[self.skupina] = SKUPINA[skupina] if isinstance(skupina, str) else skupina
         stena.smooth = True
         return stena
+
+    def stena_ven(self, vrcholy, stred, dil, skupina):
+        """Stěna konvexního tělesa otočená ven od bodu stred (souřadnice Blenderu)."""
+        a, b, c = (v.co for v in vrcholy[:3])
+        teziste = sum((v.co for v in vrcholy), Vector()) / len(vrcholy)
+        if (b - a).cross(c - a).dot(teziste - stred) < 0:
+            vrcholy = vrcholy[::-1]
+        return self.stena(vrcholy, dil, skupina)
 
     def pas(self, dolni, horni, dil, skupina, uzavrit=True, rozdelit=False):
         """Čtyřúhelníky mezi dvěma obručemi se stejným počtem bodů (obě ve stejném směru obíhání).
@@ -535,34 +552,173 @@ def elipsoid(sit, stred, polomery, dil, skupina, useky=8, pasy=5, hladky=True):
             f.smooth = False
 
 
+def povrch_site(druh, x, y):
+    """Bod přední strany hlavy, jak ji tvoří síť: mezi body obručí je povrch rovný, proto o něco plošší
+    než elipsa v povrch_hlavy. Prvky obličeje se tak nevznášejí nad tváří ani se do ní nezanořují."""
+    rx, rzf, rzb, cz = rez_hlavy(druh, y)
+    body = sorted((b for b in elipsa(0.0, y, cz, rx, rzf, rzb, UHLY_HLAVY) if b[2] >= cz - 1e-9), key=lambda b: b[0])
+    for a, b in zip(body, body[1:]):
+        if a[0] <= x <= b[0]:
+            t = (x - a[0]) / (b[0] - a[0])
+            return Vector((x, y, a[2] + (b[2] - a[2]) * t))
+    return Vector(povrch_hlavy(druh, x, y))
+
+
+def normala_site(druh, x, y, krok=0.004):
+    """Vnější normála přední strany hlavy v bodě (x, y) z rozdílů sousedních bodů povrchu."""
+    tx = povrch_site(druh, x + krok, y) - povrch_site(druh, x - krok, y)
+    ty = povrch_site(druh, x, y + krok) - povrch_site(druh, x, y - krok)
+    return tx.cross(ty).normalized()
+
+
+def pasek_na_tvari(sit, druh, stanice, skupina, zanoreni=0.0012):
+    """Pásek na tváři (obočí, rty): stanice = [(x, y dole, y nahoře, vystoupení hřbetu)] s rostoucím x.
+
+    Průřez je trojúhelník: spodní a horní okraj leží těsně pod povrchem, hřbet uprostřed vystupuje.
+    Zadní stěna by ležela uvnitř hlavy, proto chybí; konce uzavírají trojúhelníky.
+    """
+    trojice = []
+    for x, dole, nahore, vystoupeni in stanice:
+        stred = (dole + nahore) / 2
+        n = normala_site(druh, x, stred)
+        body = (
+            povrch_site(druh, x, dole) - n * zanoreni,
+            povrch_site(druh, x, stred) + n * vystoupeni,
+            povrch_site(druh, x, nahore) - n * zanoreni,
+        )
+        trojice.append([sit.bod(*b) for b in body])
+    for a, b in zip(trojice, trojice[1:]):
+        sit.stena((a[0], b[0], b[1], a[1]), 'hlava', skupina)
+        sit.stena((a[1], b[1], b[2], a[2]), 'hlava', skupina)
+    sit.stena(trojice[0], 'hlava', skupina)
+    sit.stena(trojice[-1][::-1], 'hlava', skupina)
+
+
+def oko(sit, druh, s):
+    """Oko: mandlové bělmo natočené podle tváře, tmavé horní víčko, osmiúhelníková duhovka se zornicí.
+
+    Bělmo je zploštělý elipsoid s osou do strany (koutky jsou jeho špičky). Obruče mají šest bodů,
+    dva z nich ohraničují plochou přední stěnu, na které leží duhovka; horní stěny jsou tmavé víčko.
+    """
+    zena = druh == 'zena'
+    rx, ry, rz = (0.0142, 0.0118, 0.0065) if zena else (0.014, 0.011, 0.0065)
+    x0 = s * 0.036
+    n = normala_site(druh, x0, OCI_Y)
+    uhel = math.atan2(n.x, n.z)  # natočení kolem svislé osy podle sklonu tváře
+    osa_x = Vector((math.cos(uhel), 0.0, -math.sin(uhel)))
+    osa_z = Vector((math.sin(uhel), 0.0, math.cos(uhel)))
+    uhly = [math.radians(u) for u in (40, 90, 140, 220, 270, 320)]  # 0° dopředu, 90° nahoru
+    predek = rz * 0.866 * math.cos(uhly[0])  # přední stěna od středu
+    stred = povrch_site(druh, x0, OCI_Y) + osa_z * (0.003 - predek)
+
+    def bod(lx, ly, lz):
+        return sit.bod(*(stred + osa_x * lx + Vector((0.0, ly, 0.0)) + osa_z * lz))
+
+    obruce = [[bod(lx, ry * 0.866 * math.sin(u), rz * 0.866 * math.cos(u)) for u in uhly] for lx in (-0.5 * rx, 0.5 * rx)]
+    spicky = (bod(-rx, 0.0, 0.0), bod(rx, 0.0, 0.0))
+    stred_bm = B(*stred)
+    for k in range(6):
+        j = (k + 1) % 6
+        skupina = 'oci' if k in (0, 1) else 'belmo'  # horní stěny od 40° do 140°: víčko s řasami
+        sit.stena_ven((obruce[0][k], obruce[0][j], obruce[1][j], obruce[1][k]), stred_bm, 'hlava', skupina)
+        for obruc_konce, spicka in zip(obruce, spicky):
+            sit.stena_ven((obruc_konce[k], obruc_konce[j], spicka), stred_bm, 'hlava', skupina)
+    # duhovka a zornice těsně před plochou přední stěnou, nahoře se dotýkají víčka
+    horni_okraj = ry * 0.866 * math.sin(uhly[0])
+    polomer = 0.0058 if zena else 0.0056
+    vyska = horni_okraj - polomer - 0.0003
+    lz = predek + 0.0004
+    uhly = [math.radians(22.5 + 45 * k) for k in range(8)]
+    kruhy = [[bod(r * math.cos(u), vyska + r * math.sin(u), lz) for u in uhly] for r in (0.0024, polomer)]
+    zornice = bod(0.0, vyska, lz)
+    for k in range(8):
+        j = (k + 1) % 8
+        sit.stena((zornice, kruhy[0][k], kruhy[0][j]), 'hlava', 'oci')
+        sit.stena((kruhy[0][k], kruhy[1][k], kruhy[1][j], kruhy[0][j]), 'hlava', 'duhovka')
+
+
+# Nos shora dolů: výška, poloviční šířka a vystoupení nad tvář (muž; žena má nos o 15 % menší).
+NOS = [(1.688, 0.0055, 0.0), (1.67, 0.006, 0.0045), (1.654, 0.0075, 0.0095), (1.642, 0.0105, 0.017), (1.632, 0.011, 0.01)]
+
+
+def nos(sit, druh):
+    """Zaoblený nos: půlkruhové obruče na tváři, kořen se noří do čela, boky křídel do tváří."""
+    m = 0.85 if druh == 'zena' else 1.0
+    zanoreni = 0.0015
+    uhly = [math.radians(a) for a in (-90, -45, 0, 45, 90)]
+    prsteny = []
+    for y, sirka, vystoupeni in NOS:
+        body = []
+        for u in uhly:
+            x = sirka * m * math.sin(u)
+            z = povrch_site(druh, x, y).z - zanoreni + (vystoupeni * m + zanoreni) * math.cos(u)
+            body.append(sit.bod(x, y, z))
+        prsteny.append(body)
+    for horni, dolni in zip(prsteny, prsteny[1:]):
+        sit.pas(dolni, horni, 'hlava', 'kuze', uzavrit=False)
+    # spodek nosu: vějíř ke středu nad horním rtem
+    y = NOS[-1][0] - 0.004
+    stred = sit.bod(0.0, y, povrch_site(druh, 0.0, y).z + 0.002)
+    dolni = prsteny[-1]
+    for i in range(len(dolni) - 1):
+        sit.stena((dolni[i + 1], dolni[i], stred), 'hlava', 'kuze')
+
+
+def usta(sit, druh):
+    """Horní a dolní ret. Linie úst se ke koutkům zvedá do lehkého úsměvu."""
+    zena = druh == 'zena'
+    sirka = 0.022 if zena else 0.023
+    linie = 1.606
+    horni, dolni = [], []
+    for t in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        x = sirka * t
+        y = linie + 0.0028 * t * t
+        k = 1 - t * t  # u koutků se rty ztenčují
+        horni.append((x, y, y + (0.0015 + (0.005 if zena else 0.004) * k), 0.0006 + (0.0024 if zena else 0.002) * k))
+        dolni.append((x, y - (0.0015 + (0.0065 if zena else 0.0055) * k), y, 0.0006 + (0.003 if zena else 0.0026) * k))
+    pasek_na_tvari(sit, druh, horni, 'rty')
+    pasek_na_tvari(sit, druh, dolni, 'rty')
+
+
+def oboci(sit, druh, s):
+    """Klenuté obočí, u kořene nosu silnější, k vnějšímu konci se zužuje."""
+    tenci = 0.8 if druh == 'zena' else 1.0
+    stanice = []
+    for t, dy, vyska, vystoupeni in (
+        (0.0, 0.025, 0.0078, 0.0026),
+        (0.25, 0.0315, 0.0072, 0.0026),
+        (0.5, 0.0338, 0.0062, 0.0023),
+        (0.75, 0.0322, 0.0048, 0.0018),
+        (1.0, 0.0265, 0.0026, 0.0009),
+    ):
+        x = s * (0.019 + 0.041 * t)
+        y = OCI_Y + dy
+        v = vyska * tenci
+        stanice.append((x, y - v / 2, y + v / 2, vystoupeni))
+    pasek_na_tvari(sit, druh, sorted(stanice), 'oboci')
+
+
 def hlava(druh):
-    """Hlava s obličejem: oči, obočí, nos, ústa a uši. Krk patří k tělu."""
+    """Hlava s obličejem: oči, obočí, nos, ústa a uši. Krk patří k tělu.
+
+    Temeno nad 1,75 m kryjí vlasy u všech účesů (nejvyšší linie vlasů je 1,742 m), proto hlava končí
+    nízkým kuželem z obruče 1,75 m a ušetří dvě obruče.
+    """
     sit = Sit('hlava-' + druh)
-    radky = HLAVA[druh]
+    radky = HLAVA[druh][:-2]
     prsteny = [obruc(sit, elipsa(0.0, y, cz, rx, rzf, rzb, UHLY_HLAVY)) for y, rx, rzf, rzb, cz in radky]
     for d, h in zip(prsteny, prsteny[1:]):
         sit.pas(d, h, 'hlava', 'kuze')
-    dno, vrch = radky[0], radky[-1]
+    dno, vrch = radky[0], HLAVA[druh][-1]
     sit.vicko(prsteny[0], sit.bod(0.0, dno[0] - 0.006, dno[4] + 0.004), 'hlava', 'kuze', dolu=True)
-    sit.vicko(prsteny[-1], sit.bod(0.0, vrch[0] + 0.006, vrch[4]), 'hlava', 'kuze')
-    zena = druh == 'zena'
+    sit.vicko(prsteny[-1], sit.bod(0.0, vrch[0], vrch[4]), 'hlava', 'kuze')
     for s in (1, -1):
-        x, y, z = povrch_hlavy(druh, s * 0.036, OCI_Y)
-        elipsoid(sit, (x, y, z - 0.006), (0.012, 0.014 if zena else 0.012, 0.008), 'hlava', 'oci', 6, 3)
-        x, y, z = povrch_hlavy(druh, s * 0.038, OCI_Y + 0.028)
-        elipsoid(sit, (x, y, z - 0.004), (0.02, 0.0045 if zena else 0.006, 0.007), 'hlava', 'oboci', 4, 3)
+        oko(sit, druh, s)
+        oboci(sit, druh, s)
         rx = rez_hlavy(druh, 1.665)[0]
-        elipsoid(sit, (s * (rx - 0.002), 1.66, -0.008), (0.012, 0.03, 0.02), 'hlava', 'kuze', 6, 3)
-    # nos: jehlan s vrcholem na špičce nosu
-    _, _, z = povrch_hlavy(druh, 0.0, 1.66)
-    koren = sit.bod(0.0, OCI_Y + 0.012, z - 0.006)
-    leva = sit.bod(0.016, 1.636, z - 0.004)
-    prava = sit.bod(-0.016, 1.636, z - 0.004)
-    spicka = sit.bod(0.0, 1.642, z + (0.02 if zena else 0.024))
-    for trojice in ((koren, prava, spicka), (prava, leva, spicka), (leva, koren, spicka)):
-        sit.stena(trojice, 'hlava', 'kuze').smooth = False
-    x, y, z = povrch_hlavy(druh, 0.0, 1.608)
-    elipsoid(sit, (0.0, y, z - 0.004), (0.023 if zena else 0.024, 0.008 if zena else 0.0065, 0.007), 'hlava', 'rty', 6, 3)
+        elipsoid(sit, (s * (rx - 0.002), 1.66, -0.008), (0.012, 0.03, 0.02), 'hlava', 'kuze', 4, 3)
+    nos(sit, druh)
+    usta(sit, druh)
     return sit
 
 
@@ -833,6 +989,45 @@ def batoh(druh):
     return sit
 
 
+def telefon(druh):
+    """Telefon v pravé dlani (strana −1) displejem k tělu, horním koncem ke konečkům prstů.
+
+    Všechny vrcholy patří pomocné kosti telefon. Hra ji umístí do středu telefonu (střed jeho kvádru)
+    a mimo použití ji zmenší na nulu.
+    """
+    sit = Sit('telefon-' + druh)
+    m = 0.92 if druh == 'zena' else 1.0
+    px = PAZE_X[druh] + PAZE[-1][1]
+    y0 = PAZE[-1][0] + 0.005
+    _, rx, _, posun = RUKA[2]
+    dlan = -px + (-posun + rx) * m  # vnitřní strana pravé dlaně (k ose těla)
+    stred = Vector((dlan + 0.0025, y0 - 0.11 * m, 0.004))
+    polomery = Vector((0.0045, 0.06 * m, 0.031 * m))
+    rohy = {}
+    for i in (-1, 1):
+        for j in (-1, 1):
+            for k in (-1, 1):
+                b = stred + Vector((i * polomery.x, j * polomery.y, k * polomery.z))
+                rohy[i, j, k] = sit.bod(*b)
+    steny = [
+        ((1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)),
+        ((-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)),
+        ((-1, 1, -1), (-1, 1, 1), (1, 1, 1), (1, 1, -1)),
+        ((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)),
+        ((-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)),
+        ((-1, -1, -1), (-1, 1, -1), (1, 1, -1), (1, -1, -1)),
+    ]
+    for rohy_steny in steny:
+        stena = sit.stena([rohy[r] for r in rohy_steny], 'predlokti-1', 'telefon')
+        stena.smooth = False
+    bmesh.ops.recalc_face_normals(sit.bm, faces=sit.bm.faces)
+    for stena in sit.bm.faces:
+        if stena.normal.x > 0.9:
+            stena[sit.skupina] = SKUPINA['displej']
+    sit.vahy(sit.bm.verts, 'telefon')
+    return sit
+
+
 def limec_bundy(druh):
     """Stojáček bundy hlavní postavy."""
     sit = Sit('limec')
@@ -920,6 +1115,7 @@ def site():
     vysledek += [vlasy('zena', styl) for styl in VLASY_ZENY]
     vysledek.append(vlasy('hrdina', 'hrdina'))
     vysledek += [ksiltovka('muz'), ksiltovka('zena'), batoh('muz'), batoh('zena')]
+    vysledek += [telefon('muz'), telefon('zena')]
     return vysledek
 
 
@@ -957,7 +1153,9 @@ def lin(hex_barva):
     return tuple(out)
 
 
-def barvy_postavy(kuze, vlasy_barva, vrsek, kalhoty, boty, podrazka, rukav=None, lem=None, vystrih=None, tricko=None):
+def barvy_postavy(
+    kuze, vlasy_barva, vrsek, kalhoty, boty, podrazka, rukav=None, lem=None, vystrih=None, tricko=None, duhovka=0x5A3A22
+):
     return {
         'kuze': lin(kuze),
         'vlasy': lin(vlasy_barva),
@@ -975,13 +1173,27 @@ def barvy_postavy(kuze, vlasy_barva, vrsek, kalhoty, boty, podrazka, rukav=None,
         'vystrih': lin(vystrih if vystrih is not None else vrsek),
         'doplnek': lin(0xB23A2E),
         'batoh': lin(0x34464A),
+        'belmo': lin(0xE6E2DA),
+        'duhovka': lin(duhovka),
+        'telefon': lin(0x1C1D21),
+        'displej': lin(0x8FB4D8),
     }
 
 
 # Ukázkové postavy pro náhledy: (tělo, účes, doplněk, barvy). Barvy odpovídají paletám ve hře.
 UKAZKY = [
-    ('muz', 'kratke', None, barvy_postavy(0xE8B98F, 0x30251E, 0x3D6FB0, 0x2B3A55, 0xE9E7E2, 0xD8D4CC, rukav=0xE8B98F)),
-    ('zena', 'dlouhe', None, barvy_postavy(0xF0C9A5, 0x725237, 0xB23A2E, 0x1F2933, 0x1E1F22, 0x2A2A2A, vystrih=0xF0C9A5)),
+    (
+        'muz',
+        'kratke',
+        None,
+        barvy_postavy(0xE8B98F, 0x30251E, 0x3D6FB0, 0x2B3A55, 0xE9E7E2, 0xD8D4CC, rukav=0xE8B98F, duhovka=0x4A7AA8),
+    ),
+    (
+        'zena',
+        'dlouhe',
+        None,
+        barvy_postavy(0xF0C9A5, 0x725237, 0xB23A2E, 0x1F2933, 0x1E1F22, 0x2A2A2A, vystrih=0xF0C9A5, duhovka=0x5C7A45),
+    ),
     ('muz', 'pesinka', 'batoh', barvy_postavy(0xC68A5C, 0x141210, 0x4F8A4B, 0x3A3A3A, 0x6B4A32, 0x2C241D)),
     ('zena', 'culik', None, barvy_postavy(0xD9A577, 0x141210, 0xE6C84A, 0x2B3A55, 0xE9E7E2, 0xD8D4CC, rukav=0xD9A577)),
     (
@@ -991,7 +1203,7 @@ UKAZKY = [
         barvy_postavy(0xE8B98F, 0x725237, 0xF2B632, 0x2C3E5C, 0xF4F2EE, 0x2A2A2A, lem=0x2B2F33, tricko=0x3A3F45),
     ),
     ('muz', 'nakratko', 'ksiltovka', barvy_postavy(0x9C6B46, 0x30251E, 0xF2F2F2, 0x5A4A3A, 0x1E1F22, 0x2A2A2A, lem=0xD8D0C0)),
-    ('zena', 'drdol', 'batoh', barvy_postavy(0xE8B98F, 0xC6AC7D, 0x6B3FA0, 0x6A6F75, 0x2B4A7A, 0xE0DDD5)),
+    ('zena', 'drdol', 'batoh', barvy_postavy(0xE8B98F, 0xC6AC7D, 0x6B3FA0, 0x6A6F75, 0x2B4A7A, 0xE0DDD5, duhovka=0x7A8288)),
     ('zena', 'mikado', None, barvy_postavy(0x6E4A32, 0x141210, 0xD9822B, 0x222A33, 0x6B4A32, 0x2C241D, rukav=0x6E4A32)),
 ]
 
@@ -1040,12 +1252,12 @@ def priprav_scenu():
     return kamera
 
 
-def vykresli_nahledy(slozka):
+def vykresli_nahledy(slozka, vybrane=None, vzorky=48):
     os.makedirs(slozka, exist_ok=True)
     kamera = priprav_scenu()
     scena = bpy.context.scene
     scena.render.engine = 'CYCLES'
-    scena.cycles.samples = 48
+    scena.cycles.samples = vzorky
     scena.render.image_settings.file_format = 'JPEG'
     scena.render.image_settings.quality = 90
     kamera.data.lens = 85
@@ -1055,7 +1267,13 @@ def vykresli_nahledy(slozka):
         '3-sikmo': ((7.5, -10.5, 2.4), (0.0, 0.0, 0.85), 1600, 800),
         '4-hlavy': ((0.0, -6.0, 1.75), (0.0, 0.0, 1.62), 1600, 420),
     }
+    # obličeje zblízka po dvou postavách (postavy stojí po 0,62 m)
+    for i, pismeno in enumerate('abcd'):
+        x = (2 * i + 0.5 - (len(UKAZKY) - 1) / 2) * 0.62
+        pohledy['5-obliceje-' + pismeno] = ((x, -2.9, 1.68), (x, 0.0, 1.645), 1600, 600)
     for nazev, (poloha, cil, sirka, vyska) in pohledy.items():
+        if vybrane and nazev not in vybrane:
+            continue
         scena.render.resolution_x = sirka
         scena.render.resolution_y = vyska
         kamera.location = poloha
@@ -1082,7 +1300,8 @@ def main():
             obj.hide_set(True)
         ukazkove_postavy()
     if volby.nahledy:
-        vykresli_nahledy(volby.nahledy)
+        vybrane = set(volby.pohledy.split(',')) if volby.pohledy else None
+        vykresli_nahledy(volby.nahledy, vybrane, volby.vzorky)
     if volby.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(volby.blend))
         print('Scéna uložena:', volby.blend)
