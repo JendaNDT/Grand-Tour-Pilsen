@@ -1,3 +1,16 @@
+# E137 · Obličej a nové pohyby postav
+
+Postavy mají oči s bělmem a barevnou duhovkou, klenuté obočí, oblý nos a rty (`tools/blender/postavy.py`,
+obličej netto +33 trojúhelníků díky úspoře na temeni a uších). Telefon v pravé dlani visí na pomocné kosti
+a ukáže se jen při použití. Čekající chodci střídají telefon, ruce v bok, přešlapování a rozhlížení, před autem
+uskočí, při klaksonu se leknou a na zamávání hráče odpoví. Hráč se při rozběhu předkloní, při zastavení
+zabrzdí, při otočce přešlapuje a mává klávesou H, ovladačem a dotykovým 👋. Pohyby jsou čisté funkce a drží
+meze kloubů. `?animace=puvodni` vrací E136. Cesty chodců, rychlost hráče i počet vykreslovacích volání
+se nezměnily, trojúhelníků přibylo nejvýš 165 a nízká předvolba je na náměstí dál na 99,5 % limitu.
+Zkoušky pohybů, chodců, ovládání pěšky, telefonu a rozpočet prošly. Měření na modelu ukázalo, že bez kotníku
+by se při náklonu boty zanořily do země, proto se rozběh předklání hlavně v pase.
+[Protokol](../E137.md)
+
 # E136 · Postavy z Blenderu: hlavní postava a chodci
 
 Hráč i chodci mají postavy z Blenderu (`tools/blender/postavy.py`, 15 sítí). Tělo je jedna souvislá síť
