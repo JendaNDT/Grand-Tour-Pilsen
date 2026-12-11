@@ -20,9 +20,16 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
   Upraveny testy `car-model` (boční náraz 31 m/s utrhne dveře i zrcátko a rozbije okno; pickup nemá víko)
   a `test_auta.py` (víko se ověřuje šířkou, ne počtem vrcholů).
 
+- **Krok 4:** upadlé kolo. Kolo upadne, když se plech do 0,6 m od jeho středu zmačká o víc než 0,6 m
+  (zadání říkalo 0,35 m, ale pak by kolo upadlo po jediném nárazu rohem ve 43 km/h; teď po nárazu rohem
+  v 72 km/h nebo po dvou slabších, náraz doprostřed boku ani čelní náraz do zdi v 56 km/h kolo neutrhne).
+  Kolo zmizí a odletí jako úlomek, kolo Jolt dostane poloměr náboje 0,12 m a třetinu tření, roh tlačí
+  dolů síla desetiny váhy (těžiště Jolt je přesně uprostřed, auto by jinak stálo na třech kolech).
+  Auto si sedne na roh (náklon asi 7°), ztratí 30 % výkonu a táhne k chybějícímu kolu. Stav kol se
+  ukládá s ostatními díly a oprava kola vrátí. Nové testy v `car-damage` a `physics-vehicle`.
+
 ## Zbývá
 
-4. Upadlé kolo.
 5. Vrak: kouř, oheň, ohořelá karoserie.
 6. Poškození MHD.
 7. Zkoušky, rozpočet, snímky, protokol, zveřejnění.
@@ -34,3 +41,4 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
 ## Poslední testy
 
 Krok 3: `npm test` 950/950, `test_auta` 7/7 včetně přestavby v Blenderu bajt po bajtu, sestavení v pořádku.
+Krok 4: `npm test` 952/952, sestavení v pořádku.

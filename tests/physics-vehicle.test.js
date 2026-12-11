@@ -449,6 +449,36 @@ test('fyzický náraz poškodí karoserii, lehký dotyk stěny ji nepoškodí', 
   }
 });
 
+test('bez kola si auto sedne na náboj, drží méně a po opravě se kolo vrátí', () => {
+  const { car, vehicle, tick, close } = track('hatch');
+  try {
+    const level = car.roll;
+    const wheels = { userData: { lost: 2 } };
+    car.mesh = { userData: { wheels } };
+    car.damage = { wheelFL: 1 };
+    vehicle.syncWheels();
+    assert.ok(Math.abs(vehicle.wheels[1].GetSettings().mRadius - 0.12) < 1e-6);
+    assert.ok(Math.abs(vehicle.wheels[0].GetSettings().mRadius - vehicle.spec.radius) < 1e-6);
+    for (let i = 0; i < 180; i++) tick(0, 0, true);
+    // levý přední roh klesne na náboj, auto se nakloní doleva
+    assert.ok(car.roll - level > 0.05, 'náklon ' + car.roll);
+    assert.ok(vehicle.wheels[1].HasContact(), 'náboj se opře o zem');
+    // rozjede se a táhne doleva (k −x): drhnoucí náboj i řízení stočené k chybějícímu kolu
+    const x0 = car.x;
+    for (let i = 0; i < 300; i++) tick(0.6, 0, false);
+    assert.ok(car.speed > 5, 'rychlost ' + car.speed);
+    assert.ok(car.x < x0 - 0.3 && car.yaw < -0.1, 'stáčení ' + (car.x - x0));
+    assert.ok(vehicle.callbacks.GetCombinedFriction(1, 0, 1) < vehicle.callbacks.GetCombinedFriction(0, 0, 1) * 0.5);
+    wheels.userData.lost = 0;
+    vehicle.syncWheels();
+    assert.ok(Math.abs(vehicle.wheels[1].GetSettings().mRadius - vehicle.spec.radius) < 1e-6);
+    for (let i = 0; i < 240; i++) tick(0, 0, true);
+    assert.ok(Math.abs(car.roll - level) < 0.01, 'náklon po opravě ' + car.roll);
+  } finally {
+    close();
+  }
+});
+
 function driveCircle(type, targetSpeed) {
   const { car, vehicle, tick, close } = track(type);
   try {

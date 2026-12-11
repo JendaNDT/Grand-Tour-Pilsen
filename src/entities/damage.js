@@ -1,7 +1,20 @@
 // Vlastní geometrii dostane až poškozený vůz. Původní tvar zůstává společný.
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three/webgpu';
+import { showCarWheels } from './car-wheels.js';
 
-const names = ['hood', 'frontBumper', 'rearBumper', 'leftDoor', 'rightDoor', 'trunk', 'leftMirror', 'rightMirror'];
+// Kola v pořadí instancí v car-wheels.js: 0 přední pravé (+x), 1 přední levé, 2 zadní pravé, 3 zadní levé.
+export const WHEELS = ['wheelFR', 'wheelFL', 'wheelRR', 'wheelRL'];
+const names = [
+  'hood',
+  'frontBumper',
+  'rearBumper',
+  'leftDoor',
+  'rightDoor',
+  'trunk',
+  'leftMirror',
+  'rightMirror',
+  ...WHEELS,
+];
 const vertex = new Vector3(),
   delta = new Vector3(),
   center = new Vector3(),
@@ -27,6 +40,12 @@ export const PANEL_STRENGTH = {
 // Tvrzené sklo bočních a zadních oken se rozsype, když se posune o víc než 12 cm. Vrstvené čelní sklo
 // jen popraská a vypadne až při 30 cm. Světlo posunuté o víc než 6 cm zhasne.
 export const GLASS = { tempered: 0.12, laminated: 0.3, lamp: 0.06 };
+// Kolo upadne, když se plech u něj (do 0,6 m od středu kola) zmačká o víc než 0,6 m: po nárazu rohem
+// v 72 km/h (zkoušky IIHS s malým překrytím v 64 km/h kolo často utrhnou) nebo po dvou slabších.
+// Bez kola auto stojí na náboji (poloměr 0,12 m), který na silnici drží jen asi třetinou tření pneumatiky.
+// Těžiště skutečného auta neleží přesně na úhlopříčce mezi zbylými koly, proto si auto bez kola sedne
+// na náboj. Těleso Jolt má těžiště uprostřed, a tak roh bez kola dotlačí síla desetiny váhy auta (lean).
+export const WHEEL_LOSS = { crush: 0.6, reach: 0.6, hub: 0.12, friction: 0.35, lean: 0.1 };
 
 // Auta z Blenderu (E138) se před poškozením přepnou na plný model. Funkci nastaví models.js,
 // aby poškození nezáviselo na stavbě modelů.
@@ -49,10 +68,22 @@ export function panelLevels(saved) {
   return levels;
 }
 
-export const enginePower = (car) => Math.min(1, Math.max(0, (car.health ?? 100) / 60));
+/** Ztracená kola vozu: [levá, pravá] (počty). */
+function lostWheels(car) {
+  const lost = WHEELS.map((name) => car.damage?.[name] === 1);
+  return [Number(lost[1]) + Number(lost[3]), Number(lost[0]) + Number(lost[2])];
+}
+
+// Bez kola auto drhne nábojem: každé ztracené kolo ubere 30 % výkonu.
+export function enginePower(car) {
+  const [left, right] = lostWheels(car);
+  return Math.min(1, Math.max(0, (car.health ?? 100) / 60)) * Math.max(0, 1 - 0.3 * (left + right));
+}
 export function steeringPull(car) {
   const side = (car.damage?.leftDoor ?? 0) - (car.damage?.rightDoor ?? 0);
-  return side * 0.35 * Math.max(0, 1 - (car.health ?? 100) / 40);
+  const [left, right] = lostWheels(car);
+  // Auto bez kola táhne ke straně, kde kolo chybí, i když je motor ještě v pořádku.
+  return side * 0.35 * Math.max(0, 1 - (car.health ?? 100) / 40) + (left - right) * 0.25;
 }
 
 /** Úbytek zdraví při nárazu danou rychlostí (změnou rychlosti v m/s). */
@@ -417,6 +448,52 @@ export function dentCar(car, speed, point, normal, spawn) {
     car.damage[name] = 1;
     detach(car, name, spawn);
   }
+  checkWheels(car, spawn);
+}
+
+const corner = new Vector3();
+// Kolo pod zmačkaným podběhem upadne.
+function checkWheels(car, spawn) {
+  const wheels = car.mesh.userData.wheels,
+    body = car.mesh.userData.batches.body;
+  if (!wheels || !body.userData.undamaged) return;
+  const { wheelX, wheelZ, wheelR } = wheels.userData;
+  const before = source(body).attributes.position,
+    after = body.geometry.attributes.position;
+  for (let i = 0; i < WHEELS.length; i++) {
+    if (car.damage[WHEELS[i]] === 1) continue;
+    corner.set((i % 2 ? -1 : 1) * wheelX, wheelR, i < 2 ? wheelZ : -wheelZ);
+    let peak = 0;
+    for (let k = 0; k < before.count; k++) {
+      vertex.fromBufferAttribute(before, k);
+      if (vertex.distanceTo(corner) > WHEEL_LOSS.reach) continue;
+      delta.fromBufferAttribute(after, k);
+      if (delta.lengthSq() > 0) peak = Math.max(peak, delta.distanceTo(vertex));
+    }
+    if (peak > WHEEL_LOSS.crush) loseWheel(car, i, spawn);
+  }
+}
+
+/** Kolo i odpadne: zmizí z vozu a jako úlomek odletí (spawn). Fyzika vozu si ho přečte z car.damage. */
+export function loseWheel(car, i, spawn) {
+  const wheels = car.mesh.userData.wheels;
+  car.damage ??= {};
+  car.damage[WHEELS[i]] = 1;
+  wheels.userData.lost = (wheels.userData.lost ?? 0) | (1 << i);
+  showCarWheels(wheels);
+  if (!spawn) return;
+  const side = i % 2 ? -1 : 1;
+  const geometry = wheels.geometry.clone();
+  if (side < 0) geometry.rotateY(Math.PI);
+  geometry.computeBoundingBox();
+  geometry.boundingBox.getCenter(center);
+  geometry.translate(-center.x, -center.y, -center.z);
+  const { wheelX, wheelZ, wheelR } = wheels.userData;
+  spawn(
+    car,
+    new Mesh(geometry, wheels.material),
+    new Vector3(side * wheelX + center.x, wheelR + center.y, (i < 2 ? wheelZ : -wheelZ) + center.z),
+  );
 }
 
 export function restorePanels(car, saved) {
@@ -439,6 +516,9 @@ export function restorePanels(car, saved) {
         detach(car, name);
       }
     }
+    WHEELS.forEach((name, i) => {
+      if (saved?.[name] === 1 && car.mesh.userData.wheels) loseWheel(car, i);
+    });
   } finally {
     quiet = false;
   }
@@ -447,6 +527,11 @@ export function restorePanels(car, saved) {
 export function releasePanels(car) {
   car.brokenGlass = car.brokenLamps = null;
   car.headlightsOut = false;
+  const wheels = car.mesh.userData.wheels;
+  if (wheels?.userData.lost) {
+    wheels.userData.lost = 0;
+    showCarWheels(wheels);
+  }
   for (const mesh of Object.values(car.mesh.userData.batches)) {
     if (!mesh.userData.undamaged) continue;
     mesh.geometry.dispose();

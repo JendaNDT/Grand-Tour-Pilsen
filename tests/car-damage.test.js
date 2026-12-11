@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Quaternion, Vector3, Scene } from 'three/webgpu';
+import { Matrix4, Quaternion, Vector3, Scene } from 'three/webgpu';
 import {
   CRUSH,
   crashHealthLoss,
@@ -13,6 +13,8 @@ import {
   panelLevels,
   restorePanels,
   steeringPull,
+  WHEEL_LOSS,
+  WHEELS,
 } from '../src/entities/damage.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { layers, PhysicsWorld } from '../src/physics/world.js';
@@ -116,6 +118,59 @@ test('poškozený motor ztrácí výkon a řízení táhne ke zničeným dveří
   assert.ok(steeringPull(a) > 0);
   a.damage = { rightDoor: 1 };
   assert.ok(steeringPull(a) < 0);
+});
+
+test('kolo upadne po silném nárazu rohem, ne po nárazu doprostřed boku', () => {
+  const a = car();
+  const wheels = a.mesh.userData.wheels,
+    { wheelX, wheelZ, wheelR } = wheels.userData;
+  const visible = (i) => {
+    const m = new Matrix4();
+    wheels.getMatrixAt(i, m);
+    return Math.abs(m.determinant()) > 1e-6;
+  };
+  const len = a.type.len / 2,
+    corner = new Vector3(-wheelX - 0.1, 0.5, len - 0.3),
+    normal = new Vector3(0.7, 0, -0.7).normalize();
+  const pieces = [];
+  const spawn = (c, mesh, at) => pieces.push({ mesh, at: at.clone() });
+  dentCar(a, 12, corner, normal, spawn);
+  assert.notEqual(a.damage.wheelFL, 1, 'jeden náraz rohem ve 43 km/h kolo neutrhne');
+  assert.ok([0, 1, 2, 3].every(visible));
+  const before = pieces.length;
+  dentCar(a, 12, corner, normal, spawn);
+  assert.equal(a.damage.wheelFL, 1, 'druhý náraz do stejného rohu kolo utrhne');
+  assert.equal(WHEELS[1], 'wheelFL');
+  assert.equal(wheels.userData.lost, 2);
+  assert.ok(!visible(1) && visible(0) && visible(2) && visible(3), 'upadlé kolo zmizí z auta');
+  const wheel = pieces
+    .slice(before)
+    .find((p) => p.mesh.geometry.attributes.position.count === wheels.geometry.attributes.position.count);
+  assert.ok(wheel, 'kolo odletí jako úlomek');
+  assert.ok(wheel.at.distanceTo(new Vector3(-wheelX, wheelR, wheelZ)) < 0.05);
+  assert.notEqual(wheel.mesh.geometry, wheels.geometry, 'úlomek má vlastní kopii geometrie kola');
+  // bez kola auto ztratí třetinu výkonu a táhne k chybějícímu kolu i se zdravým motorem
+  assert.equal(enginePower({ health: 100, damage: { wheelFL: 1 } }), 0.7);
+  assert.ok(steeringPull({ health: 100, damage: { wheelFL: 1 } }) > 0);
+  assert.ok(steeringPull({ health: 100, damage: { wheelRR: 1 } }) < 0);
+  // uložená hra kolo znovu sundá bez úlomku, prázdné uložení ho vrátí
+  const saved = panelLevels(a.damage);
+  assert.equal(saved.wheelFL, 1);
+  const b = car();
+  restorePanels(b, saved);
+  assert.equal(b.damage.wheelFL, 1);
+  assert.equal(b.mesh.userData.wheels.userData.lost, 2);
+  restorePanels(b, {});
+  assert.equal(b.mesh.userData.wheels.userData.lost, 0);
+  restorePanels(a, {});
+  assert.ok([0, 1, 2, 3].every(visible), 'oprava kolo vrátí');
+  // ani tři nárazy doprostřed boku v 72 km/h ani čelní náraz do zdi v 56 km/h kolo neutrhnou
+  const c = car();
+  for (let i = 0; i < 3; i++) dentCar(c, 20, new Vector3(-0.9, 0.9, 0), new Vector3(1, 0, 0), () => {});
+  const d = car();
+  dentCar(d, wall56, new Vector3(0, 0.5, len), new Vector3(0, 0, -1), () => {});
+  for (const x of [c, d]) assert.ok(WHEELS.every((name) => x.damage[name] !== 1));
+  assert.ok(WHEEL_LOSS.hub < 0.2 && WHEEL_LOSS.friction < 0.5);
 });
 
 test('místní škrábance a špína z polní cesty zůstanou na jediném autě', async () => {
