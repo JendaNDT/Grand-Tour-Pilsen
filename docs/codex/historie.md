@@ -1,3 +1,18 @@
+# E143 · Skřípění plechu
+
+Auto, které se otírá o zeď, svodidlo, zábradlí, jiné auto nebo MHD, skřípe; vrak na střeše nebo na boku
+drhne po silnici a auto bez kola drhne nábojem; promáčknuté MHD zazní plechem ve třech silách. Pět
+nahrávek z Freesoundu (CC BY 4.0 Doctor_Jekyll a Halleck, CC0 deleted_user_2104797, dilsun, ingudios),
+balík `niceni.mp3` 618 kB, 51,5 s. Fyzika hlásí `onScrape` s rychlostí dření v bodě dotyku
+(`src/physics/scrape.js`), i při prvním dotyku, protože auto se o zeď většinou jen otře a odrazí.
+Skřípění od 1 m/s, plné od 12 m/s, výš s rychlostí; náběh 0,04 s, doznění 0,25 s, pak smyčka zmizí.
+Drhnutí po zemi jen u auta skloněného víc než o 60°. Jízda městem ze zkoušky otisku neskřípe mimo nárazy.
+Cena ve fyzice do 0,02 ms na krok, vykreslování beze změny, limity smyček a efektů beze změny. Test
+balíku ničení připouští CC BY 4.0 s autorem a odkazem. Node 974/974, Python 101 (7 přeskočeno),
+45 prohlížečových zkoušek v cloudu, otisk simulace beze změny. Ukázka `docs/E143/skripeni-plechu.mp3`;
+autor zvuky zatím neslyšel.
+[Protokol](../E143.md)
+
 # E142 · Zvuky ničení
 
 Ničení z E141 je slyšet. Nový balík `niceni.mp3` (14 nahrávek CC0 z Freesoundu, 35,4 s, 426 kB): rozbité
