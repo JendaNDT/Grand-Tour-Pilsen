@@ -4,6 +4,8 @@
 Čte tools/zvuky/balicky.json a soubory v data-raw/zvuky/freesound/. Z každé nahrávky
 vystřihne úsek, sjednotí hlasitost, udělá z něj plynulou smyčku a změří výšku tónu.
 Výstup jde nejdřív do data-raw/kandidat/zvuky/ a s --prevzit do public/audio/auta/.
+S --jen=niceni sestaví jen vyjmenované balíky, ostatní převezme beze změny z public/audio/auta/,
+takže jejich nahrávky nemusí být stažené.
 
 Balík je jeden soubor MP3. Na jeho začátku je krátký značkovací impulz: hra podle něj
 zjistí, o kolik kodér MP3 posunul zvuk, a přesně tak posune všechny smyčky.
@@ -225,6 +227,22 @@ def credits_text(sources):
     return "\n".join(lines) + "\n"
 
 
+def pack_plan(names, only=None):
+    """Pro každý balík (název, sestavit?). Bez `only` se sestaví všechny, neznámý název je chyba."""
+    if only is not None:
+        unknown = sorted(set(only) - set(names))
+        if unknown:
+            raise ValueError(f"Neznámé balíky: {', '.join(unknown)}")
+    return [(name, only is None or name in only) for name in names]
+
+
+def kept_pack(previous, name):
+    """Záznam nesestavovaného balíku z dosavadního indexu."""
+    if name not in previous:
+        raise ValueError(f"Balík {name} v public/audio/auta/index.json chybí, sestav ho celý.")
+    return previous[name]
+
+
 def encode_mp3(pcm, path, rate=RATE, bitrate="96k"):
     subprocess.run(
         [ffmpeg(), "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-",
@@ -237,15 +255,26 @@ def main():
     parser.add_argument("--zdroje", default=ROOT / "data-raw/zvuky/freesound")
     parser.add_argument("--balicky", default=ROOT / "tools/zvuky/balicky.json")
     parser.add_argument("--prevzit", action="store_true", help="zapsat do public/audio/auta/")
+    parser.add_argument("--jen", help="sestavit jen tyto balíky (čárkou), ostatní převzít z public/audio/auta/")
     args = parser.parse_args()
     packs = json.loads(Path(args.balicky).read_text(encoding="utf-8"))["balicky"]
-    out_dir = ROOT / ("public/audio/auta" if args.prevzit else "data-raw/kandidat/zvuky")
+    public = ROOT / "public/audio/auta"
+    out_dir = public if args.prevzit else ROOT / "data-raw/kandidat/zvuky"
     out_dir.mkdir(parents=True, exist_ok=True)
+    only = set(args.jen.split(",")) if args.jen else None
+    previous = json.loads((public / "index.json").read_text(encoding="utf-8")) if only else {}
     manifest = {}
     verified = {entry["id"]: entry for entry in json.loads(
         (ROOT / "tools/zvuky/zdroje.json").read_text(encoding="utf-8"))["zvuky"]}
     manifest["zdroje"] = sources_info(packs, verified)
-    for name, config in packs.items():
+    for name, build in pack_plan(list(packs), only):
+        if not build:
+            manifest[name] = kept_pack(previous, name)
+            if out_dir != public:
+                shutil.copyfile(public / manifest[name]["soubor"], out_dir / manifest[name]["soubor"])
+            print(f"{manifest[name]['soubor']}: převzato beze změny")
+            continue
+        config = packs[name]
         pcm, index = build_pack(config, args.zdroje)
         file = f"{name}.mp3"
         encode_mp3(pcm, out_dir / file)

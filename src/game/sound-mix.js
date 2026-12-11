@@ -62,5 +62,7 @@ export function effectGroup(kind) {
 }
 
 export function loopGroup(kind) {
+  // Oheň vraku patří k ničení, řídí ho posuvník Efekty.
+  if (kind === 'fire') return 'efekty';
   return kind === 'water' || kind === 'weir' || kind === 'forge' ? 'prostredi' : 'vozidla';
 }

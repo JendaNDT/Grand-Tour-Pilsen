@@ -7,6 +7,7 @@ import { canYieldAtPullout, pulloutGap } from '../game/bus-departure.js';
 import { updateCarWheels } from './car-wheels.js';
 import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { enginePower, steeringPull, releasePanels } from './damage.js';
+import { advanceWreck } from './wreck.js';
 import { trackCarDirt } from './car-appearance.js';
 import { driveRoute } from '../game/ai-driver.js';
 import {
@@ -1763,6 +1764,12 @@ export class VehicleManager {
       if (c.mode !== 'parked') trackCarDirt(c, this.world);
       refreshTraffic(this.cars, c);
       c.mesh.userData.batches.body.userData.dirt = c.dirt;
+      // Vrak (E141) kouří, hoří a černá; hráče v hořícím autě hra vyzve, ať vystoupí. Vzplanutí je slyšet (E142).
+      if (advanceWreck(c, dt)) {
+        this.game.audio?.ignite(c);
+        if (c === this.game.car) this.game.hud?.toast('Auto hoří! Rychle vystup.', 'bad');
+      }
+      c.mesh.userData.batches.body.userData.burn = c.damage?.burn ?? 0;
       // Auta z Blenderu (E138): zblízka plný model, dál od kamery lehký.
       const model = c.mesh.userData.carModel;
       if (model) {

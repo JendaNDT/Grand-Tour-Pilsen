@@ -24,7 +24,7 @@ UROVNE = ['plna', 'lehka']
 STYLY = ['tram', 'tatra', 'bus', 'trolejbus']
 SKUPINY = ['zluta', 'cervena', 'zelena', 'bila', 'seda', 'strecha', 'sklo', 'cerna', 'guma', 'kov', 'vnitrek']
 SKUPINY += ['svetlo', 'koncove', 'obrysove', 'podlaha', 'sedadlo', 'sedadlo-bus', 'stena', 'stropni', 'disk']
-DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla']
+DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla', 'zrcatka', 'kryt-narazniku']
 LAK = {'tram-predni': 'zluta', 'tram-stredni': 'zluta', 'tram-zadni': 'zluta', 'tatra': 'zluta'}
 LAK |= {'bus': 'cervena', 'trolejbus': 'zelena'}
 
@@ -36,7 +36,8 @@ DNES = {
     'tram-zadni': {'troj': 954, 'z': (-4.722, 4.44), 'x': 1.279, 'y': 3.542},
     'tatra': {'troj': 2328, 'z': (-8.115, 8.115), 'x': 1.253, 'y': 3.33},
     'bus': {'troj': 1326, 'z': (-6.018, 6.031), 'x': 1.278, 'y': 3.003},
-    'trolejbus': {'troj': 2276, 'z': (-5.997, 5.929), 'x': 1.283, 'y': 3.33},
+    # Trolejbus po E140: 12,0 m a troje dveře podle výkresu výrobce (vůz z kódu má o 82 trojúhelníků víc).
+    'trolejbus': {'troj': 2358, 'z': (-6.097, 6.029), 'x': 1.283, 'y': 3.33},
 }
 # Výjimky z výšky: sběrač (pásmo z) a tyče trolejbusu (pásmo |x|).
 SBERAC = {'tram-stredni': (-0.7, 0.9), 'tatra': (2.5, 4.1)}
@@ -50,19 +51,19 @@ DVERE = {
     'tram-zadni': [3.25, -2.36],
     'tatra': [6.02, 0.09, -5.96],
     'bus': [4.69, -0.63, -4.23],
-    'trolejbus': [3.9, -1.5],
+    'trolejbus': [4.88, 0.54, -4.24],
 }
 # Šířka otvoru, práh a horní hrana dveří; Tatra má práh podle dveří (snížený nástup uprostřed).
 OTVOR = {'tram': (1.3, [0.36], 2.55), 'tatra': (1.2, [0.78, 0.36, 0.78], 2.74), 'bus': (1.2, [0.34], 2.48)}
 PULSIRKA = {'tram': 1.25, 'tatra': 1.24, 'bus': 1.275, 'trolejbus': 1.275}
-KOLA = {'bus': [3.3, -2.6], 'trolejbus': [2.52, -3.36]}
+KOLA = {'bus': [3.3, -2.6], 'trolejbus': [3.3, -2.59]}
 PODVOZKY = {'tram-predni': [0.47], 'tram-stredni': [2.79, -2.79], 'tram-zadni': [-0.47], 'tatra': [3.2, -3.2]}
 # Cedule s linkou jako userData.sign ve hře (y, z, sklon, šířka; boční cedule x, y, z).
 CEDULE = {
     'tram-predni': (2.66, 4.276, -0.35, 1.58, (1.259, 2.65, -0.5)),
     'tatra': (2.91, 7.25, -0.2, 1.17, None),
     'bus': (2.34, 6.0 - 0.121, -0.08, 1.65, (1.284, 2.58, 2.0)),
-    'trolejbus': (2.34, 5.9 - 0.121, -0.08, 1.65, (1.284, 2.58, 2.0)),
+    'trolejbus': (2.34, 6.0 - 0.121, -0.08, 1.65, (1.284, 2.58, 2.0)),
 }
 # Interiér podle tram-cabin.js: délka článku, kudy hráč chodí (min, max) a řady sedadel v x = ±0,81.
 DELKA = {'tram-predni': 9.4, 'tram-stredni': 10.34, 'tram-zadni': 9.4}
@@ -73,7 +74,7 @@ CHUZE = {
     'tram-zadni': (-3.05, 4.7),
     'tatra': (-6.53, 6.48),
     'bus': (-5.1, 5.04),
-    'trolejbus': (-5.0, 4.96),
+    'trolejbus': (-5.1, 4.96),
 }
 RADY = {
     'tram-predni': [-1.9, -0.85, 0.2, 1.25],
@@ -81,9 +82,24 @@ RADY = {
     'tram-zadni': [-1.25, -0.2, 0.85, 1.9],
     'tatra': [-4.9, -3.85, -2.8, -1.75, 1.55, 2.6, 3.65, 4.7],
     'bus': [-3.07, -1.95, 0.63, 1.76, 2.94],
-    'trolejbus': [-4.35, -3.18, -0.25, 0.94, 2.19],
 }
 SEDADLO_X = 0.81
+# Trolejbus (E140) má sedadla jinak na každé straně: u dveří (−x) jen mezi nimi, na +x i na zadní plošině.
+PO_STRANACH = {
+    'trolejbus': [(-SEDADLO_X, z) for z in (-3.0, -1.9, -0.75, 1.95, 3.1)]
+    + [(SEDADLO_X, z) for z in (-4.6, -3.0, -1.9, 1.95, 3.1)],
+}
+
+
+def sedadla(vuz):
+    return PO_STRANACH.get(vuz) or [(x, z) for z in RADY[vuz] for x in (-SEDADLO_X, SEDADLO_X)]
+
+
+def tyce(vuz, strana):
+    """Svislé tyče na straně: 33 cm za opěradlem každého druhého sedadla od zádi."""
+    zs = sorted(z for x, z in sedadla(vuz) if x * strana > 0)
+    return [z - 0.33 for z in zs[::2]]
+
 # Podlaha: tramvaje 0,36 m, autobusy 0,34 m (jako dnešní vozy); Tatra má vysokou podlahu 0,82 m
 # a uprostřed snížený nástup se schodem na každé straně.
 PODLAHA = {'tram': 0.36, 'bus': 0.34, 'trolejbus': 0.34}
@@ -246,8 +262,9 @@ class TransitModelTest(unittest.TestCase):
         self.assertEqual(set(model), jmena)
         for jmeno, sit in model.items():
             self.assertEqual(sorted(k for k in sit if k != 'indexy'), ['NORMAL', 'POSITION', 'TEXCOORD_0'], jmeno)
-            # Vnějšek nese karoserii, vnější sklo a světla, interiér jen vnitřek, okna a stropní světla.
-            povolene = {0} if jmeno.startswith('kridlo-') else {3, 4, 5} if jmeno.endswith('-interier') else {0, 1, 2}
+            # Vnějšek nese karoserii, vnější sklo, světla, zrcátka a kryty nárazníků (E141), interiér jen
+            # vnitřek, okna a stropní světla.
+            povolene = {0} if jmeno.startswith('kridlo-') else {3, 4, 5} if jmeno.endswith('-interier') else {0, 1, 2, 6, 7}
             for skupina, dil in sit['TEXCOORD_0']:
                 self.assertTrue(0 <= skupina < len(SKUPINY), jmeno)
                 self.assertIn(dil, povolene, jmeno)
@@ -453,20 +470,25 @@ class TransitModelTest(unittest.TestCase):
     def test_seats_sit_at_cabin_positions_facing_forward(self):
         for vuz in VOZY:
             skupina = 'sedadlo-bus' if vuz in ('bus', 'trolejbus') else 'sedadlo'
-            sedadla = Steny(interier(vuz, (skupina, 'cerna'), ('interier',)))
-            for z in RADY[vuz]:
+            steny = Steny(interier(vuz, (skupina, 'cerna'), ('interier',)))
+            for x, z in sedadla(vuz):
                 vyska, dosah = SEDAK_NAD_KOLEM
                 nad_kolem = any(abs(z - kz) < dosah for kz in KOLA.get(vuz, []))
                 sedak = vyska if nad_kolem else podlaha(vuz, z) + SEDAK
-                for x in (-SEDADLO_X, SEDADLO_X):
-                    misto = (vuz, x, z)
-                    t = sedadla.paprsek((x, 2.2, z), 1, -1)
-                    self.assertIsNotNone(t, misto)
-                    self.assertAlmostEqual(2.2 - t, sedak, delta=0.01, msg=misto)
-                    # Opěradlo je za sedákem (sedí se čelem k +z), před ním je volno.
-                    t = sedadla.paprsek((x, sedak + 0.3, z - 0.6), 2, 1)
-                    self.assertIsNotNone(t, misto)
-                    self.assertTrue(0.2 < t < 0.45, misto + (t,))
+                misto = (vuz, x, z)
+                t = steny.paprsek((x, 2.2, z), 1, -1)
+                self.assertIsNotNone(t, misto)
+                self.assertAlmostEqual(2.2 - t, sedak, delta=0.01, msg=misto)
+                # Opěradlo je za sedákem (sedí se čelem k +z), před ním je volno.
+                t = steny.paprsek((x, sedak + 0.3, z - 0.6), 2, 1)
+                self.assertIsNotNone(t, misto)
+                self.assertTrue(0.2 < t < 0.45, misto + (t,))
+            # Kde podle rozvržení sedadlo není (trolejbus naproti prostředním dveřím), sedák nečeká.
+            for x, z in PO_STRANACH.get(vuz, []):
+                naproti = (-x, z)
+                if naproti not in sedadla(vuz):
+                    t = steny.paprsek((-x, 2.2, z), 1, -1)
+                    self.assertTrue(t is None or 2.2 - t < 0.4, (vuz, naproti, t))
 
     def test_interior_walls_have_windows_and_ceiling_lights(self):
         for vuz in VOZY:
@@ -475,13 +497,12 @@ class TransitModelTest(unittest.TestCase):
             y = OKNA_Y[styl(vuz)]
             lo, hi = rozsah_sten(vuz)
             sirka = OTVOR['tram' if vuz.startswith('tram-') else 'tatra' if vuz == 'tatra' else 'bus'][0]
-            tyce = [z - 0.33 for z in RADY[vuz][::2]]
             for strana in (-1, 1):
                 # Tramvaj má dveře na obou bocích (na +x zavřené), ostatní vozy jen na −x.
                 dvere = DVERE[vuz] if strana < 0 or vuz.startswith('tram-') else []
                 sklo = 0
                 vzorky = [z for z in kroky(lo + 0.05, hi - 0.05, 0.1) if all(abs(z - zd) > sirka / 2 + 0.06 for zd in dvere)]
-                vzorky = [z for z in vzorky if all(abs(z - zt) > 0.04 for zt in tyce)]
+                vzorky = [z for z in vzorky if all(abs(z - zt) > 0.04 for zt in tyce(vuz, strana))]
                 for z in vzorky:
                     t = steny.paprsek((0.0, y, z), 0, strana)
                     misto = (vuz, strana, round(z, 2))
@@ -545,3 +566,26 @@ class TransitModelTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TransitDamagePartsTest(unittest.TestCase):
+    def test_mirrors_and_bumper_covers_are_separate_outside_parts(self):
+        """E141: zrcátka (po stranách nad pasem) a kryty nárazníků (dole na konci vozu) jsou samostatné díly."""
+        model = site()
+        # Tatra T3 nemá v modelu zrcátka ani kryt spřáhla, střední článek tramvaje nemá kabinu.
+        for vuz in VOZY:
+            if vuz in ('tatra', 'tram-stredni'):
+                continue
+            sit = model['%s-plna' % vuz]
+            dily = {}
+            for (skupina, dil), (x, y, z) in zip(sit['TEXCOORD_0'], sit['POSITION']):
+                dily.setdefault(DILY[dil], []).append((x, y, z))
+            zrcatka = dily.get('zrcatka', [])
+            self.assertTrue(zrcatka, vuz)
+            self.assertTrue(all(abs(x) > 1.0 and 1.9 < y < 2.75 for x, y, z in zrcatka), vuz)
+            self.assertTrue(any(x < 0 for x, _, _ in zrcatka) and any(x > 0 for x, _, _ in zrcatka), vuz)
+            kryt = dily.get('kryt-narazniku', [])
+            self.assertTrue(kryt, vuz)
+            self.assertTrue(all(y < 0.7 for _, y, _ in kryt), vuz)
+            zs = [z for _, _, z in sit['POSITION']]
+            self.assertTrue(all(abs(z) > max(zs) - 0.6 or abs(z) > -min(zs) - 0.6 for _, _, z in kryt), vuz)

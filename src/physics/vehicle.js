@@ -1,5 +1,5 @@
 import { updateCarWheels, wheelStepSpin } from '../entities/car-wheels.js';
-import { dentCar, enginePower, steeringPull } from '../entities/damage.js';
+import { WHEEL_LOSS, crashHealthLoss, dentCar, enginePower, steeringPull } from '../entities/damage.js';
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { clamp } from '../util/math.js';
 import { BodyPose, STEP_SECONDS } from './step.js';
@@ -159,9 +159,18 @@ export class PlayerVehicle {
     this.friction = 1;
     this.brakeGrip = 1;
     this.callbacks = new Jolt.VehicleConstraintCallbacksJS();
-    this.callbacks.GetCombinedFriction = (_index, direction, tireFriction) =>
-      tireFriction * this.friction * (direction === Jolt.ETireFrictionDirection_Longitudinal ? this.brakeGrip : 1);
-    this.callbacks.OnPreStepCallback = () => {};
+    this.lostWheels = 0;
+    this.callbacks.GetCombinedFriction = (index, direction, tireFriction) =>
+      tireFriction *
+      this.friction *
+      (this.lostWheels & (1 << index) ? WHEEL_LOSS.friction : 1) *
+      (direction === Jolt.ETireFrictionDirection_Longitudinal ? this.brakeGrip : 1);
+    this.hubTorque = new Jolt.Vec3(0, 0, 0);
+    this.hubArm = new Vector3();
+    this.hubRotation = new Quaternion();
+    this.callbacks.OnPreStepCallback = () => {
+      if (this.lostWheels) this.leanOnHubs();
+    };
     this.callbacks.OnPostCollideCallback = () => {};
     this.callbacks.OnPostStepCallback = () => {};
     this.callbacks.SetVehicleConstraint(this.constraint);
@@ -171,9 +180,12 @@ export class PlayerVehicle {
     this.rotation = new Quaternion();
     this.impactPoint = new Vector3();
     this.impactNormal = new Vector3();
+    this.worldPoint = new Vector3();
+    this.worldPush = new Vector3();
     this.surface = 1;
     this.surfaceTimer = 0;
     this.teleport();
+    this.syncWheels();
   }
 
   // Čtení kol probíhá v každém kroku fyziky, proto se obejde bez dočasných polí.
@@ -263,12 +275,51 @@ export class PlayerVehicle {
       .multiplyScalar(a === bodyID ? -1 : 1);
   }
 
+  // Upadlé kolo (E141): kolo Jolt dostane poloměr náboje, auto klesne na roh a drhne.
+  syncWheels() {
+    const lost = this.car.mesh?.userData.wheels?.userData.lost ?? 0;
+    if (lost === (this.lostWheels ?? 0)) return;
+    this.lostWheels = lost;
+    for (let i = 0; i < this.wheels.length; i++)
+      this.wheels[i].GetSettings().mRadius = lost & (1 << i) ? WHEEL_LOSS.hub : this.spec.radius;
+  }
+
+  // Roh bez kola tlačí dolů síla části váhy auta (WHEEL_LOSS.lean), auto se opře o náboj. Volá se v kroku fyziky.
+  leanOnHubs() {
+    const q = this.body.GetRotation();
+    this.hubRotation.set(q.GetX(), q.GetY(), q.GetZ(), q.GetW());
+    const force = WHEEL_LOSS.lean * this.spec.mass * 9.81;
+    let x = 0,
+      z = 0;
+    for (let i = 0; i < this.wheels.length; i++) {
+      if (!(this.lostWheels & (1 << i))) continue;
+      const arm = this.hubArm
+        .set(((i % 2 ? -1 : 1) * this.spec.track) / 2, 0, ((i < 2 ? 1 : -1) * this.spec.wheelbase) / 2)
+        .applyQuaternion(this.hubRotation);
+      // moment síly (0, −F, 0) působící na rameni arm
+      x += arm.z * force;
+      z -= arm.x * force;
+    }
+    this.hubTorque.Set(x, 0, z);
+    this.body.AddTorque(this.hubTorque);
+  }
+
   applyImpact() {
     const speed = this.impactSpeed;
     if (speed <= 3) return 0;
     if (this.hasImpactPoint)
       dentCar(this.car, speed, this.impactPoint, this.impactNormal, this.physics.onCarFragment && this.spawnFragment);
-    this.car.health = Math.max(0, this.car.health - (speed - 3) * 1.5);
+    this.syncWheels();
+    // Náraz do MHD (E141): bod nárazu ve světě a směr promáčknutí do druhého tělesa.
+    if (this.hasImpactPoint && this.physics.onTransitHit) {
+      const { position, rotation } = this.pose;
+      this.worldPoint.copy(this.impactPoint);
+      this.worldPoint.y -= this.spec.height;
+      this.worldPoint.applyQuaternion(rotation).add(position);
+      this.worldPush.copy(this.impactNormal).applyQuaternion(rotation).negate();
+      this.physics.onTransitHit(this.impactBody, this.worldPoint, this.worldPush, speed);
+    }
+    this.car.health = Math.max(0, this.car.health - crashHealthLoss(speed));
     this.impactSpeed = 0;
     this.impactBody = null;
     return speed;
@@ -434,7 +485,7 @@ export class PlayerVehicle {
     const id = this.body.GetID();
     bodies.RemoveBody(id);
     bodies.DestroyBody(id);
-    for (const value of [this.pos, this.quat, this.velocity]) Jolt.destroy(value);
+    for (const value of [this.pos, this.quat, this.velocity, this.hubTorque]) Jolt.destroy(value);
     delete this.car.rpm;
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { action, approach, boot } from './transit-steps.js';
-import { BUS_TRIP, TROLLEY_TRIP } from '../../src/game/tram-cabin.js';
+import { BUS_TRIP, TROLLEY_CABIN, TROLLEY_TRIP } from '../../src/game/tram-cabin.js';
 import { testTimeout } from './test-timeout.js';
 
 const rides = [
@@ -20,11 +20,12 @@ const rides = [
     trip: TROLLEY_TRIP,
     origin: 'Hlavní nádraží',
     hour: 8 + 26 / 60,
-    seatSteps: 58,
-    doorSteps: 127,
+    // Od E140 má trolejbus troje dveře: sedadlo nad předním kolem, výstup novými prostředními dveřmi.
+    seatSteps: 61,
+    doorSteps: 88,
     firstStop: 'Pařížská',
     secondStop: 'Mrakodrap',
-    exitDoor: -1.5,
+    exitDoor: TROLLEY_CABIN[0].doors[1],
   },
 ];
 
@@ -193,9 +194,12 @@ test.describe('dotykový přestup v Pařížské', () => {
         const v = g.transit.vehicles.find((v) => v.event.trip.id === trip);
         if (!v?.visible || !v.canBoard || v.doorFraction < 0.85 || v.event.trip.stops[v.stopIndex].stop !== station)
           continue;
-        const rear = g.transit.exitPoint(v, {}, v.sections[0].doors[1]);
+        // Prostředními ani zadními dveřmi se do trolejbusu nenastupuje (E62).
+        const rearBoardable = v.sections[0].doors.slice(1).some((door) => {
+          const p = g.transit.exitPoint(v, {}, door);
+          return g.transit.boardable(p.x, p.z, v.y) === v;
+        });
         const front = g.transit.exitPoint(v, {});
-        const rearBoardable = g.transit.boardable(rear.x, rear.z, v.y) === v;
         const doorway = walk(front.x, front.z, 0.35);
         g.promptTimer = 0;
         __step(1 / 60);
@@ -215,7 +219,10 @@ test.describe('dotykový přestup v Pařížské', () => {
     expect(transfer.doorway).toBeLessThanOrEqual(0.35);
     expect(transfer).toMatchObject({ rearBoardable: false, boarding: true });
     await tap();
-    expect(await page.evaluate(() => [__game.ride?.event.trip.id, __game.cabin?.door])).toEqual([TROLLEY_TRIP, 3.9]);
+    expect(await page.evaluate(() => [__game.ride?.event.trip.id, __game.cabin?.door])).toEqual([
+      TROLLEY_TRIP,
+      TROLLEY_CABIN[0].doors[0],
+    ]);
   });
 });
 

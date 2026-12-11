@@ -1,7 +1,7 @@
 // Zvuková zkušebna (zvuky.html): poslech a výběr nahrávek.
 import { AmbienceVoice, ambienceMix, dopplerFactor, SampleLoopVoice, TunnelEcho } from './game/ambience.js';
 import { CarSamples, SampleCarVoice } from './game/car-sound.js';
-import { pickEffect } from './game/effect-sound.js';
+import { effectPack, pickEffect } from './game/effect-sound.js';
 import { SampleTransitVoice } from './game/transit-sound.js';
 import {
   effectTrim,
@@ -28,6 +28,7 @@ let ctx,
   effects,
   transit,
   ambience,
+  destruction,
   envVoice = null,
   envMode = 'off',
   echo = null,
@@ -136,7 +137,7 @@ function playLayer(name, entry, set) {
 function candidateRows() {
   // Nahrávky ve hře a náhradní kandidáti, kteří se stahují jen do zkušebny.
   const rows = [];
-  for (const set of [samples, effects, transit, ambience, ui, candidates]) {
+  for (const set of [samples, effects, transit, ambience, ui, destruction, candidates]) {
     if (!set?.data) continue;
     const { index } = set.data;
     for (const [name, entry] of Object.entries(index.vrstvy)) rows.push([name, { ...entry, loop: true }, set]);
@@ -214,7 +215,8 @@ $('unlock').addEventListener('click', async () => {
     transit = new CarSamples(ctx, './audio/auta/', 'mhd');
     ambience = new CarSamples(ctx, './audio/auta/', 'prostredi');
     ui = new CarSamples(ctx, './audio/auta/', 'rozhrani');
-    await Promise.all([samples.load(), candidates.load(), effects.load(), transit.load(), ambience.load(), ui.load()]);
+    destruction = new CarSamples(ctx, './audio/auta/', 'niceni');
+    await Promise.all([samples, candidates, effects, transit, ambience, ui, destruction].map((pack) => pack.load()));
     echo = new TunnelEcho(ctx, master, compressor);
     $('effects').hidden = false;
     $('transit').hidden = false;
@@ -289,15 +291,17 @@ for (const button of document.querySelectorAll('[data-effect]'))
   button.addEventListener('click', () => {
     const kind = button.dataset.effect;
     const strength = Number($('strength').value);
-    const pick = effects?.data ? pickEffect(effects.data.index, kind, strength, effectCount++) : null;
+    // Zvuky ničení (E142) jsou ve vlastním balíku.
+    const pack = effectPack(kind) === 'niceni' ? destruction : effects;
+    const pick = pack?.data ? pickEffect(pack.data.index, kind, strength, effectCount++) : null;
     if (pick) {
       const source = ctx.createBufferSource();
-      source.buffer = effects.data.buffer;
+      source.buffer = pack.data.buffer;
       source.playbackRate.value = pick.rate;
       const gain = ctx.createGain();
       gain.gain.value = pick.gain * 0.9 * effectTrim(kind);
       source.connect(gain).connect(groups.efekty);
-      source.start(0, pick.zacatek + effects.data.offset, pick.konec - pick.zacatek);
+      source.start(0, pick.zacatek + pack.data.offset, pick.konec - pick.zacatek);
       status.textContent = `Hraje: ${pick.name}`;
     } else {
       status.textContent = 'Nahrávka není dostupná.';
@@ -377,11 +381,13 @@ function stopAmbience() {
 function makeAmbience() {
   stopAmbience();
   const place = $('env-place').value;
-  if (envMode === 'on' && ambience?.data)
+  // Oheň vraku (E142) je v balíku zvuků ničení.
+  const pack = place === 'fire' ? destruction : ambience;
+  if (envMode === 'on' && pack?.data)
     envVoice =
       place === 'mesto'
         ? new AmbienceVoice(ctx, groups.prostredi, ambience)
-        : new SampleLoopVoice(ctx, groups[loopGroup(place)], ambience, place);
+        : new SampleLoopVoice(ctx, groups[loopGroup(place)], pack, place);
   for (const button of document.querySelectorAll('[data-env-mode]'))
     button.setAttribute('aria-pressed', String(button.dataset.envMode === envMode));
 }

@@ -31,7 +31,17 @@ export const TRANSIT_SLOTS = [
   'stropni',
   'disk',
 ];
-export const TRANSIT_PARTS = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla'];
+// Zrcátka a kryty nárazníků (E141) jsou samostatné díly na konci seznamu, aby po nárazu mohly odpadnout.
+export const TRANSIT_PARTS = [
+  'karoserie',
+  'vnejsi',
+  'svetla',
+  'interier',
+  'okna',
+  'stropni-svetla',
+  'zrcatka',
+  'kryt-narazniku',
+];
 export const TRANSIT_VEHICLES = ['tram-predni', 'tram-stredni', 'tram-zadni', 'tatra', 'bus', 'trolejbus'];
 export const TRANSIT_LEVELS = ['plna', 'lehka'];
 export const TRANSIT_LEAF_STYLES = ['tram', 'tatra', 'bus', 'trolejbus'];
@@ -40,6 +50,8 @@ export const TRANSIT_PIECES = [
   ...TRANSIT_LEAF_STYLES.flatMap((style) => TRANSIT_LEVELS.map((level) => `kridlo-${style}-${level}`)),
 ];
 const PART = Object.fromEntries(TRANSIT_PARTS.map((name, i) => [name, i]));
+const LOOSE = [PART.zrcatka, PART['kryt-narazniku']];
+const GLASS = TRANSIT_SLOTS.indexOf('sklo');
 
 const srgb = (hex) =>
   [16, 8, 0].map((shift) => {
@@ -114,6 +126,9 @@ function gather(entries) {
     color: new Float32Array(vertices * 3),
     surface: new Uint8Array(vertices * 2),
     index: new Uint32Array(triangles * 3),
+    // Díl a sklo každého vrcholu pro poškození (transit-damage.js).
+    part: new Uint8Array(vertices),
+    glass: new Uint8Array(vertices),
   };
   let t = 0;
   entries.forEach(([piece], e) => {
@@ -127,6 +142,8 @@ function gather(entries) {
       }
       const look = LOOKS[piece.slot[i]];
       out.color.set(look.color, v * 3);
+      out.part[v] = piece.part[i];
+      out.glass[v] = piece.slot[i] === GLASS ? 1 : 0;
       out.surface[v * 2] = Math.round(look.surface.roughness * 255);
       out.surface[v * 2 + 1] = Math.round(look.surface.metalness * 255);
     }
@@ -157,7 +174,7 @@ export function composeTransit(model, name, level, interior = false) {
   const leaf = get(`kridlo-${LEAF_STYLE[name] ?? name}-${interior ? 'plna' : level}`);
   if (!interior) {
     return {
-      shell: gather([[outside, [PART.karoserie, PART.vnejsi]]]),
+      shell: gather([[outside, [PART.karoserie, PART.vnejsi, ...LOOSE]]]),
       lamps: gather([[outside, [PART.svetla]]]),
       panes: null,
       leaf: gather([[leaf, [PART.karoserie]]]),
@@ -166,7 +183,7 @@ export function composeTransit(model, name, level, interior = false) {
   const inside = get(`${name}-interier`);
   return {
     shell: gather([
-      [outside, [PART.karoserie]],
+      [outside, [PART.karoserie, ...LOOSE]],
       [inside, [PART.interier]],
     ]),
     lamps: gather([

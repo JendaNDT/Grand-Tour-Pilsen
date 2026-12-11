@@ -97,6 +97,15 @@
         <button type="button" data-effect="horn">Klakson</button>
         <button type="button" data-effect="door">Dveře auta</button>
       </div>
+      <p>Ničení aut a MHD (E142): síla řídí hlasitost okna, praskání a dopadu dílu; slabý dopad je malý díl (zrcátko),
+        silný velký (nárazník, dveře, kolo).</p>
+      <div class="row" id="destruction-buttons">
+        <button type="button" data-effect="okno">Rozbité okno auta</button>
+        <button type="button" data-effect="svetlo">Rozbité světlo</button>
+        <button type="button" data-effect="praskani">Prasklé sklo MHD</button>
+        <button type="button" data-effect="dil">Dopad odpadlého dílu</button>
+        <button type="button" data-effect="vzplanuti">Vzplanutí vraku</button>
+      </div>
       <div class="row"><button id="siren" type="button" aria-pressed="false">Siréna policie</button></div>
     </section>
 
@@ -140,13 +149,14 @@
           <option value="weir">Jez</option>
           <option value="rotor">Vrtulník</option>
           <option value="forge">Hamr (buchar a vodní kolo)</option>
+          <option value="fire">Hořící auto (síla = hlasitost ohně)</option>
         </select>
       </label>
       <label>Noc <span class="value" id="env-night-value"></span></label>
       <input id="env-night" type="range" min="0" max="1" step="0.05" value="0" />
       <label>Déšť <span class="value" id="env-rain-value"></span></label>
       <input id="env-rain" type="range" min="0" max="1" step="0.05" value="0" />
-      <label>Výkon rotoru vrtulníku <span class="value" id="env-power-value"></span></label>
+      <label>Výkon rotoru vrtulníku, síla ohně <span class="value" id="env-power-value"></span></label>
       <input id="env-power" type="range" min="0" max="1" step="0.05" value="1" />
       <div class="row">
         <button id="echo" type="button" aria-pressed="false">Ozvěna tunelu</button>

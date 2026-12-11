@@ -13,6 +13,13 @@ export class TransitBodies {
     physics.managers.add(this);
   }
 
+  /** Článek MHD, kterému patří těleso s daným číslem (GetIndexAndSequenceNumber), jinak null. */
+  sectionForBody(index) {
+    for (const [mesh, entry] of this.sections)
+      if (entry.body.GetID().GetIndexAndSequenceNumber() === index) return mesh;
+    return null;
+  }
+
   remove(mesh, entry) {
     const { bodies } = this.physics;
     const id = entry.body.GetID();

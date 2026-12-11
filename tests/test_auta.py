@@ -26,6 +26,9 @@ SKUPINY = ['lak', 'sklo', 'cerna', 'chrom', 'stribro', 'svetlo', 'koncove', 'cou
 SKUPINY += ['pneu', 'disk', 'disk-tmavy', 'reflektor', 'mlhovka', 'taxi', 'modra', 'zluta']
 DILY = ['karoserie', 'kapota', 'dvere-l', 'dvere-p', 'naraznik-p', 'naraznik-z', 'kapota-vybava']
 DILY += ['dvere-l-vybava', 'dvere-p-vybava', 'naraznik-p-vybava', 'naraznik-z-vybava', 'detail', 'smerovky']
+# E141: víko kufru a zrcátka na konci seznamu. Lakované tělo tvoří prvních šest dílů, víko a zrcátka.
+DILY += ['vika', 'zrcatko-l', 'zrcatko-p', 'vika-vybava', 'zrcatko-l-vybava', 'zrcatko-p-vybava']
+TELO = DILY[:6] + ['vika', 'zrcatko-l', 'zrcatko-p']
 # Délka, šířka a výška jako CAR_TYPES ve hře (Fabia s výškou 1,51 m jako dosavadní model), podvozek (ride).
 ROZMERY = {
     'hatch': (3.9, 1.7, 1.51, 0.0),
@@ -155,9 +158,34 @@ class CarModelTest(unittest.TestCase):
             for uroven in UROVNE:
                 skupiny = {(SKUPINY[s], DILY[d]) for s, d in model['%s-%s' % (typ, uroven)]['TEXCOORD_0']}
                 self.assertIn(('sklo', 'detail'), skupiny)
-                # Lakované jsou jen díly těla (karoserie, kapota, dveře, nárazníky).
-                self.assertEqual({d for s, d in skupiny if s == 'lak'}, set(DILY[:6]), (typ, uroven))
-                self.assertEqual({s for s, d in skupiny if d in DILY[:6]}, {'lak'}, (typ, uroven))
+                # Lakované jsou jen díly těla (karoserie, kapota, dveře, nárazníky, víko a zrcátka). Pickup víko nemá.
+                telo = set(TELO) - ({'vika'} if typ == 'pickup' else set())
+                self.assertEqual({d for s, d in skupiny if s == 'lak'}, telo, (typ, uroven))
+                self.assertEqual({s for s, d in skupiny if d in TELO}, {'lak'}, (typ, uroven))
+
+    def test_trunk_lid_and_mirrors_are_separate_parts(self):
+        """E141: víko kufru vzadu nad nárazníkem a zrcátko na každé straně nad linií oken."""
+        model = site()
+        for typ in TYPY:
+            delka, sirka, vyska, ride = ROZMERY[typ]
+            pas = 0.3 + ride + min(0.62, vyska * 0.42) + PAS[typ]
+            for uroven in UROVNE:
+                sit = model['%s-%s' % (typ, uroven)]
+                mista = {}
+                for (x, y, z), (_, dil) in zip(sit['POSITION'], sit['TEXCOORD_0']):
+                    mista.setdefault(DILY[dil], []).append((x, y, z))
+                for strana, dil in ((-1, 'zrcatko-l'), (1, 'zrcatko-p')):
+                    body = mista[dil]
+                    self.assertTrue(all(x * strana > sirka / 2 - 0.25 for x, _, _ in body), (typ, uroven, dil))
+                    self.assertTrue(all(y > pas - 0.05 and 0 < z < delka / 2 for _, y, z in body), (typ, uroven, dil))
+                if typ == 'pickup':
+                    self.assertNotIn('vika', mista)
+                    continue
+                vika = mista['vika']
+                self.assertTrue(all(z < -delka / 2 + 1.3 for _, _, z in vika), (typ, uroven))
+                self.assertTrue(all(y > pas - 0.1 for _, y, _ in vika), (typ, uroven))
+                # Víko zabírá celou šířku zádě.
+                self.assertTrue(min(x for x, _, _ in vika) < -0.5 < 0.5 < max(x for x, _, _ in vika), (typ, uroven))
 
     def test_blender_rebuilds_distributed_glb_byte_for_byte(self):
         with tempfile.TemporaryDirectory() as directory:

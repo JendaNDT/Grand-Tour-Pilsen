@@ -162,11 +162,20 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „Metal Pole Hit“ – Ev-Dawg
   https://freesound.org/people/Ev-Dawg/sounds/336000/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Windowcrash.wav“ – eZZin
+  https://freesound.org/people/eZZin/sounds/613311/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „crash“ – Feed_
   https://freesound.org/people/Feed_/sounds/545692/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Car driving on a gravel dirt road, close recording of front wheel from outside“ – felix.blume
   https://freesound.org/people/felix.blume/sounds/685231/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„CartImpact1.wav“ – FFeller
+  https://freesound.org/people/FFeller/sounds/532874/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Fire Auto - car on fire“ – florianreichelt
+  https://freesound.org/people/florianreichelt/sounds/563765/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Revving.ogg“ – FreeCarSoundsGaming
   https://freesound.org/people/FreeCarSoundsGaming/sounds/535041/
@@ -179,6 +188,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „car drives over cobblestones“ – Garuda1982
   https://freesound.org/people/Garuda1982/sounds/528562/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Dropped Scrap Metal“ – gettinsomegamesounds
+  https://freesound.org/people/gettinsomegamesounds/sounds/847481/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „SFX_Car_Engine_Inside_RPMMed.wav“ – GiocoSound
   https://freesound.org/people/GiocoSound/sounds/401547/
@@ -210,6 +222,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „SFX_Car_Engine_Outside_Start.wav“ – GiocoSound
   https://freesound.org/people/GiocoSound/sounds/401558/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Glass Shatter 2.wav“ – Greg_Surr
+  https://freesound.org/people/Greg_Surr/sounds/554564/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „TRNTram_FieldRecording_Cinematis_Vol2_Tram2_Freebie“ – guidofm
   https://freesound.org/people/guidofm/sounds/773531/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
@@ -233,6 +248,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „bus_engine_near_heating.WAV“ – ivolipa
   https://freesound.org/people/ivolipa/sounds/264551/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Lightbulb Break 3.wav“ – jc.sg
+  https://freesound.org/people/jc.sg/sounds/565638/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Soft UI Button Click“ – Jummit
   https://freesound.org/people/Jummit/sounds/528561/
@@ -300,6 +318,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „Car Crash (with Glass)“ – magnuswaker
   https://freesound.org/people/magnuswaker/sounds/592388/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Flame Burst“ – magnuswaker
+  https://freesound.org/people/magnuswaker/sounds/592572/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Car_Door_Hit.wav“ – mickyman5000
   https://freesound.org/people/mickyman5000/sounds/340539/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
@@ -329,6 +350,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Vehicle_Car_Peugeot_308_Acceleration_Idle_Mono.wav“ – Nox_Sound
   https://freesound.org/people/Nox_Sound/sounds/522221/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Ice, break, crack, squeak, close-up, small, sheet“ – Oldome
+  https://freesound.org/people/Oldome/sounds/855116/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Car rolling on cobblestone.wav“ – orlandorizo
   https://freesound.org/people/orlandorizo/sounds/591078/
@@ -396,6 +420,12 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „Bus Step Lowering FS.wav“ – Sailor55
   https://freesound.org/people/Sailor55/sounds/87316/
   CC BY 4.0, upraveno: https://creativecommons.org/licenses/by/4.0/
+„Fire Erupted“ – Saladsounds
+  https://freesound.org/people/Saladsounds/sounds/828433/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Sudden Burst of Small Flame“ – Saladsounds
+  https://freesound.org/people/Saladsounds/sounds/828434/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Metal drop Streetsign 2“ – SamsterBirdies
   https://freesound.org/people/SamsterBirdies/sounds/581595/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
@@ -404,6 +434,12 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Large brook, creek, stream, water sound.“ – SamsterBirdies
   https://freesound.org/people/SamsterBirdies/sounds/584270/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Scrap metal dropping / crashing“ – SamsterBirdies
+  https://freesound.org/people/SamsterBirdies/sounds/587443/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Car windshield crack“ – Sanderboah
+  https://freesound.org/people/Sanderboah/sounds/806423/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Văng Nước - Lớn Tiếng - Đơn Kênh“ – SieuAmThanh
   https://freesound.org/people/SieuAmThanh/sounds/676380/
@@ -429,6 +465,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „Police Siren“ – TitanKaempfer
   https://freesound.org/people/TitanKaempfer/sounds/746302/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Car Headlight Smashing Inside Garage“ – tonu.muzic
+  https://freesound.org/people/tonu.muzic/sounds/877216/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „bus idling sound“ – tymur_hryhorian
   https://freesound.org/people/tymur_hryhorian/sounds/768512/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
@@ -437,6 +476,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Ambience - European city park - morning - birds - light wind.wav“ – ValentinPetiteau
   https://freesound.org/people/ValentinPetiteau/sounds/563547/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„kicking car window and breaking glass.wav“ – vestibule-door
+  https://freesound.org/people/vestibule-door/sounds/669718/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Large river flowing through Shirakawa-go village“ – viv1186
   https://freesound.org/people/viv1186/sounds/735315/

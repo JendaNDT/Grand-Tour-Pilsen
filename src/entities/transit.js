@@ -16,6 +16,7 @@ import { pathClearance } from '../game/ai-turn.js';
 import { DAY_SECONDS } from '../game/clock.js';
 import { DRIVABLE_MAX, RF } from '../config.js';
 import { addDepartureIndicator, addTransitDisplay } from './transit-details.js';
+import { releaseTransit } from './transit-damage.js';
 import {
   BUS_SECTION,
   makeSorBus,
@@ -311,6 +312,7 @@ export class TransitManager {
     for (const [i, mesh] of v.meshes.entries()) {
       const body = this._body(v, v.sections[i], interior);
       setModelDoors(body, v.doorFraction);
+      releaseTransit(mesh);
       mesh.remove(...mesh.userData.bodyParts);
       mesh.userData.doors.mesh.dispose();
       mesh.userData.bodyParts = [...body.children];
@@ -326,6 +328,8 @@ export class TransitManager {
 
   _dispose(v) {
     this._show(v, false);
+    // Poškození článků (E141) končí s jízdou.
+    for (const mesh of v.meshes ?? []) releaseTransit(mesh);
     v.display?.map.dispose();
     v.display?.dispose();
     for (const mesh of v.meshes ?? []) mesh.userData.doors.mesh.dispose();

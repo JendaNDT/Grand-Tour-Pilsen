@@ -2,8 +2,11 @@
 // Úseky v balíku `efekty` mají `druh` (crash, metal, glass, stone, body, fall, splash, horn,
 // door) a u nárazů také `sila` (slaby, stredni, silny).
 
-// Zvuky MHD jsou v balíku `mhd`, ostatní v balíku `efekty`.
+// Zvuky MHD jsou v balíku `mhd`, zvuky ničení aut a MHD (E142) v balíku `niceni`, ostatní v balíku `efekty`.
 export const TRANSIT_KINDS = new Set(['open', 'close', 'bell', 'horn-mhd', 'hiss']);
+// okno: rozbité okno auta, svetlo: rozbité světlo, praskani: prasklé sklo MHD, dil: dopad odpadlého
+// dílu (slabý a silný), vzplanuti: vrak začne hořet.
+export const DESTRUCTION_KINDS = new Set(['okno', 'svetlo', 'praskani', 'dil', 'vzplanuti']);
 export const RECORDED_KINDS = new Set([
   'crash',
   'metal',
@@ -15,7 +18,15 @@ export const RECORDED_KINDS = new Set([
   'horn',
   'door',
   ...TRANSIT_KINDS,
+  ...DESTRUCTION_KINDS,
 ]);
+// Hlasitost těchto zvuků roste se silou.
+const SCALED_KINDS = new Set(['crash', 'metal', 'glass', 'stone', 'okno', 'praskani', 'dil']);
+
+/** Balík, ve kterém je jednorázový zvuk daného druhu. */
+export function effectPack(kind) {
+  return TRANSIT_KINDS.has(kind) ? 'mhd' : DESTRUCTION_KINDS.has(kind) ? 'niceni' : 'efekty';
+}
 const TIERS = ['slaby', 'stredni', 'silny'];
 
 // Síla 0–1 (power / 18 v GameAudio.crash) na stupeň nahrávky.
@@ -54,7 +65,7 @@ export function pickEffect(index, kind, strength, counter, profile) {
   const entry = variants[(n * 7 + Math.floor(n / variants.length)) % variants.length];
   const wobble = (((n * 0.618034) % 1) - 0.5) * 0.08;
   const s = Math.min(1, Math.max(0, Number.isFinite(strength) ? strength : 0.5));
-  const scaled = kind === 'crash' || kind === 'metal' || kind === 'glass' || kind === 'stone';
+  const scaled = SCALED_KINDS.has(kind);
   return {
     name: entry.name,
     zacatek: entry.zacatek,

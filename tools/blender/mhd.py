@@ -68,7 +68,8 @@ SKUPINA = {nazev: i for i, nazev in enumerate(SKUPINY)}
 
 # Díly sítě (souřadnice v). Karoserie je společná vnějšku i interiéru. Vnější díl (sklo oken a zadní
 # stěna nástupních prostorů) hra kreslí jen zvenku, interiér a okna jen při svezení uvnitř.
-DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla']
+# Zrcátka a kryty nárazníků (E141) jsou na konci, aby staré číslování zůstalo; po nárazu odpadnou.
+DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla', 'zrcatka', 'kryt-narazniku']
 DIL = {nazev: i for i, nazev in enumerate(DILY)}
 
 VOZY = ['tram-predni', 'tram-stredni', 'tram-zadni', 'tatra', 'bus', 'trolejbus']
@@ -984,8 +985,8 @@ def celo_svetla(st, s, plna):
     st.nalepka(s, kruh(0.86, 0.88, 0.035, 8 if plna else 5), 'svetlo' if predek else 'koncove', 'svetla', odsazeni=st.odsazeni * 2, zrcadlit=True)
     if not plna:
         return
-    # Kryt spřáhla, číslo vozu (bez textu) a stěrače.
-    st.nalepka(s, zaobleny(-0.34, 0.33, 0.34, 0.56, 0.08, 2), 'cerna', odsazeni=0.008)
+    # Kryt spřáhla (odpadne po silném nárazu), číslo vozu (bez textu) a stěrače.
+    st.nalepka(s, zaobleny(-0.34, 0.33, 0.34, 0.56, 0.08, 2), 'cerna', 'kryt-narazniku', odsazeni=0.008)
     st.nalepka(s, zaobleny(-0.22, 0.72, 0.22, 0.84, 0.03, 2), 'bila', odsazeni=0.006)
     if predek:
         for x in (-0.52, 0.18):
@@ -1067,7 +1068,7 @@ def _rameno(k, x, ya, za, yb, zb, barva, t=0.045):
 
 def zrcatka_tram(st, X, polovina, plna, konec=1):
     """Zpětná zrcátka u kabiny na konci konec (+1 vpředu, −1 vzadu): ramínko a pouzdro."""
-    k = st.k()
+    k = st.k('zrcatka')
     for s in (-1, 1):
         z = konec * (polovina - 0.78)
         k.kvadr((s * (X + 0.1), 2.42, z), (0.22, 0.05, 0.06), 'cerna')
@@ -1088,10 +1089,11 @@ SILNICNI = {
         'lak': 'cervena',
         'pas': 0.48,
     },
+    # Škoda 26Tr podle výkresu boku výrobce (E140): troje dveře, krátký převis vpředu.
     'trolejbus': {
-        'delka': 11.8,
-        'dvere': [3.9, -1.5],
-        'kola': [2.52, -3.36],
+        'delka': 12.0,
+        'dvere': [4.88, 0.54, -4.24],
+        'kola': [3.3, -2.59],
         'lak': 'zelena',
         'pas': 0.59,
     },
@@ -1245,8 +1247,9 @@ def svetla_silnicni(st, nazev, plna):
         st.nalepka(1, [(0.69, 0.945), (1.06, 1.01), (1.05, 0.96), (0.76, 0.9)], 'svetlo', 'svetla', odsazeni=o * 3.5, zrcadlit=True)
         st.nalepka(1, kruh(0.93, 0.865, 0.05, 10 if plna else 6), 'svetlo', 'svetla', odsazeni=o * 3.5, zrcadlit=True)
         st.nalepka(1, zaobleny(1.06, 0.82, 1.12, 0.92, 0.02, n), 'obrysove', 'svetla', odsazeni=o * 3.5, zrcadlit=True)
-    st.nalepka(1, zaobleny(-0.27, 0.41, 0.27, 0.55, 0.02, n), 'cerna', odsazeni=o * 1.5)
-    st.nalepka(1, zaobleny(-0.24, 0.43, 0.24, 0.53, 0.01, n), 'bila', odsazeni=o * 2.5)
+    # Tmavý kryt nárazníku přes celou šířku čela s místem pro značku (E141, odpadne po silném nárazu).
+    st.nalepka(1, zaobleny(-1.18, 0.3, 1.18, 0.58, 0.06, n), 'cerna', 'kryt-narazniku', odsazeni=o * 1.2)
+    st.nalepka(1, zaobleny(-0.24, 0.38, 0.24, 0.5, 0.01, n), 'bila', 'kryt-narazniku', odsazeni=o * 2.5)
     if plna:
         for x in (-0.62, 0.12):
             st.pruh(1, [(x, 1.24), (x + 0.42, 1.95)], 0.022, 'cerna', odsazeni=0.01)
@@ -1255,6 +1258,9 @@ def svetla_silnicni(st, nazev, plna):
     st.nalepka(-1, zaobleny(0.9, 1.04, 1.13, 1.27, 0.03, n), 'koncove', 'svetla', odsazeni=o * 3, zrcadlit=True)
     st.nalepka(-1, zaobleny(0.9, 0.8, 1.13, 1.0, 0.03, n), 'obrysove', 'svetla', odsazeni=o * 3, zrcadlit=True)
     st.nalepka(-1, zaobleny(0.9, 0.56, 1.13, 0.76, 0.03, n), 'koncove' if plna else 'cerna', 'svetla', odsazeni=o * 3, zrcadlit=True)
+    # Zadní kryt nárazníku jen v plném modelu: lehký model musí zůstat pod počtem trojúhelníků vozu z kódu.
+    if plna:
+        st.nalepka(-1, zaobleny(-1.18, 0.3, 1.18, 0.48, 0.05, n), 'cerna', 'kryt-narazniku', odsazeni=o * 1.2)
     st.nalepka(-1, zaobleny(-0.27, 0.52, 0.27, 0.66, 0.02, n), 'cerna', odsazeni=o * 1.5)
     st.nalepka(-1, zaobleny(-0.24, 0.54, 0.24, 0.64, 0.01, n), 'bila', odsazeni=o * 2.5)
     if plna:
@@ -1266,7 +1272,7 @@ def svetla_silnicni(st, nazev, plna):
 
 def zrcatka_bus(st, X, polovina, plna):
     """Zrcátka „králičí uši“ před čelním sklem."""
-    k = st.k()
+    k = st.k('zrcatka')
     for s in (-1, 1):
         if plna:
             body = [(s * (X - 0.06), 2.66, polovina - 0.42), (s * (X + 0.06), 2.66, polovina - 0.05), (s * (X + 0.1), 2.56, polovina + 0.12)]
@@ -1302,18 +1308,24 @@ def vybava_trolejbusu(st, y, polovina, z0, plna):
     for s in (-1, 1):
         x, hrot = s * 0.34, s * 0.43
         for z in (-0.25, 0.79):
-            k.kvadr((x, y + 0.08, z), (0.19, 0.16, 0.19), 'cerna')
-            k.kvadr((x, y + 0.14, z), (0.27, 0.045, 0.27), 'bila')
-        k.kvadr((x, y + 0.24, 0.25), (0.34, 0.13, 1.46), 'kov', 0.91)
-        k.kvadr((x, y + 0.37, 0.52), (0.25, 0.21, 0.42), 'cerna')
+            if plna:
+                k.kvadr((x, y + 0.08, z), (0.19, 0.16, 0.19), 'cerna')
+                k.kvadr((x, y + 0.14, z), (0.27, 0.045, 0.27), 'bila')
+            else:
+                # Lehká úroveň: patka jako jeden kvádr, aby se třetí dveře (E140) vešly do dnešního počtu.
+                k.kvadr((x, y + 0.0815, z), (0.27, 0.163, 0.27), 'cerna', bez=('dole',))
+        # Spodky dílů na střeše nejsou ze země vidět, lehká úroveň je vynechá.
+        bez = () if plna else ('dole',)
+        k.kvadr((x, y + 0.24, 0.25), (0.34, 0.13, 1.46), 'kov', 0.91, bez=bez)
+        k.kvadr((x, y + 0.37, 0.52), (0.25, 0.21, 0.42), 'cerna', bez=bez)
         n = 8 if plna else 5
-        valec(k, (x, y + 0.42, 0.52), (hrot, 5.36, -5.84), 0.066, n, 'kov', r2=0.036)
+        valec(k, (x, y + 0.42, 0.52), (hrot, 5.36, -polovina + 0.06), 0.066, n, 'kov', r2=0.036)
         valec(k, (x, y + 0.3, -0.39), (x, y + 0.84, -0.93), 0.078, n, 'cerna', r2=0.052)
-        k.kvadr((hrot, 5.39, -5.91), (0.095, 0.09, 0.4), 'cerna', 0.78)
+        k.kvadr((hrot, 5.39, -polovina - 0.01), (0.095, 0.09, 0.4), 'cerna', 0.78)
         naviják = s * 0.63
         k.kvadr((naviják, 1.55, -polovina), (0.31, 0.36, 0.14), 'kov', 0.88)
         if plna:
-            valec(k, (hrot, 5.35, -6.04), (naviják, 1.64, -polovina - 0.08), 0.009, 4, 'cerna', konce=(False, False))
+            valec(k, (hrot, 5.35, -polovina - 0.14), (naviják, 1.64, -polovina - 0.08), 0.009, 4, 'cerna', konce=(False, False))
     if plna:
         # Mřížka chlazení výzbroje vzadu na obou bocích.
         for s in (-1, 1):
@@ -1525,7 +1537,8 @@ MADLO_X = 0.55
 
 # Vnitřek vozů. Podlaha: výška nebo pásma [(z od, z do, y)]; strop: (hrana u stěny, vrchol uprostřed);
 # konce: druh čelní stěny a její z (kabina řidiče, kloub s průchodem, záď s oknem, stanoviště řidiče
-# autobusu bez stěny); rady: z řad sedadel z tram-cabin.js; podesty: podvozky pod podestou sedadel.
+# autobusu bez stěny); rady: z řad sedadel z tram-cabin.js (nebo sedadla [(x, z)] po stranách);
+# podesty: podvozky pod podestou sedadel.
 INTERIERY = {
     'tram-predni': {
         'podlaha': 0.36,
@@ -1568,17 +1581,38 @@ INTERIERY = {
         'rady': [-3.07, -1.95, 0.63, 1.76, 2.94],
         'sedadlo': 'sedadlo-bus',
     },
+    # Trolejbus má sedadla jinak na každé straně (tram-cabin.js, E140): u dveří jen mezi nimi,
+    # naproti prostředním dveřím volná plocha a na druhé straně sedadlo na zadní plošině.
     'trolejbus': {
         'podlaha': 0.34,
         'strop': (2.52, 2.62),
         'konce': {1: ('ridic', 5.0), -1: ('zad', None)},
-        'plosina': -5.05,
-        'rady': [-4.35, -3.18, -0.25, 0.94, 2.19],
+        'plosina': -5.15,
+        'sedadla': [(-SEDADLO_X, z) for z in (-3.0, -1.9, -0.75, 1.95, 3.1)]
+        + [(SEDADLO_X, z) for z in (-4.6, -3.0, -1.9, 1.95, 3.1)],
         'sedadlo': 'sedadlo-bus',
     },
 }
 # Kryt kola uvnitř autobusu a trolejbusu: od x = 0,8 m ke stěně, nahoře nad pneumatikou a podběhem.
 KRYT_KOLA = (0.8, 1.04, 0.56)
+
+
+def sedadla_vozu(cfg):
+    """Sedadla [(x, z)]: řady na obou stranách, nebo rozmístění po stranách (trolejbus)."""
+    if 'sedadla' in cfg:
+        return cfg['sedadla']
+    return [(x, z) for z in cfg['rady'] for x in (-SEDADLO_X, SEDADLO_X)]
+
+
+def tyce_vozu(cfg):
+    """Svislé tyče [(x, z)] 33 cm za opěradlem každého druhého sedadla od zádi."""
+    if 'sedadla' in cfg:
+        tyce = []
+        for s in (-1, 1):
+            zs = sorted(z for x, z in cfg['sedadla'] if x * s > 0)
+            tyce += [(s * MADLO_X, z - 0.33) for z in zs[::2]]
+        return tyce
+    return [(x, z - 0.33) for z in cfg['rady'][::2] for x in (-MADLO_X, MADLO_X)]
 
 
 def pasma_podlahy(cfg, za, zb):
@@ -1792,20 +1826,15 @@ def interier(st, vuz):
     # Sedadla na místech z tram-cabin.js; nad koly autobusu na krytu kola.
     kryty = r.get('kola', [])
     x0k, horni_k, pul_k = KRYT_KOLA
-    for z in cfg['rady']:
-        for x in (-SEDADLO_X, SEDADLO_X):
-            y0 = vyska_podlahy(pasma, z)
-            nad_kolem = any(abs(z - kz) < pul_k + 0.22 for kz in kryty)
-            sedadlo(k, x, y0, z, cfg['sedadlo'], horni_k + 0.06 - 0.47 - y0 if nad_kolem else 0.0)
+    for x, z in sedadla_vozu(cfg):
+        y0 = vyska_podlahy(pasma, z)
+        nad_kolem = any(abs(z - kz) < pul_k + 0.22 for kz in kryty)
+        sedadlo(k, x, y0, z, cfg['sedadlo'], horni_k + 0.06 - 0.47 - y0 if nad_kolem else 0.0)
     # Svislé tyče za opěradly každé druhé řady, s tlačítkem „stop“.
-    for i, z in enumerate(cfg['rady']):
-        if i % 2:
-            continue
-        for x in (-MADLO_X, MADLO_X):
-            zt = z - 0.33
-            y0 = vyska_podlahy(pasma, zt)
-            valec(k, (x, y0, zt), (x, y_madla, zt), 0.018, 6, 'zluta' if vuz in ('bus', 'trolejbus') else 'kov', konce=(False, False))
-            zastavka_na_tyci(k, x, y0 + 1.35, zt)
+    for x, zt in tyce_vozu(cfg):
+        y0 = vyska_podlahy(pasma, zt)
+        valec(k, (x, y0, zt), (x, y_madla, zt), 0.018, 6, 'zluta' if vuz in ('bus', 'trolejbus') else 'kov', konce=(False, False))
+        zastavka_na_tyci(k, x, y0 + 1.35, zt)
 
     # Podesty nad podvozky tramvaje a kryty kol autobusu.
     for z in cfg.get('podesty', []):
@@ -1843,7 +1872,14 @@ def interier(st, vuz):
         else:
             # Stanoviště řidiče autobusu: palubní deska, přepážka za řidičem a nadpraží čelního skla.
             zp = ze
-            k.kvadr((0, (y0 + 1.1) / 2, (zp + 0.2 + zb) / 2), (2 * xs, 1.1 - y0, zb - zp - 0.2), 'cerna', bez=('dole',))
+            dvere_vpredu = max(b for _, b, _, _ in r['dvere'][-1])
+            if dvere_vpredu <= zp + 0.2:
+                k.kvadr((0, (y0 + 1.1) / 2, (zp + 0.2 + zb) / 2), (2 * xs, 1.1 - y0, zb - zp - 0.2), 'cerna', bez=('dole',))
+            else:
+                # Přední dveře trolejbusu sahají až k čelu: deska jen na straně řidiče, před dveřmi lišta.
+                x_pult = -0.3
+                k.kvadr(((x_pult + xs) / 2, (y0 + 1.1) / 2, (zp + 0.2 + zb) / 2), (xs - x_pult, 1.1 - y0, zb - zp - 0.2), 'cerna', bez=('dole',))
+                k.kvadr(((x_pult - xs) / 2, (y0 + 1.1) / 2, (dvere_vpredu + zb) / 2), (xs + x_pult, 1.1 - y0, zb - dvere_vpredu), 'cerna', bez=('dole',))
             k.kvadr(((0.2 + xs) / 2, (y0 + 1.55) / 2, zp), (xs - 0.2, 1.55 - y0, 0.03), 'stena', bez=('dole',))
             cela_stena(k, profil, xs, 2.3, zb, -1)
 
@@ -1998,7 +2034,8 @@ def stav_kridlo(styl, plna=True):
 def site():
     """Všechny sítě GLB: (jméno, [(kus, číslo dílu)])."""
     vysledek = []
-    vnejsi, vnitrni = DILY[:3], DILY[3:]
+    # Zrcátka a kryty nárazníků (E141, konec seznamu dílů) patří k vnějšku.
+    vnejsi, vnitrni = DILY[:3] + DILY[6:], DILY[3:6]
     for vuz in VOZY:
         for uroven in UROVNE:
             st = stav(vuz, uroven == 'plna')
@@ -2059,7 +2096,7 @@ def kridla_nahledu(vuz, dx, dz, plna):
 def ukazkove_vozy(uroven='plna', vnitrek=False):
     """Vozy do náhledů. S vnitřkem jako při svezení ve hře: karoserie, světla a interiér bez vnějších skel."""
     plna = uroven == 'plna' or vnitrek
-    dily_nahledu = ('karoserie', 'svetla', 'interier', 'stropni-svetla') if vnitrek else ('karoserie', 'vnejsi', 'svetla')
+    dily_nahledu = ('karoserie', 'svetla', 'interier', 'stropni-svetla', 'zrcatka', 'kryt-narazniku') if vnitrek else ('karoserie', 'vnejsi', 'svetla', 'zrcatka', 'kryt-narazniku')
     for vuz, dx, dz in rozmisteni():
         st = stav(vuz, plna)
         if vnitrek:

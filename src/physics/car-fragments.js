@@ -1,5 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import { layers } from './world.js';
+import { LANDING, landingSpeed } from '../game/destruction-sound.js';
 
 export class CarFragments {
   constructor(physics, scene) {
@@ -7,6 +8,9 @@ export class CarFragments {
     this.scene = scene;
     this.pending = [];
     this.active = new Map();
+    // Dopad dílu na zem (E142): svislá rychlost v minulém kroku, počet zvuků a velikost dílu.
+    this.falls = new Map();
+    this.onLanding = null;
     const { Jolt } = physics;
     this.position = new Jolt.RVec3(0, 0, 0);
     this.rotation = new Jolt.Quat(0, 0, 0, 1);
@@ -45,6 +49,7 @@ export class CarFragments {
     this.vector.Set(vx, vy + 1, vz);
     body.SetLinearVelocity(this.vector);
     this.active.set(body, mesh);
+    this.falls.set(body, { vy: vy + 1, hits: 0, quiet: 0, size: 2 * Math.max(half.x, half.y, half.z) });
     this.scene.add(mesh);
     physics.debris.add(body, () => this.remove(body));
   }
@@ -53,6 +58,7 @@ export class CarFragments {
     const mesh = this.active.get(body);
     this.physics.debris.forget(body);
     this.active.delete(body);
+    this.falls.delete(body);
     mesh.removeFromParent();
     // Odpadlý díl auta z Blenderu nese i své vybavení jako vnořenou síť.
     mesh.traverse((part) => part.geometry?.dispose());
@@ -61,12 +67,13 @@ export class CarFragments {
     this.physics.bodies.DestroyBody(id);
   }
 
-  step(budget, focus) {
+  step(budget, focus, now = 0) {
     for (const [body, mesh] of this.active) {
       const p = body.GetPosition(),
         q = body.GetRotation();
       mesh.position.set(p.GetX(), p.GetY(), p.GetZ());
       mesh.quaternion.set(q.GetX(), q.GetY(), q.GetZ(), q.GetW());
+      this.land(body, mesh, now);
       if (budget && Math.hypot(mesh.position.x - focus.x, mesh.position.z - focus.z) > 160) {
         this.remove(body);
         budget--;
@@ -79,8 +86,22 @@ export class CarFragments {
     return budget;
   }
 
+  // Prudká změna svislé rychlosti je dopad na zem; zazní nejvýš LANDING.max krát po LANDING.gap.
+  land(body, mesh, now) {
+    const fall = this.falls.get(body);
+    if (!fall) return;
+    const vy = body.GetLinearVelocity().GetY();
+    const speed = fall.hits < LANDING.max && now >= fall.quiet ? landingSpeed(fall.vy, vy) : 0;
+    fall.vy = vy;
+    if (!speed) return;
+    fall.hits++;
+    fall.quiet = now + LANDING.gap;
+    this.onLanding?.(mesh, speed, fall.size);
+  }
+
   dispose() {
     for (const body of this.active.keys()) this.remove(body);
+    this.falls.clear();
     for (const { mesh } of this.pending) mesh.traverse((part) => part.geometry?.dispose());
     this.pending.length = 0;
     for (const v of [this.position, this.rotation, this.vector]) this.physics.Jolt.destroy(v);

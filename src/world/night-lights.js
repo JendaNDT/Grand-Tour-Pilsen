@@ -154,7 +154,14 @@ export class NightLights {
     let count = 0;
     let cutoff = 145 ** 2;
     for (const car of cars) {
-      if (car === playerCar || car.mode === 'parked' || car.noLights || !car.mesh.visible || car.intact === false)
+      if (
+        car === playerCar ||
+        car.mode === 'parked' ||
+        car.noLights ||
+        car.headlightsOut ||
+        !car.mesh.visible ||
+        car.intact === false
+      )
         continue;
       const d = lightDistanceSq(car, point);
       if (!(d < cutoff)) continue;
@@ -225,7 +232,8 @@ export class NightLights {
       light.target.position.set(car.x + dx * 23, y - 0.95, car.z + dz * 23);
       light.intensity = night * 170;
     }
-    const playerLights = playerCar && !playerCar.noLights;
+    // Rozbitá přední světla (E141) nesvítí.
+    const playerLights = playerCar && !playerCar.noLights && !playerCar.headlightsOut;
     for (let i = 0; i < 2; i++) {
       const light = this.playerBeams[i];
       light.visible = Boolean(playerLights);

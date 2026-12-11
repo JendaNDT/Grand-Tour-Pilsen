@@ -1,15 +1,18 @@
 // Přehraje v pevném pořadí jednorázové zvuky (nárazy, rozbíjení, klakson, dveře, šplouchnutí)
 // tři metry vpravo od postavy a nahraje je.
 // Použití: node tools/zvuky/zaznam_efektu.mjs [adresa] --output=data-raw/zvuky/efekty-po
+// S volbou --niceni přehraje zvuky ničení z E142 (okno, světlo, praskání, dopad dílu, vzplanutí, oheň).
 // Výstup: <output>.wav (mono, 16 bit), <output>.json (pořadí a časy) a <output>.jpg (spektrogram).
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { wavFile } from './wav.mjs';
+import { webgpuFlags } from '../../tests/e2e/browser-flags.js';
 
 const args = process.argv.slice(2);
 const output = args.find((arg) => arg.startsWith('--output='))?.slice(9) ?? 'data-raw/zvuky/efekty';
+const destruction = args.includes('--niceni');
 const url = new URL(args.find((arg) => !arg.startsWith('--')) || 'http://127.0.0.1:4173/');
 for (const [key, value] of Object.entries({ debug: '', seed: '1729', shadows: '0', quality: 'low' }))
   url.searchParams.set(key, value);
@@ -32,23 +35,52 @@ export const EFFECT_PLAN = [
   [20.5, 'door', 1],
   [22.0, 'door', 1],
 ];
+// Zvuky ničení (E142): [čas v s, druh, síla]. „ohen“ je hořící vrak, síla 1 plný oheň, 0,4 doutnání.
+export const DESTRUCTION_PLAN = [
+  [0.5, 'okno', 6],
+  [2.5, 'okno', 24],
+  [4.5, 'svetlo', 5],
+  [6.0, 'praskani', 0.6],
+  [7.5, 'dil', 0.2],
+  [9.0, 'dil', 0.9],
+  [11.0, 'vzplanuti', 1],
+  [11.5, 'ohen', 1],
+  [18.0, 'ohen', 0.4],
+  [22.0, 'ohen', 0],
+];
 const SECONDS = 24;
 
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+// Hra běží jen přes WebGPU (od 1. 12. 2026), prohlížeč dostane stejné příznaky jako testy.
+// Jako testy běží s oknem (na serveru přes xvfb-run), bez okna adaptér WebGPU zaniká.
+const browser = await chromium.launch({
+  channel: 'chromium',
+  headless: !process.env.DISPLAY,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+  args: webgpuFlags,
+});
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(url.href);
-  await page.waitForFunction(() => window.__ready, null, { timeout: 180_000 });
+  const start = await page.waitForFunction(
+    () => {
+      const message = document.getElementById('loadtext')?.textContent ?? '';
+      return window.__ready || (message.startsWith('Hru se nepodařilo spustit') && message);
+    },
+    null,
+    { timeout: 180_000 },
+  );
+  const status = await start.jsonValue();
+  if (status !== true) throw new Error(status);
   await page.getByRole('button', { name: 'Hrát', exact: true }).click();
   await page.waitForFunction(() => window.__game.audio.ctx?.state === 'running');
-  await page.waitForFunction(() => {
+  await page.waitForFunction((needDestruction) => {
     const audio = window.__game.audio;
-    return audio.effectsReady || audio.effectSamples.failed;
-  });
+    return (audio.effectsReady || audio.effectSamples.failed) && (!needDestruction || audio.destructionReady);
+  }, destruction);
   const result = await page.evaluate(
-    async ({ plan, seconds }) => {
+    async ({ plan, seconds, destruction }) => {
       const game = window.__game,
         audio = game.audio,
         ctx = audio.ctx;
@@ -57,6 +89,8 @@ try {
       game.peds.timer = 100_000;
       for (const car of [...game.vehicles.cars]) game.vehicles.remove(car);
       audio.resetWorld();
+      // Ukázka zvuků ničení: ruch města ztlumit, aby bylo slyšet jen ničení a oheň.
+      if (destruction) audio.setVolume('prostredi', 0);
       const p = game.player;
       // Zdroj tři metry vpravo od pohledu kamery, aby zvuk nebyl tlumený jako vlastní auto.
       const source = () => ({ x: p.x + Math.cos(game.camYaw) * -3, y: p.y, z: p.z + Math.sin(game.camYaw) * 3 });
@@ -72,6 +106,8 @@ try {
       const sink = ctx.createGain();
       sink.gain.value = 0;
       audio.master.connect(tap).connect(sink).connect(ctx.destination);
+      // Vrak pro smyčku ohně: zvuk čte jen polohu, zdraví a dobu hoření.
+      const wreck = { x: 0, y: 0, z: 0, health: 0, burn: 0, speed: 0, mode: 'parked', type: { h: 1.4 } };
       const start = performance.now();
       const times = [];
       let next = 0;
@@ -82,7 +118,14 @@ try {
         while (next < plan.length && plan[next][0] <= t) {
           const [, kind, value] = plan[next++];
           const before = performance.now();
-          if (kind === 'crash') audio.crash(value, source());
+          if (kind === 'okno' || kind === 'svetlo') audio.glassBreak(source(), value, kind === 'svetlo');
+          else if (kind === 'praskani' || kind === 'dil' || kind === 'vzplanuti') audio.effect(kind, source(), value);
+          else if (kind === 'ohen') {
+            // Hořící vrak vedle posluchače: doba od zničení podle požadované hlasitosti ohně.
+            wreck.burn = value >= 1 ? 13 : value > 0 ? 53 + 60 * (1 - value / 0.4) : 1000;
+            Object.assign(wreck, source());
+            if (!game.vehicles.cars.includes(wreck)) game.vehicles.cars.push(wreck);
+          } else if (kind === 'crash') audio.crash(value, source());
           else if (kind === 'metal' || kind === 'glass' || kind === 'stone') audio.crash(value, source(), kind);
           else if (kind === 'ped') audio.crash(value, source(), 'body');
           else if (kind === 'fall') audio.crash(value, source(), 'fall');
@@ -93,6 +136,8 @@ try {
         audio.update(1 / 60);
       }
       tap.disconnect();
+      const index = game.vehicles.cars.indexOf(wreck);
+      if (index >= 0) game.vehicles.cars.splice(index, 1);
       const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
       const pcm = new Int16Array(length);
       let offset = 0;
@@ -109,7 +154,7 @@ try {
         effectMs: { mean: times.reduce((a, b) => a + b, 0) / times.length, max: times.at(-1) },
       };
     },
-    { plan: EFFECT_PLAN, seconds: SECONDS },
+    { plan: destruction ? DESTRUCTION_PLAN : EFFECT_PLAN, seconds: SECONDS, destruction },
   );
   await mkdir(dirname(output), { recursive: true });
   const pcm = new Int16Array(new Uint8Array(Buffer.from(result.pcm, 'base64')).buffer);
@@ -126,7 +171,8 @@ try {
     '4',
     output + '.jpg',
   ]);
-  const report = { url: url.href, recorded: result.recorded, effectMs: result.effectMs, plan: EFFECT_PLAN, errors };
+  const plan = destruction ? DESTRUCTION_PLAN : EFFECT_PLAN;
+  const report = { url: url.href, recorded: result.recorded, effectMs: result.effectMs, plan, errors };
   await writeFile(output + '.json', JSON.stringify(report, null, 1));
   console.log(JSON.stringify({ ...report, plan: undefined }, null, 1));
 } finally {

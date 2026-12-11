@@ -1,6 +1,6 @@
 // Procedurální nízkopolygonové modely aut, MHD, postav a vrtulníku.
 import * as THREE from 'three/webgpu';
-import { step, vertexColor } from 'three/tsl';
+import { materialColor, mix, positionLocal, step, vertexColor } from 'three/tsl';
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { parts as ragdollParts } from '../physics/ragdoll.js';
@@ -26,7 +26,7 @@ import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
 import { onCarDamage } from './damage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carPaint, carLenses } from './car-appearance.js';
+import { burnt, carPaint, carLenses, charColor } from './car-appearance.js';
 import { PARAMS, QUALITY } from '../config.js';
 import {
   fabiaNose,
@@ -239,7 +239,14 @@ const bodyMats = new Map();
 export function getBodyMaterial(hex) {
   let m = bodyMats.get(hex);
   if (!m) {
-    m = makeSurfaceMaterial(SURFACE.carPaint, { color: hex, vertexColors: true });
+    // Ohořelý vrak (E141) zčerná i v nízké kvalitě; barva vrcholů se násobí až potom.
+    m = makeSurfaceMaterial(SURFACE.carPaint, {
+      color: hex,
+      vertexColors: true,
+      colorNode: mix(materialColor.rgb, charColor(positionLocal), burnt),
+      roughnessNode: mix(SURFACE.carPaint.roughness, 0.92, burnt),
+      metalnessNode: burnt.oneMinus().mul(SURFACE.carPaint.metalness),
+    });
     bodyMats.set(hex, m);
   }
   return m;
@@ -421,6 +428,7 @@ function finishCarGeometry(body, det, panels, firstLamp, type, prof, lampY) {
   const lenses = new Float32Array(g.detail.attributes.position.count);
   for (let i = 0; i < 3; i++) lenses.fill(i + 1, firstLamp + 72 * i, firstLamp + 72 * (i + 1));
   g.detail.setAttribute('aLens', new THREE.BufferAttribute(lenses, 1));
+  g.detail.setAttribute('aCrack', new THREE.BufferAttribute(new Float32Array(lenses.length), 1));
   g.body.setAttribute('aScratch', new THREE.BufferAttribute(new Float32Array(g.body.attributes.position.count), 1));
   // Samostatné poloviny směrovek používají jeden společný geometrický buffer.
   g.indicators = [-1, 1].map((side, i) => {
@@ -708,6 +716,7 @@ function simpleCarGeometry(type) {
   const lenses = new Float32Array(g.detail.attributes.position.count);
   for (let i = 0; i < 3; i++) lenses.fill(i + 1, firstLamp + 72 * i, firstLamp + 72 * (i + 1));
   g.detail.setAttribute('aLens', new THREE.BufferAttribute(lenses, 1));
+  g.detail.setAttribute('aCrack', new THREE.BufferAttribute(new Float32Array(lenses.length), 1));
   g.body.setAttribute('aScratch', new THREE.BufferAttribute(new Float32Array(g.body.attributes.position.count), 1));
   // Samostatné poloviny směrovek používají jeden společný geometrický buffer.
   g.indicators = [-1, 1].map((side, i) => {
@@ -765,7 +774,12 @@ function modelBuffer(part, { surface = true, lens = false } = {}) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(part.normal, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(part.color, 3));
   if (surface) geometry.setAttribute('aSurface', new THREE.BufferAttribute(part.surface, 2, true));
-  if (lens) geometry.setAttribute('aLens', new THREE.BufferAttribute(part.lens, 1));
+  if (lens) {
+    geometry.setAttribute('aLens', new THREE.BufferAttribute(part.lens, 1));
+    // E141: praskliny skla (0 až 1) a značka skla pro rozbíjení oken (jen na procesoru).
+    geometry.setAttribute('aCrack', new THREE.BufferAttribute(new Float32Array(part.lens.length), 1));
+    geometry.userData.glass = part.glass;
+  }
   if (part.index) geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
   geometry.computeBoundingSphere();
   return geometry;

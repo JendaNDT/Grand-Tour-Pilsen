@@ -65,8 +65,8 @@ SKUPINA = {nazev: i for i, nazev in enumerate(SKUPINY)}
 
 TYPY_AUT = ['hatch', 'sedan', 'kombi', 'suv', 'van', 'sport', 'pickup']
 UROVNE = ['plna', 'lehka']
-# Díly auta ve stejném pořadí jako CAR_PARTS ve hře. Prvních šest je lakovaná karoserie (tělo), díly
-# s výbavou nesou nálepky, které při utržení odpadnou s dílem. Směrovky kreslí hra zvlášť.
+# Díly auta ve stejném pořadí jako CAR_PARTS ve hře. Lakované tělo je prvních šest dílů a víko kufru se
+# zrcátky (E141), díly s výbavou nesou nálepky, které při utržení odpadnou s dílem. Směrovky kreslí hra zvlášť.
 DILY = [
     'karoserie',
     'kapota',
@@ -81,6 +81,13 @@ DILY = [
     'naraznik-z-vybava',
     'detail',
     'smerovky',
+    # E141: další odnímatelné díly na konci seznamu, aby se číslování starších dílů nezměnilo.
+    'vika',
+    'zrcatko-l',
+    'zrcatko-p',
+    'vika-vybava',
+    'zrcatko-l-vybava',
+    'zrcatko-p-vybava',
 ]
 DIL = {nazev: i for i, nazev in enumerate(DILY)}
 # Doplňky: taxi stojí na sedanu, policie na kombi.
@@ -974,6 +981,9 @@ class Auto:
                 return ('naraznik-z', 'lak', 'lak')
             if k0 >= 11 and kab['predni'] < zm < self.kapota_p:
                 return ('kapota', 'lak', 'lak')
+            # Víko kufru (u hatchbacku, kombi, SUV a dodávky horní hrana pátých dveří). Korba pickupu víko nemá.
+            if k0 >= 11 and self.naraznik_z < zm < kab['zadni'] and t.nazev != 'pickup':
+                return ('vika', 'lak', 'lak')
             if k1 <= 10 and self.sloupek < zm < self.dvere_p:
                 return ('dvere-p' if strana > 0 else 'dvere-l', 'lak', 'lak')
             return ('karoserie', 'lak', 'lak')
@@ -1011,6 +1021,8 @@ class Auto:
                 return ('detail', 'sklo', 'celni-sklo')
             if k0 >= 6 and self.zadni_sklo < zm < kab['strecha_z']:
                 return ('detail', 'sklo', 'zadni-sklo')
+            if k0 >= 6 and zm < self.zadni_sklo and t.nazev != 'pickup':
+                return ('vika', 'lak', 'lak')
             return ('karoserie', 'lak', 'lak')
 
         indexy = KABINA_PLNA if self.plna else KABINA_LEHKA
@@ -1232,15 +1244,17 @@ class Auto:
         x_in = rez[1][0]
         y = t.pas + (0.065 if self.nazev != 'van' else 0.15)
         sirka, vyska, hloubka = (0.2, 0.24, 0.07) if self.nazev == 'van' else (0.17, 0.11, 0.085)
-        k = self.kusy['karoserie']
         for strana in (1, -1):
+            # Levé zrcátko je na straně −x jako levé dveře (E141: odnímatelný díl).
+            k = self.kusy['zrcatko-p' if strana > 0 else 'zrcatko-l']
+            vybava = self.kusy['zrcatko-p-vybava' if strana > 0 else 'zrcatko-l-vybava']
             x = strana * (x_in + 0.045 + sirka / 2)
             k.kvadr((x, y, z), (sirka, vyska, hloubka), 'lak', zuzeni=0.88, hladky=self.plna, bez=('dole',) if not self.plna else ())
             if self.plna:
-                self.kusy['detail'].kvadr((strana * (x_in + 0.025), y - 0.025, z + 0.008), (0.08, 0.04, 0.06), 'cerna')
+                vybava.kvadr((strana * (x_in + 0.025), y - 0.025, z + 0.008), (0.08, 0.04, 0.06), 'cerna')
                 zz = z - hloubka / 2 - 0.002
                 sklo = [(x - sirka * 0.42, y - vyska * 0.38, zz), (x + sirka * 0.42, y - vyska * 0.38, zz), (x + sirka * 0.38, y + vyska * 0.36, zz), (x - sirka * 0.38, y + vyska * 0.36, zz)]
-                self.kusy['detail'].mnohouhelnik(sklo, (0, 0, -1), 'sklo', ven=Vector((0, 0, -1)))
+                vybava.mnohouhelnik(sklo, (0, 0, -1), 'sklo', ven=Vector((0, 0, -1)))
 
     def y9(self, z):
         return self.vana.rez(z)[9][1]
@@ -1292,9 +1306,9 @@ class Auto:
         if self.nazev in ('sedan', 'sport'):
             zv = kab['zadni'] + 0.04
             xv = okraj(zv) - 0.03
-            self.pruh('detail', 'cerna', 'shora', [(-xv, zv), (0, zv), (xv, zv)], s, strany=(1,))
+            self.pruh('vika-vybava', 'cerna', 'shora', [(-xv, zv), (0, zv), (xv, zv)], s, strany=(1,))
             zs = [lerp(zv, t.zadek + 0.03, i / 3) for i in range(4)]
-            self.pruh('detail', 'cerna', 'shora', [(okraj(z) - 0.03, z) for z in zs], s)
+            self.pruh('vika-vybava', 'cerna', 'shora', [(okraj(z) - 0.03, z) for z in zs], s)
         else:
             y = self.y_celo_z + 0.014
             self.pruh('detail', 'cerna', 'zadek', [(-0.62 * self.W, y), (0, y), (0.62 * self.W, y)], s, strany=(1,))

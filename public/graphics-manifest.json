@@ -3997,9 +3997,9 @@
       "sha256": "6d3ec13fb2d9261aa08f727f1717f454a029d2e4b788c96eb2f908431ccb2273"
     },
     "models/auta.glb": {
-      "bytes": 688840,
-      "fingerprint": "10766858",
-      "sha256": "1a72f0562aabd6b50ee7443e1cec6e017ffc3cc9866196da15361eaed09c56f7"
+      "bytes": 691032,
+      "fingerprint": "56d1c2a7",
+      "sha256": "e0b931915d3e7b762664219d3e9039f9003b29113793f88cc33a7c2984412e45"
     },
     "models/landmarks/lod-katedraly.glb": {
       "bytes": 239260,
@@ -4012,9 +4012,9 @@
       "sha256": "757f726ad84943ddda79f747e35cb03f27cecd210b9e02822244b1729f887c83"
     },
     "models/mhd.glb": {
-      "bytes": 1348392,
-      "fingerprint": "aeb6e3f8",
-      "sha256": "a72dd82a78bf694124d5411730b1ddcdded5ebaac6b35607f64e7d8389f38b22"
+      "bytes": 1364888,
+      "fingerprint": "2eb9b043",
+      "sha256": "31ace17f4c1c7fa51d270488b857c2b6abba2489b5cf2b002c731f331ff8cc72"
     },
     "models/postavy.glb": {
       "bytes": 274852,

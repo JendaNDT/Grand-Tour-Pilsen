@@ -23,7 +23,7 @@ export function wheelStepSpin(angle, previousAngle, expected) {
 }
 
 function setWheelMatrices(wheels, steer, roll, vehicle, alpha) {
-  const { wheelX, wheelZ, wheelR } = wheels.userData;
+  const { wheelX, wheelZ, wheelR, lost = 0 } = wheels.userData;
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? -1 : 1;
     const front = i < 2;
@@ -35,10 +35,17 @@ function setWheelMatrices(wheels, steer, roll, vehicle, alpha) {
     const lift = wheel ? vehicle.previousWheelOffset[i] * (1 - alpha) + vehicle.wheelOffset[i] * alpha : 0;
     pose.position.set(side * wheelX, wheelR + lift, front ? wheelZ : -wheelZ);
     pose.rotation.set(side * spin, yaw + (side < 0 ? Math.PI : 0), 0, 'YXZ');
+    // Upadlé kolo (E141) se nekreslí.
+    pose.scale.setScalar(lost & (1 << i) ? 0 : 1);
     pose.updateMatrix();
     wheels.setMatrixAt(i, pose.matrix);
   }
   wheels.instanceMatrix.needsUpdate = true;
+}
+
+/** Překreslí kola v klidové poloze, například po upadnutí nebo opravě kola (E141). */
+export function showCarWheels(wheels) {
+  setWheelMatrices(wheels, 0, wheels.userData.roll ?? 0);
 }
 
 export function updateCarWheels(car, dt, vehicle, alpha) {

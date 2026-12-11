@@ -1,3 +1,49 @@
+# E142 · Zvuky ničení
+
+Ničení z E141 je slyšet. Nový balík `niceni.mp3` (14 nahrávek CC0 z Freesoundu, 35,4 s, 426 kB): rozbité
+okno a světlo auta, prasklé vrstvené sklo MHD, dopad malého a velkého dílu, vzplanutí a smyčka hořícího
+auta. `sestav_zvuky.py --jen=niceni` staví jen nový balík a ostatní převezme beze změny. Okno a světlo
+hrají z `onGlassBreak` nejvýš jednou za 0,25 s na auto, síla podle počtu střepů; dopad úlomku pozná
+`CarFragments.land` podle prudké změny svislé rychlosti (pád nad 1,5 m/s, nejvýš 3 odskoky); vzplanutí
+z `advanceWreck`, oheň jako zvuk s místem (`fire`, skupina efektů) se rozhoří, slábne a při doutnání
+utichne; prasklé sklo MHD podle `damage.cracked`. Obnovená hra nehraje sklo ani vzplanutí. Zkušebna má
+řadu tlačítek ničení a hořící auto. Limity smyček a efektů beze změny, vykreslování beze změny. Node
+965/965, Python 101 (7 přeskočeno bez Blenderu), 83 prohlížečových zkoušek v cloudu. Vzor otisku
+simulace obnoven: zastaral už v E140 (trolejbus o 0,2 m delší) a E141 (silnější poškození mění jízdu
+auta ve zkoušce), E142 ho nemění. Ukázka `docs/E142/zvuky-niceni.mp3`; autor zvuky ještě neslyšel.
+[Protokol](../E142.md)
+
+# E141 · Ničení aut a MHD
+
+Ničení „jako Carmageddon, ale uvěřitelně“ (z Carmageddonu jen způsob ničení). Karoserie se mačká 3 cm na
+1 m/s změny rychlosti (strop 0,85 m v zónách, 0,22 m kabina), se zvrásněním; náraz do zdi v 56 km/h je
+v rozsahu NCAP. Díly odpadají podle (rychlost − 3) / 9 krát pevnost; nové díly aut z Blenderu jsou víko
+kufru a zrcátka. Sklo praská (atribut `aCrack`) a vypadává, rozbitá světla zhasnou. Kolo upadne po
+zmačkání plechu u něj o 0,6 m (náraz rohem v 72 km/h): auto si sedne na náboj, ztratí 30 % výkonu
+a táhne do strany. Vrak (`wreck.js`) 8 s kouří, 45 s hoří, minutu doutná, zčerná a nevybuchne; ohořelost
+se ukládá, oprava v garáži ji smaže. Kouř a plameny jsou průsvitné kulaté obláčky. MHD
+(`transit-damage.js`) se promáčknou nejvýš o 25 cm, ztratí zrcátko nebo kryt nárazníku (nové díly
+`mhd.glb`), sklo zbělá a vůz jede dál. Pevnost krytů nárazníků 1,2 a zrcátek MHD 2,5 podle měření ve hře.
+Rozpočet: stejná volání, na náměstí o 39 až 117 trojúhelníků víc (kryty nárazníků). Node 959/959,
+Python 97; 70 prohlížečových zkoušek včetně nové zkoušky ničení a rozpočtu ve 4 předvolbách prošlo
+v cloudu. Na přání autora zveřejněno na GitHub Pages už během zkoušek, bez zkoušek na Macu.
+[Protokol](../E141.md)
+
+# E140 · Trolejbus 26Tr se třemi dveřmi
+
+Trolejbus Škoda 26Tr má rozvržení skutečného vozu podle výkresu boku z produktového listu výrobce
+(12,0 m = 1 444 bodů obrazu): délka 12,0 m, dveře [4,88, 0,54, −4,24], nápravy [3,30, −2,59] (dříve 11,8 m,
+dvoje dveře [3,9, −1,5], nápravy [2,52, −3,36]). Deset sedadel: u dveří jen mezi nimi a nad koly, naproti
+prostředním dveřím volná plocha, na druhé straně i sedadlo na zadní plošině. Změna je v `TROLLEY_CABIN`
+(`tram-cabin.js`), ve voze z kódu (tyče sběračů od zádi) i v modelu z Blenderu (sedadla po stranách, deska
+řidiče jen na jeho straně). Lehká úroveň má i s třetími dveřmi 1 465 trojúhelníků (dříve 1 475), plná 4 563,
+při svezení 5 931; ostatní vozy v GLB beze změny. Nastupuje se dál předními dveřmi (E62), vystupuje všemi.
+Rozpočet: stejná volání, na náměstí o 46 až 138 trojúhelníků méně. Node 944/944, Python 95, Blender 13/13;
+prohlížečové zkoušky trolejbusu, směny 16, provozu v Tylově a rozpočtu prošly v cloudu. Jízda autobusem 33
+se v cloudu zasekává na Americké i na verzi E139 (chyba provozu). Na přání autora zveřejněno na GitHub
+Pages před uzavřením, bez zkoušek na Macu.
+[Protokol](../E140.md)
+
 # E139 · Hezčí MHD z Blenderu
 
 Článková tramvaj 40T, dvojice Tater T3R.PLF, autobus SOR NS 12 a trolejbus Škoda 26Tr se kreslí podle modelu

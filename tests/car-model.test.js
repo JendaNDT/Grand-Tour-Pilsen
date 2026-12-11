@@ -20,7 +20,8 @@ import {
 } from '../src/entities/car-model.js';
 import { QUALITY, applyQualityProfile } from '../src/config.js';
 import { CAR_TYPES, carModelActive, installCarModel, makeCarMesh, setCarLevel } from '../src/entities/models.js';
-import { dentCar, restorePanels } from '../src/entities/damage.js';
+import { dentCar, onGlassBreak, restorePanels } from '../src/entities/damage.js';
+import { WRECK, advanceWreck, carWreckPhase, charLevel, wreckPhase } from '../src/entities/wreck.js';
 import { loadAll } from '../src/data.js';
 
 // Světelný kužel před autem kreslí texturu na plátno prohlížeče; v Node ho vynecháme.
@@ -103,6 +104,11 @@ test('každý typ vozu se složí v obou úrovních s díly poškození na sprá
       for (const [name, range] of Object.entries(car.panels)) {
         assert.equal(range.batch, 'body');
         assert.equal(range.attached.batch, 'detail');
+        // E141: korba pickupu víko kufru nemá
+        if (type === 'pickup' && name === 'trunk') {
+          assert.equal(range.count, 0, label);
+          continue;
+        }
         assert.ok(range.count > 0 && range.start + range.count <= bodyCount, `${label} ${name}`);
         assert.ok(range.attached.start + range.attached.count <= detailCount, `${label} ${name}`);
         // žádný trojúhelník nespojuje díl se zbytkem vozu
@@ -122,6 +128,11 @@ test('každý typ vozu se složí v obou úrovních s díly poškození na sprá
       assert.ok(hood[2] > t.len / 2 - t.hood - 0.3 && hood[1] > 0.6, label);
       assert.ok(center(car.body, car.panels.frontBumper)[2] > t.len / 2 - 0.5, label);
       assert.ok(center(car.body, car.panels.rearBumper)[2] < -t.len / 2 + 0.5, label);
+      // E141: víko vzadu, zrcátka po stranách v přední části kabiny
+      if (type !== 'pickup') assert.ok(center(car.body, car.panels.trunk)[2] < -t.len / 2 + 1.3, label);
+      const [mlx, mly] = center(car.body, car.panels.leftMirror),
+        [mrx] = center(car.body, car.panels.rightMirror);
+      assert.ok(mlx < -0.7 && mrx > 0.7 && mly > 0.8, label);
       if (level === 'plna') {
         for (const name of ['hood', 'leftDoor', 'rightDoor', 'frontBumper', 'rearBumper'])
           assert.ok(car.panels[name].attached.count > 0, `${label} ${name} má vybavení`);
@@ -200,17 +211,23 @@ test('auto z modelu přepíná úrovně, promáčkne se a odpadlé dveře vezmou
     const original = { body: body.geometry, detail: detail.geometry };
     const side = new Vector3(-0.9, 0.7, 0.2),
       inward = new Vector3(1, 0, 0);
-    let spawned = null;
-    dentCar(car, 31, side, inward, (_, piece, localCenter) => (spawned = { piece, localCenter }));
+    // E141: boční náraz ve 112 km/h utrhne kromě dveří i levé zrcátko, dveře se hledají mezi kusy.
+    const torn = [];
+    dentCar(car, 31, side, inward, (_, piece, localCenter) => torn.push({ piece, localCenter }));
     assert.equal(car.damage.leftDoor, 1);
+    assert.equal(car.damage.leftMirror, 1);
+    assert.equal(torn.length, 2);
     assert.equal(setCarLevel(mesh, 'lehka'), false);
     const { leftDoor } = mesh.userData.panels;
     const zeroed = (geometry, { start, count }) =>
       geometry.attributes.position.array.slice(start * 3, (start + count) * 3).every((v) => v === 0);
     assert.ok(zeroed(body.geometry, leftDoor), 'plech dveří zmizel z vozu');
     assert.ok(zeroed(detail.geometry, leftDoor.attached), 'vybavení dveří zmizelo z vozu');
+    const spawned = torn.find(
+      ({ piece }) => piece.geometry.index.count / 3 === countTriangles(full.body.index, leftDoor),
+    );
+    assert.ok(spawned, 'utržené dveře');
     assert.ok(spawned.localCenter.x < -0.6);
-    assert.equal(spawned.piece.geometry.index.count / 3, countTriangles(full.body.index, leftDoor));
     const trim = spawned.piece.children[0];
     assert.equal(trim.material, detail.material);
     assert.equal(trim.geometry.index.count / 3, countTriangles(full.detail.index, leftDoor.attached));
@@ -220,15 +237,22 @@ test('auto z modelu přepíná úrovně, promáčkne se a odpadlé dveře vezmou
       before = original.detail.attributes.position;
     const a = new Vector3(),
       b = new Vector3();
-    let moved = 0;
+    let moved = 0,
+      gone = 0;
     for (let i = 0; i < before.count; i++) {
-      const d = a.fromBufferAttribute(before, i).distanceTo(b.fromBufferAttribute(after.position, i));
+      // E141: rozsypané okno dveří a vybavení utrženého zrcátka leží v nule
+      if (b.fromBufferAttribute(after.position, i).lengthSq() === 0) {
+        gone++;
+        continue;
+      }
+      const d = a.fromBufferAttribute(before, i).distanceTo(b);
       if (d > 1e-6 && !(i >= leftDoor.attached.start && i < leftDoor.attached.start + leftDoor.attached.count)) {
         moved++;
         assert.ok(d <= 0.250001);
       }
     }
     assert.ok(moved > 20, 'sklo a světla se promáčknou s plechem');
+    assert.ok(car.brokenGlass.size > 0 && gone > leftDoor.attached.count, 'okno utržených dveří se rozsypalo');
     assert.ok(after.normal.array.every(Number.isFinite));
     // další náraz zepředu nevrátí odpadlé dveře zpět
     dentCar(car, 12, new Vector3(0, 0.6, 2.3), new Vector3(0, 0, -1));
@@ -362,4 +386,136 @@ test('odklizený díl auta uvolní geometrii plechu i vnořeného vybavení', as
   fragments.active.set(body, panel);
   fragments.remove(body);
   assert.deepEqual(disposed, [panel, trim]);
+});
+
+// E141: sklo, světla, víko a zrcátka aut z Blenderu.
+test('čelní náraz popraská čelní sklo, rozbije a zhasne přední světla; střepy padají jen při nárazu', () => {
+  assert.equal(installCarModel(model), true);
+  const shards = [];
+  onGlassBreak((car, center, count, lamp) => shards.push({ center, count, lamp }));
+  try {
+    const car = { mesh: makeCarMesh('sedan', 0x335577), damage: {}, type: CAR_TYPES.sedan };
+    const { detail } = car.mesh.userData.batches;
+    dentCar(car, 56 / 3.6, new Vector3(0, 0.5, 2.3), new Vector3(0, 0, -1), () => {});
+    assert.equal(car.headlightsOut, true, 'obě přední světla zhaslá');
+    const lens = detail.geometry.attributes.aLens.array,
+      pristine = detail.userData.undamaged.attributes.aLens.array;
+    assert.ok(pristine.some((v) => v === 1) && !lens.some((v) => v === 1));
+    assert.ok(
+      lens.some((v) => v === 2),
+      'koncová světla svítí dál',
+    );
+    // čelní sklo je vrstvené: popraská, ale zůstane
+    const crack = detail.geometry.attributes.aCrack.array;
+    assert.ok(
+      crack.some((v) => v > 0.5),
+      'praskliny',
+    );
+    assert.ok(shards.length >= 2 && shards.every(({ count }) => count > 0));
+    // E142: rozbité světlo se hlásí zvlášť, aby znělo jinak než okno
+    assert.ok(shards.some(({ lamp }) => lamp === true));
+    assert.ok(shards.filter(({ lamp }) => lamp).every(({ count }) => count === 5));
+    const glass = detail.userData.undamaged.userData.glass;
+    const position = detail.geometry.attributes.position;
+    let windscreen = 0;
+    for (let i = 0; i < glass.length; i++)
+      if (glass[i] && crack[i] > 0 && position.getZ(i) > 0.5 && position.getY(i) > 0.9) windscreen++;
+    assert.ok(windscreen > 3, 'čelní sklo je na místě a popraskané');
+    // obnovení uložené hry nesype střepy a oprava vrátí světla
+    shards.length = 0;
+    restorePanels(car, { frontBumper: 1, hood: 0.9 });
+    assert.equal(shards.length, 0);
+    restorePanels(car, {});
+    assert.equal(car.headlightsOut, false);
+    assert.equal(detail.geometry.attributes.aLens.array, pristine);
+  } finally {
+    onGlassBreak(() => {});
+    installCarModel(null);
+  }
+});
+
+test('boční náraz rozsype okno a utrhne zrcátko, zadní náraz utrhne víko i se zadním sklem', () => {
+  assert.equal(installCarModel(model), true);
+  try {
+    const car = { mesh: makeCarMesh('hatch', 0x335577), damage: {}, type: CAR_TYPES.hatch };
+    const torn = [];
+    dentCar(car, 14, new Vector3(-0.85, 1.05, 0.6), new Vector3(1, 0, 0), (c, piece) => torn.push(piece));
+    assert.equal(car.damage.leftMirror, 1, 'zrcátko se ulomí snadno');
+    assert.ok(car.damage.leftDoor < 1);
+    assert.ok(car.brokenGlass.size >= 1, 'boční okno se rozsypalo');
+    assert.ok(!car.damage.rightMirror);
+    const glassBefore = car.brokenGlass.size;
+    dentCar(car, 16, new Vector3(0, 0.95, -1.95), new Vector3(0, 0, 1), (c, piece) => torn.push(piece));
+    dentCar(car, 16, new Vector3(0, 0.95, -1.95), new Vector3(0, 0, 1), (c, piece) => torn.push(piece));
+    assert.equal(car.damage.trunk, 1);
+    assert.ok(car.brokenGlass.size > glassBefore, 'zadní sklo odletělo s pátými dveřmi');
+    assert.ok(torn.length >= 3);
+    // uložené víko a zrcátka se obnoví, pickup víko nemá
+    restorePanels(car, { trunk: 1, rightMirror: 0.5 });
+    assert.equal(car.damage.trunk, 1);
+    assert.equal(car.damage.rightMirror, 0.5);
+    const pickup = { mesh: makeCarMesh('pickup', 0x335577), damage: {}, type: CAR_TYPES.pickup };
+    restorePanels(pickup, { trunk: 1 });
+    assert.equal(pickup.damage.trunk, undefined);
+    dentCar(pickup, 20, new Vector3(0, 0.8, -2.6), new Vector3(0, 0, 1), () => {});
+    assert.equal(pickup.damage.trunk, undefined);
+    restorePanels(car, {});
+    restorePanels(pickup, {});
+  } finally {
+    installCarModel(null);
+  }
+});
+
+test('vrak nejdřív kouří, po 8 s hoří a rozbije okna, zčerná a nakonec vychladne; nevybuchne', () => {
+  assert.equal(wreckPhase(0), 'smoke');
+  assert.equal(wreckPhase(WRECK.smoke + 0.01), 'fire');
+  assert.equal(wreckPhase(WRECK.smoke + WRECK.fire + 0.01), 'smoulder');
+  assert.equal(wreckPhase(WRECK.smoke + WRECK.fire + WRECK.smoulder + 0.01), 'cold');
+  assert.equal(charLevel(WRECK.smoke), 0);
+  assert.equal(charLevel(WRECK.smoke + WRECK.fire), 1);
+  assert.equal(installCarModel(model), true);
+  const shards = [];
+  onGlassBreak((car, at, count) => shards.push(count));
+  try {
+    const car = { mesh: makeCarMesh('sedan', 0x335577), damage: {}, type: CAR_TYPES.sedan, health: 30 };
+    assert.equal(advanceWreck(car, 1), false);
+    assert.equal(car.burn, undefined, 'zdravé auto nehoří');
+    assert.equal(carWreckPhase(car), null);
+    car.health = 0;
+    let ignitions = 0;
+    for (let t = 0; t < WRECK.smoke - 0.5; t += 0.5) ignitions += advanceWreck(car, 0.5);
+    assert.equal(ignitions, 0);
+    assert.equal(carWreckPhase(car), 'smoke');
+    assert.equal(shards.length, 0);
+    assert.ok(!car.damage.burn);
+    ignitions += advanceWreck(car, 1);
+    assert.equal(ignitions, 1, 'hoří od osmé sekundy');
+    assert.equal(carWreckPhase(car), 'fire');
+    assert.ok(car.brokenGlass.size >= 4 && shards.length === car.brokenGlass.size, 'oheň rozbil všechna okna');
+    assert.ok(car.brokenLamps.size >= 4 && car.headlightsOut, 'oheň zničil i světla');
+    for (let t = 0; t < WRECK.fire; t += 1) ignitions += advanceWreck(car, 1);
+    assert.equal(ignitions, 1, 'auto začne hořet jen jednou');
+    assert.equal(car.damage.burn, 1, 'karoserie úplně ohořela');
+    assert.equal(carWreckPhase(car), 'smoulder');
+    // uložený vrak se obnoví ohořelý a s rozbitými okny, bez střepů a znovu nevzplane
+    const count = shards.length;
+    const saved = { ...car.damage };
+    const again = { mesh: makeCarMesh('sedan', 0x335577), damage: {}, type: CAR_TYPES.sedan, health: 0 };
+    restorePanels(again, saved);
+    assert.equal(again.damage.burn, 1);
+    assert.ok(again.brokenGlass.size === car.brokenGlass.size);
+    assert.equal(advanceWreck(again, 1), false);
+    assert.equal(carWreckPhase(again), 'smoulder');
+    assert.equal(shards.length, count);
+    // auto pod vodou nehoří; oprava v garáži (prázdné poškození) vrátí okna
+    const sunk = { mesh: makeCarMesh('hatch', 0x335577), damage: {}, type: CAR_TYPES.hatch, health: 0, floodTime: 2 };
+    for (let t = 0; t < 20; t++) advanceWreck(sunk, 1);
+    assert.equal(sunk.burn, undefined);
+    restorePanels(again, {});
+    assert.equal(again.brokenGlass, null);
+    assert.equal(again.damage.burn, undefined);
+  } finally {
+    onGlassBreak(() => {});
+    installCarModel(null);
+  }
 });
