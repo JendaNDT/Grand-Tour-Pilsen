@@ -169,3 +169,22 @@ class CreditsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PackPlanTest(unittest.TestCase):
+    def test_bez_vyberu_se_sestavi_vsechny_balicky(self):
+        self.assertEqual(packs.pack_plan(["auta", "efekty"]), [("auta", True), ("efekty", True)])
+
+    def test_vyber_sestavi_jen_vyjmenovane_a_zachova_poradi(self):
+        plan = packs.pack_plan(["auta", "efekty", "niceni"], {"niceni"})
+        self.assertEqual(plan, [("auta", False), ("efekty", False), ("niceni", True)])
+
+    def test_neznamy_balik_je_chyba(self):
+        with self.assertRaises(ValueError):
+            packs.pack_plan(["auta"], {"nicení"})
+
+    def test_prevzaty_balik_musi_byt_v_dosavadnim_indexu(self):
+        previous = {"auta": {"soubor": "auta.mp3", "znacka": 0.1}}
+        self.assertEqual(packs.kept_pack(previous, "auta")["soubor"], "auta.mp3")
+        with self.assertRaises(ValueError):
+            packs.kept_pack(previous, "niceni")

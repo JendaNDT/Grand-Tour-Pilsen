@@ -381,7 +381,10 @@ Zelenobílý městský trolejbus je vlastní model projektu Grand Tour Pilsen. [
 - Zvuky motorů, pneumatik, nárazů, rozbíjení, klaksonu, dveří, šplouchnutí, sirény, MHD, města,
   deště, vody, vrtulníku, hamru a rozhraní jsou upravené
   nahrávky z [Freesound.org](https://freesound.org)
-  pod licencemi CC0 a CC BY. Autory, názvy, odkazy a licence všech nahrávek uvádí
+  pod licencemi CC0 a CC BY. Zvuky ničení z E142 (rozbité okno a světlo auta, prasklé sklo MHD,
+  dopad odpadlého dílu, vzplanutí a hořící auto) jsou ze 14 nahrávek CC0 1.0: vestibule-door,
+  eZZin, Greg_Surr, tonu.muzic, jc.sg, Sanderboah, Oldome, gettinsomegamesounds, SamsterBirdies,
+  FFeller, Saladsounds, magnuswaker a florianreichelt. Autory, názvy, odkazy a licence všech nahrávek uvádí
   [seznam zdrojů zvuků aut](public/audio/auta/zdroje.txt). Výběr a stažení s kontrolou licence
   zajišťují [nástroje E96 a E97](tools/zvuky/).
 - Fyziku počítá [Jolt Physics 1.1.2](https://github.com/jrouwe/JoltPhysics.js) od Jorrita Rouweho ([licence MIT](https://github.com/jrouwe/JoltPhysics.js/blob/main/LICENSE)).

@@ -1747,6 +1747,226 @@
           "uroven": -35
         }
       ]
+    },
+    "niceni": {
+      "vrstvy": [
+        {
+          "nazev": "ohen",
+          "zdroj": 563765,
+          "vyrez": [
+            1.0,
+            9.0
+          ],
+          "prolnuti": 0.4,
+          "druh": "ohen",
+          "uroven": -20
+        },
+        {
+          "nazev": "okno-1",
+          "zdroj": 669718,
+          "vyrez": [
+            8.5,
+            10.1
+          ],
+          "smycka": false,
+          "druh": "okno",
+          "spicka": -2
+        },
+        {
+          "nazev": "okno-2",
+          "zdroj": 613311,
+          "vyrez": [
+            0.0,
+            1.05
+          ],
+          "smycka": false,
+          "druh": "okno",
+          "spicka": -4
+        },
+        {
+          "nazev": "okno-3",
+          "zdroj": 554564,
+          "vyrez": [
+            0.0,
+            1.4
+          ],
+          "smycka": false,
+          "druh": "okno",
+          "spicka": -4
+        },
+        {
+          "nazev": "svetlo-1",
+          "zdroj": 877216,
+          "vyrez": [
+            10.1,
+            10.62
+          ],
+          "smycka": false,
+          "druh": "svetlo",
+          "spicka": -7
+        },
+        {
+          "nazev": "svetlo-2",
+          "zdroj": 877216,
+          "vyrez": [
+            10.6,
+            11.1
+          ],
+          "smycka": false,
+          "druh": "svetlo",
+          "spicka": -7
+        },
+        {
+          "nazev": "svetlo-3",
+          "zdroj": 565638,
+          "vyrez": [
+            0.0,
+            0.7
+          ],
+          "smycka": false,
+          "druh": "svetlo",
+          "spicka": -7
+        },
+        {
+          "nazev": "praskani-1",
+          "zdroj": 806423,
+          "vyrez": [
+            0.0,
+            0.6
+          ],
+          "smycka": false,
+          "druh": "praskani",
+          "spicka": -6
+        },
+        {
+          "nazev": "praskani-2",
+          "zdroj": 855116,
+          "vyrez": [
+            2.65,
+            3.25
+          ],
+          "smycka": false,
+          "druh": "praskani",
+          "spicka": -6
+        },
+        {
+          "nazev": "dil-slaby-1",
+          "zdroj": 847481,
+          "vyrez": [
+            4.7,
+            5.75
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -8,
+          "sila": "slaby"
+        },
+        {
+          "nazev": "dil-slaby-2",
+          "zdroj": 847481,
+          "vyrez": [
+            6.3,
+            6.95
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -8,
+          "sila": "slaby"
+        },
+        {
+          "nazev": "dil-slaby-3",
+          "zdroj": 847481,
+          "vyrez": [
+            6.95,
+            7.6
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -8,
+          "sila": "slaby"
+        },
+        {
+          "nazev": "dil-silny-1",
+          "zdroj": 587443,
+          "vyrez": [
+            4.45,
+            6.6
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -4,
+          "sila": "silny"
+        },
+        {
+          "nazev": "dil-silny-2",
+          "zdroj": 587443,
+          "vyrez": [
+            7.8,
+            9.9
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -4,
+          "sila": "silny"
+        },
+        {
+          "nazev": "dil-silny-3",
+          "zdroj": 587443,
+          "vyrez": [
+            15.1,
+            16.9
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -4,
+          "sila": "silny"
+        },
+        {
+          "nazev": "dil-silny-4",
+          "zdroj": 532874,
+          "vyrez": [
+            0.0,
+            0.85
+          ],
+          "smycka": false,
+          "druh": "dil",
+          "spicka": -7,
+          "sila": "silny"
+        },
+        {
+          "nazev": "vzplanuti-1",
+          "zdroj": 828433,
+          "vyrez": [
+            0.85,
+            3.2
+          ],
+          "smycka": false,
+          "druh": "vzplanuti",
+          "spicka": -3
+        },
+        {
+          "nazev": "vzplanuti-2",
+          "zdroj": 592572,
+          "vyrez": [
+            0.0,
+            1.5
+          ],
+          "smycka": false,
+          "druh": "vzplanuti",
+          "spicka": -6
+        },
+        {
+          "nazev": "vzplanuti-3",
+          "zdroj": 828434,
+          "vyrez": [
+            1.05,
+            3.2
+          ],
+          "smycka": false,
+          "druh": "vzplanuti",
+          "spicka": -2
+        }
+      ]
     }
   }
 }
