@@ -1,0 +1,3974 @@
+{
+  "archivy": {
+    "anny": {
+      "bytes": 47711600,
+      "doklad": [
+        {
+          "citace": "**data/mpfb2**: *Anny* relies on [MakeHuman](https://static.makehumancommunity.org/) assets adapted from [MPFB2](https://github.com/makehumancommunity/mpfb2/) that are licensed under the [CC0 1.0 Universal](src/anny/data/mpfb2/LICENSE.md) License.",
+          "soubor": "anny-0.6.2.dist-info/METADATA"
+        },
+        {
+          "citace": "# Creative Commons CC0 1.0 Universal",
+          "soubor": "anny/data/mpfb2/LICENSE.md"
+        },
+        {
+          "citace": "This asset was explicitly released as CC0 in september 2020.",
+          "soubor": "anny/data/mpfb2/3dobjs/base.obj"
+        }
+      ],
+      "licence": "CC0-1.0",
+      "nazev": "anny 0.6.2 (PyPI), data MakeHuman/MPFB2",
+      "poznamka": "Použije se jen složka anny/data/mpfb2. Kód anny (Apache-2.0), data/soma ani topologie smplx se nepoužijí.",
+      "sha256": "bad70bdc2be0dfa9880d60129c3a1339678f08f493184f637dc2825c3e27b8d2",
+      "url": "https://files.pythonhosted.org/packages/5d/da/f0c21b55e0880e19dc109fc7f414447e2e78101068ebf6368ede77b1c958/anny-0.6.2-py3-none-any.whl"
+    },
+    "ara3d": {
+      "bytes": 93128241,
+      "doklad": [
+        {
+          "citace": "\"license\": \"CC0-1.0\"",
+          "soubor": "package/package.json"
+        },
+        {
+          "citace": "are derived from MakeHuman (http://www.makehumancommunity.org) and were explicitly released under CC0 1.0 Universal (public domain dedication) in September 2020",
+          "soubor": "package/assets/LICENSE.txt"
+        }
+      ],
+      "licence": "CC0-1.0",
+      "nazev": "ara3d-data 1.3.0 (npm), přebalená systémová aktiva MakeHuman",
+      "poznamka": "Použijí se jen vyjmenovaná systémová aktiva MakeHuman. Komunitní položky a pohybová data CMU z balíčku se nepoužijí.",
+      "sha256": "8e1608cc39d77438dbdfc6d4d904cc2990d8f243e43277f85b9c5034263c4db1",
+      "url": "https://registry.npmjs.org/ara3d-data/-/ara3d-data-1.3.0.tgz"
+    }
+  },
+  "soubory": [
+    {
+      "archiv": "anny",
+      "bytes": 11300,
+      "cesta": "anny-0.6.2.dist-info/METADATA",
+      "sha256": "0c7bd4815016e60541992cd512ebcc981ef339428a0feb554d6cfe78e19fbbfe"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1749303,
+      "cesta": "anny/data/mpfb2/3dobjs/base.obj",
+      "sha256": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6962,
+      "cesta": "anny/data/mpfb2/LICENSE.md",
+      "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 81984,
+      "cesta": "anny/data/mpfb2/mesh_metadata/basemesh_vertex_groups.json",
+      "sha256": "8cb1417bc55ae5ec8aa99f90734e81ed5fbb556511ff6a2c00e0534b70911444"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 41038,
+      "cesta": "anny/data/mpfb2/rigs/standard/rig.game_engine.json",
+      "sha256": "a7785470d1c71316cf8c07d0f184ead52628f727dee9703e60a75a9a9f98e992"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3026778,
+      "cesta": "anny/data/mpfb2/rigs/standard/weights.game_engine.json",
+      "sha256": "9f4a773e74ce5ba08415b4f30070338e9f75bae5971b5075b10cd6b9caa58473"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1727,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-dist-decr.target.gz",
+      "sha256": "1a04a0bdcdb434f304bb831a92775e0abb3cf952b5bdb73a6ccc135cae1901cb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2499,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-dist-incr.target.gz",
+      "sha256": "c7fe9df66b8bd71a9ac323a553afaed9aeb224c11ffe1d0294376a57b9a90e36"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1939,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-point-decr.target.gz",
+      "sha256": "401c1b924ab065d0edf96103946bcb18c2897e0e1517b0d4e6324869c73efdcd"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1341,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-point-incr.target.gz",
+      "sha256": "ece2122416ff27e49ab87e2db273eac6646be85f7ad35d45c823cb25314245c0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3229,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-trans-down.target.gz",
+      "sha256": "456330713c14e1df41d9ac67b5c50e674b8fdcf8e07da6e770fcbeb1d88c4c4f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3145,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-trans-up.target.gz",
+      "sha256": "03e7e363f3bf6133ec5a9c97b0d9e661a5d9b043d9368558c1f804719f68446a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1713,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-volume-vert-down.target.gz",
+      "sha256": "12d4e660431053c28e8949138c2913aaa9b9627c1cc1fbd0a4155496e21b9dc9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2853,
+      "cesta": "anny/data/mpfb2/targets/breast/breast-volume-vert-up.target.gz",
+      "sha256": "22191c506c307ab9f2d5af9c055f490506f85e6b4505c810aee15298a4500d99"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1429,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "277a75b105c1cdae880c254eb6d8abc05c05f33eb9cc2f2e6fa346635481a094"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1031,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "3aa245f3ace4d14d6fd9c63d2208bc9aa2c1c1ba3a0637a40e731df07a707f74"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4905,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "ed82d42b9e44132a3a46d0f7ebc7230bd7b75a1793841f5c116046634218f082"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4810,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "fbb1e1264891910e7591a95c50effb741b52885c226ee4e78b38511ba675b362"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6024,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "dccd8250c54685eff602254d541052c0b6df1ef7290db7487e796514403b7ec6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1673,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "85c22a95bf8a1cb76175ba236f83460d43012c52dbf24d92f0821eb387c6c879"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1669,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "ebb5af4218c47e17fb1053ce3e473ea9f5aff6715c01e34e256c4b08dc8b08ee"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1669,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "4b5f4291e6e232951fcd29c1fdaca405a623d685eff1130d553cab0223ea379b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1337,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "c1372e3998daba02feaa011fd1f993290c3bd8ddaae2a38683ebbd6856901cf9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 987,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "7ea73bfe24104f1bcabab99a9351d4d2bd05416887dca640ba2c111a92977b4e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4866,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "76951b33b839415b18709fecbdb4b903e2694868cc87bb0a81c2a6ef5b8b4f8b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5271,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "63cb5630edd2f6658e7f437200e782dec82d2ba4003b9eecf7e6a9eff04dc919"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6279,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "3d11a2412b3fa8838c1a0e436c604337e226d7fa70d166299300d954d5b33524"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1640,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "c1bf3acd4eaa729d5f508d2abce23bcc5f5acfbd94329b9dc1eb2fa578f5f72d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1636,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "dddd7f307547a7e5a24de3adb4a7e697b87734f76891a346c8bd8752d88965d5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1636,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "6c780338676bc00e357100f4b4e723cfb6d67678428ad5ff7b6483bb74b45f9b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1562,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "acccc81e1ef050dcec1a46be851ae1aa5e195284b99ff573966aa826c3a6daff"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 987,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "71d32ee62b7ade6d523c84874c716aa9acdf8a2fcc8129aa77f5028e4a3c0eb7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4860,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "454f685e2decebac31faa545597cc078ae5ee2b90047a9892f6b7201824187fc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4817,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "b55c65e463c2a210b3cef2374515f857d9dd9cd988f66b0b66dd4c9eb706f2e7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6043,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "d4cf262c9737fb1cc94a11835c7592f8079cf103b55758270aac85eaefb845cb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1085,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "284741047988c7450f635916bcba9b99b98fa6abbabc91dffa2c30bae9a7e924"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1081,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "6b9fed0f5c414f0d3042ecc693d6947b6c1d62b5e47a3335d8f682c3783af340"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1081,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-averagemuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "e6b1c0166a3bffc3c5e29d383a0d446d8de34bea6e6b63e58891f3421f5f1971"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1375,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "03fce009e70bef0f8400e46e979ed66704023b2391b5a2850e8d4da6b17793c8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 987,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "214681ba6b7c4301b45c36fac7a5f989f3ace59736a32fa1709b61ec056bfea8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4909,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "b8445db8b4b5928c63f39c4c10d9e9cba09ddd6ee405f76929b35a3585d8ab70"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4798,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "f03ef8f875961124575fc469931924b7d5a40e9b0f7fae56968ede735d0843f2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6058,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "8824f11d5acef6215aa6c1242740aea6abeafc02a611ce9bf33cd3faf76d13cc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1753,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "df4db7b90ae77ff87148cd671f0bd371aed5148484244d4da2289b797e5ddfa8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1749,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "2c244a86364b900a287bae42a1c7b70c1101262fa55af921e610985a3faac61b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1749,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "eab91299a15db5a950eeaef2c33935101036584929dd2b69c75a472e503cecd2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1366,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "81b62e90e91fce3af55ae32b7dc8ed5b3506e827153b0b9fb150ac84c7ab850b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 983,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "09925445559bb7225371b9d152f25f0c929978894319ad1dc8480b30adb27916"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4860,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "2645710deb11ab831780d3826fc30501a30efb92a4efe1e92e3f6e59a2ac93df"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4793,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "30ff6e3484aa629a05b7d4e8478ced8bf02b581ec1a888c187e24efbad9d1e68"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6056,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "ee8eda97e1eb0d0a650fb905ed020421a92f00e93a82e799d31cc27b3b67a0e4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1792,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "75eb519b5e7df65841f6a69441ea98503a75a8f5820674220d5c77e811ce5f54"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1788,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "d88e7e38158be9d2f3799aa85e12424cc372db6e81e723de92b574a243da8c88"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1788,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "5ccce863a7186fa18f7329917a0fc0e433d8fde0cbe71495c4439a4445d9a837"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1143,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "cf994cca7aed1d01bade616bc20bda328bafbf0edca50fcbc83f234bd3f745d7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 983,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "5a9f949277a28973287389a540cc5c74785915dd0bc2158598e4756ebcc24e1c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4885,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "5675734fe89d278b4bfebcb30806cafa68d2ae89867b4f5661564485a052c638"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4807,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "0eb98f7e8db899aa52f2d0095ff2678f555183b9919038e5d5880baacda60b9e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6028,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "87bc76b4988e30a4f831ecb15f4ae7a1020eaef51f6be1d7f6558ca2b48f2645"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1566,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "ad7f50d1a213ee5a394b87efca0cf73ec01be22994b3bc3ef1e1331d72899534"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1562,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "77f78fa61cea68cbd569a25e4ab206daa5c707196ca2147c9e38eae084f53f7b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1562,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-maxmuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "2f6ed95f66060eabb9b5a15001d17e6b1de1eeaa091583ea281b28abafb6e9db"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1360,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "29101bc4e9549828d08d3b42a78c03a1f41de992f319e5517cfff02563839ba1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1163,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "0ba47626ba2e14cc773a4c2790b96b6a3e620b4b8629174aecbea4c8aac121ce"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4870,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "3f28a72e0c89d67ebaf2932168692823af263894c7c92ec0dba1b4ebd3a006f2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4804,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "46af0d8ebcaf2cd3abe889a417d59c2e6d3f224b1b5694e6cbcb902cf61b3837"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6155,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "06c2794c2b30346f03377dd51eed1a915ffe2503d75d258c7ff7acacc9152785"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1640,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "93fc7b8f2a28df02b875c6963c0ee4d8916d90d41332c13074e8a8eceb25163a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1636,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "71b015c670eb44dcb4a5efa9493de1ea3d49d7fbc0100faf5d2a70fae52e2da5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1636,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "1d1c0ee6d62ae3f1a40ddd67194e67fb730bb77e7a46b2569a00ecbb5357e0af"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1205,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "aa42f6bd3020da8dcfcb1e1141d91de85bc345954c43799d1de46539439022bf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1446,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "35e293e261ee1390b64ee7f775290ea4663a6070a588b780abd93f513238f20e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4871,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "4f7e8fed42c9ecf14f64d1f6b1e46fe20d10c878b702fb2ad793edadb38771ae"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4787,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "139be81df6ea7d15840e31855131b2daff50364ceb121a507df2bf277147ca80"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6087,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "958aef3991d81c0fe40b0279f05aef3c619553c9789eb9aa18ef4f174db57b53"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1757,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "2a14fc7904f796a0c44ef0575d023738dfb11ea4ce665723f6b3cd81742ab875"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1753,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "fc9c4fd32e1ac3e64923f22107e4b2329a0871ae7ab5f23aca5ddcb3de65765b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1753,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "ebe198585523c409449ee0bd08ee7340f737ea831aea927088b89aaf2e7e7564"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 872,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "4cdfeb3c1d0186300f119b5d1a1a745b1d3baf5bf31a9a3cec84b41bbe2a14a4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1173,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "be4d7b36646832d89c85517369fa7dbb4a038a401e22737a4e1c834383f5c64f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4582,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "dc93ea24131b5ed21cb5dda7ba487dbeb4f9a251c0cd4a6b673c8e98107a46c2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4810,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "f450d822a886f3be1f84bc2a1534e1b46c3bebc52c3275632632e13716847301"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6068,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "ab972acf987036a7c4a3f3f03be954db89d6b3750a4ee9fb5de3a6196895f527"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1819,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "2ba9b067feeaeb284483989584a4688864f0f1b9943b6c726fbe441b002bcfd8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1815,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "980b2b7f6c3a5e042736f09d70537a693f60d73e31cc2f2d91996ade101995ba"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1815,
+      "cesta": "anny/data/mpfb2/targets/breast/female-child-minmuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "0d5cad3e983e58adeddc4d2fb02f297018e7f1865d1f37841b11e6a7d6380de8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1351,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "ff16ba55e416aa88eafdfe1208c46a7ee15d57ddf19a36ac2fa93354b7d888c6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1428,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "d540606390168f2bf0b02bc2df9006d36744fa03aac5a6a2e977bad930d85410"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5279,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "a0916a319d648ff75dd6cfb19c1286f98c3da2296983604c9c6cdbe14e28f066"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5237,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "bb83e0abd1cbf731ca63916f73f58c632de46a121647e39f27183ca249dd36c0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5939,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "0f2db6742847315436b6c70f3043b879339e4db7cb1e2532d8c4edbfbf6fb0a9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4368,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "2f3be7f57ea3be591e511ac5ea4231c0cb2f31dd1380f8ae3b91a3b70b570e2c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4364,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "7ea0b85f2e8c302ba1c869d25ee1e43e729ea92a82ab1aae6279f46f2e25a4ba"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4364,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "b07af2b336274109875301e09af38826ab819b5c621ba6ea90e2811036650f9d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1578,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "159bb011ef13ceb4d3c67bd24e4ba10944396281ed63e19c1b95a902a9e70385"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1388,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "0d0aef5c159237c4d75d7f8f08b7098e6e8ce23febc876062ce47177e83f8228"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5275,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "df6a2112637c5b1712c82cc51ec374c43b01fcac5be72391e38c9a10068f09fc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5274,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "9f781388ebea1edc4c233d273ead50310f5ab7d16ebcc6a5732881b2ef7c5cd7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5941,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "871e4bb00fcdc06f0b14aa03bace2e36b2d70ff4a72a2534b5a459f0f3d4d65c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4347,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "7c0af9312b0ccf3096ea1628c9969fc80f8f7293f5156061790ad846198d6edc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4343,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "ceefb240ea825f1caa8156c651cd126d3842abae917e80f5a49d9ec052d314c5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4343,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "80b0b0efeb8f3da11604affee6b11979b623d4df469991b2d407c0826c54776c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1553,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "626f0fc3b56d041db397c076271e936faae44c255f7f74470d9297c3ff735024"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1553,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "ebb117e02b1a003566ef21b05010bd774a52eb0dfe643fcdb4a75ac4f378a77e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5356,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "4b79cc1236336a06501b8a2d03b3ddd62561bf4be306e27b7f68031656eb2f87"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5595,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "c66dce13aa81bfe97ab110b92feb0685cf33fc0255242f7087301e713195f322"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6014,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "e798cac46844f16d0b110aa7a17ca7fdd1a4f4dc0e66788fe5c47ce62cbb6dda"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2148,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "47705beda62f84438a635135c2e7f61b9c889cbba3004a53a8c84c374111e219"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2144,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "e1400b8afe1ffdec2e787e28dd72a925ec6d6bf718be074dfe7273723f942538"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2144,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-averagemuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "e22bb2b6f8fcd3cee19e1299b9838b509b418ca7d12c39d37168bcc890e31327"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1270,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "400cae0930a96a5121b45d76f89bbe446007617c31da156f86053189320bba08"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1906,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "fa8e66ff0c552ba20466096bd8c7bf79a7781adb95e9e188c1d982e091987ed6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5272,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "70c10d76633a7d581e546b0da707807a78c47a76c6886e1fc7c23b49865e20be"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5371,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "2892cbb88608395f42a24e31bbcd79c72942d29dd0f2699b723f282ded94dcf0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5938,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "93aab356f2e554bb25ec59c5396a50132b2170674ab8641269394436107449cc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1916,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "12ee862230369e15d334d38ce7e3e1412268705c2fd7af8cdda4d475825bd70c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1912,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "9b7c7b39d2e2f9e3a4953259cceca6f3bd590349d7abb575438cccc622ee9a10"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1912,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "008fef15d44cc3ae260fe75bf098b8d06a59ec96335f716f170ab5a01f69c09a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5284,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "c620e6639f8a91dccff17af220d3ccee7d7aaa66ed1adde07fa26a206e434a30"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1946,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "a134ec3fcc602d2f21670218d3e3b8c7911973bd7cde6f8531e9188d3b8954f7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5346,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "0119d3e3a03a8d3f268175ecefba6c8c946fda1b23b48a9423546f52599c64dd"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5280,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "db045dade35a7cb79e43444ce5cd5975b66ba4ddf59ee748565e362126a1762d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5994,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "9a26bf2475215bcc401bef46c7ade71eaea7843a72439be03beededf49ff39a8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4336,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "0ba7ca8e9371c6217e75d2c832b89597cda65bd2ff67d2e9b13e27f6f434f8e0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4332,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "8a980a36cb7d64b211ea3a16a25b6e506e75221abc4a893700f019c57eebb44c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4332,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "89d8d06bfbe26a37232fbbeb985389d3d496f15e27ca59f39759b1824a21bf2f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1151,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "efa0ba18a04b499d7c5b278227e8a9232907167ad852ad2fe71d9030b83a6d8e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1998,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "7cee80077e46912d8e48d0ad89663793ca801332fdf413c9086d1cec5f0674cc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5304,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "74a08e22cb60a2be49fe6f573155fa0605e4b0cc363e49e46343bf083f9c11b0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5254,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "2f11c48fdcc0b85f83a912138f9f3095c8f7ba4eac1d54de11b8a252ea50c23e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 6171,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "742572df34d4b39b063be0ce9827b10f8c273d876a336e36e71867d02d1e28ca"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1063,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "aeda389d3e46a657547b33618eaadf748c035fde178caaf618d0b2a8c50817a3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1059,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "0e4f3c6692ccb12bc6564c27518fad4ff841ca807587755457086b75436707ce"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1059,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-maxmuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "6ff04059f5fa32316d73904acd4928d0933ced58a46138c4de2633c9f8570aec"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1267,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "d6984a300816ddaac5df4bcc390ff5cc64cf36278cf9df3a802a47130ea4c798"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1501,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "e10beb86db9b0d30e02b695cc7900526287c11c610cf2714c1985cad2c4c10fa"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5254,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "d5f31a763797dc1249c56a21845614bfe82e3da98da3cac6eff1dfb501bd27c5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5223,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "5e80dc156974a26cecd959bf329e4a7bcbe3546252466d8c96f0261b82b74216"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4776,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "3044427d11acefeb1a969cb76bfeffa6e9c42951889865081ab31d3400618036"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4340,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "9dfc36bd5ef98f5bbdd2aa24fc8ec1305c58731c822b0a2a37e81c1257dcc00e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4336,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "be1bb5248b8fe3bb6524762115e7cf84efbdbbe94464aa153dfde6661f9cddee"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4336,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "46018b69ea3961bb6df3aefb4428c2f977e2d549de85a8469622908694164251"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3228,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "a0bc2291a53e13fa33942bf87e89e31e28acfb3c578183a6507d3d87143a2688"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3217,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "ae34538bdcfc22aa16e9d84369cad22e2e119c067e7eea524e5594d2f5e16443"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5759,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "0b2a3e69a751ca064916019b73038c1ec48ac0df45dd0d18af29e8654048790a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5103,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "b6318c20bc006b73dd28bd0075e6d978e3c9e8df0631ddd4d5f6dc4540bbd241"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5202,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "5c7deb2b0dbeed8719c0d3519a3b2c89d446ca2eca46ab4a147cb9c76b363cda"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3975,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "c8e9736bd672efc8d73ab2bcb39965d73363d50e5af33d62a66c6407a54e7c71"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3971,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "8a8f9912625d8bee9c1f7dbeabb123a65ba461c428eef39b65ff1192b9dabd83"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3971,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "29b1f7d5106da084ab29033e1ebaff454d4bbc10fd1cd2abc21b47e6f7046626"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1479,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "0b8463374b70990df89b68f0756ee30aea316159c821a5ec55c590d9337e6a75"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1096,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "3e80d428c9650e94eb242c8c942f50791de7a840c2c43866eb2b0c8ecf2b9d1b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 114510,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "1f6608ced3b970e01fc13903687670e33c0109c82bd949b6f6b1da7da0a0a834"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4314,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "f5ed0a432d2a8dc85f85e160c9d942d10579b43cc234bcfc02ed4b5da39b56df"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4936,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "76469161b610119e1ded1fd7b597406d093627eb03b72589444df971153d314e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2418,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "e56b87382a63b8839214cb3d9fa5c01c84d615e5f5f76a7156d132c5212458be"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2414,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "ff251a8be4431f4af1a88b209c79dbc45374969ac8f5a630237234b268f10a43"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2414,
+      "cesta": "anny/data/mpfb2/targets/breast/female-old-minmuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "ecc16f748f6ff57647d3ffe223f344ed27782ce75d2b5fbc199f37c946468ebc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1704,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "191df6919b8a270c68a0bbae1bb458d928de830bbdffa3e8be8ba2b905c90d05"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1971,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "1df6632627a0a90fb6aefc44ab9f35947068899286cbbffecd1d83e611f67f56"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4830,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "70e67e082034a80cb6a88abac95d6e11d305f769c98f2d70374dea97fa98c604"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4899,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "f26e8384f3eb903fcbdaf16321fa09cf419045dc5fe484693781c2e06f25a005"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5940,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "4e45dc1ef735904761f2190589ccae86fc81d832fb3fffd78b9687565ffcf9de"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3226,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "d891d82f4514e72f7d5691d8c83b934a195006ecd7b37954158b7b5fd9fb0804"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3222,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "a1eb67777d7050d7a9a294db0d71626e225132e5954dad92329c779865b0a164"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3222,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "9f5b6ee302e658bd0e4346e4be72cd0a4859d78b0800f0a8b710b9fa1dc6b595"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1707,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "5128140bb7d7becacec5cfad9c7c282a2916d5ba7b0759192e383edde5abd215"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2016,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "1ddb66a0ff888481004ecbb091e57f8b09e14a27f4ba172a03fad51c14e8f65f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4833,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "3e2eb9133eb4db59e558703c7acbdf8cb02594c6dec5f35225a30479c997e2c7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4844,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "ce220adb51a64e42b41a3bf57f1d6ce44fa10826ccabe05f381f6c626e10157e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5639,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "37679b24c5dde50027095af56395352cb271251f5d6b456c860556049e8ce078"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3181,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "0e23567201f2937c210f5a33f029bbf0247d8badd322bed1ffc6c6e31ac7e4a3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3177,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "8c419a8b2432d95f42330ab6c0067715351af9b6973c0daface7dc8f437d3428"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3177,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "eec1bd5f6a6f535bc6879f8e59488f36eb47e18846692253473033dc956f8365"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1259,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "fa2f62042a43d4b93558cde9946a4b2c33bf14f3edcab0db9c8a27925c52495a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2038,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "8769d03cef349c1f65cc8b41bf901889b380b3e9759a88600cdfc6a759894784"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4858,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "31b4dcc0df8fde6e11199e50fac9e0b52155c204fdd5efd74be276fc982fb2c4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4864,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "94019ebbeffcd12a6977734c61748fec5c87adc7bd52943aaeccdbd0639312b7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5640,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "622a5e90e16e9049e6d02d8b26506c157ab7cb9c44af2a3ff4172551c6d8b6b1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3619,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "f7062509f91c066071f0e79f85fccd4c925f8a8b7007641aa2fe8107f2c16ef4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3742,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "f94b534aacf26d6777de001db146ba7d21d390537fa03eaaba5e0c9d3aa78c3f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3795,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-averagemuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "c73ebafd469b058538b955190ef3c31b1b2ea578eaf468f04983fbf594fbae63"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1710,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "04a0f8ad25e072d17e7b7620b76274dc0a6e0cf0ed2bf8ecf1f031c5bf144e74"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1958,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "96bc2ddaad0b3a8e44b31661d0d129337cb9285caccb8898d7bf14323b58b344"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4864,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "86325b43d5789f33cfeb653d79eb011159c616455875dd76a80b0117a0b2a8b6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4847,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "548685d322e0e1affd8b5c2f8c79205caab9c6fa5b0923237ac09804280c5ffe"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5626,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "68695cc559fa320f25deb16d22340889e353a9795182b00d5c78e8e12825fb9b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3592,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "7c23f7506490ff0749c2950a2c853b794d5a4db84f1808ae31be1373e3417a0f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3588,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "df298ab046fa171a74c05fb9029ce25173ba45e936e444512a9fe11b49535582"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3568,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "b557a973aee4f4755722798a84752df7b6a213297bae1a50a0965dde25a1d981"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1686,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "0278a01d13ec4a0b90be867bb1bcd744752407ad91a1c671ec27071b48db0758"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1941,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "11921817882d80fab987279baff11fd7dee7c2f587025272d0ba37c5f7326940"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4847,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "85d0f75db6f3224a9ae06da6e0b4c263de6e024547a5b9be3a76df5c7aced5a4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4599,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "e50901dcd9e47bc37975d4265a9db2486df1dfa779f2973e89c2dbd0425dccf6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5927,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "d1911a9f04a4368d5531e0b1308592247fad7fae12ef44202cb9416d914713c8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3795,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "5d8840e403f8d0db208469dfbd1d131781df201bd37f8eb47fc5b2a9ee1ad1d4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3728,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "91402c2d134d624ad408bef32af3c78a9c9e85f31e7942ca4e0e62b159d9d79f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3852,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "c9612bfe5ee8a1d2ce4ad9528ab8a2f6714c5f5357f559aff44dcfb48d061d1e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1255,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "011b744bcd7aecdf7f613a0b9d0ea923f3010be45b34ce946282ed0411834c0f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1987,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "9559a395c4ba54648288b7d26273e5d06c6a0626f0c1f25f9da843d60dc3c972"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4853,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "45cfb863107fd7ef30af2e86a965c19d86dc27d76121cf4cc1487d3ab15d96e4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4847,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "d0c438b3c699ba692fdebf511a90f711425967eb1bf033a4a503df420ca154f3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5955,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "2137465cf25485d6612727597cbbf9b25e9299798b4f80cf18a42f3358b5c9c0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3670,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "9463dd80bb7cf376fc9bbcc9b65e641332da8a8a1d40faa42096959c150c9153"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3753,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "8c174ea5a1080a5dae2c384747fdd01676091a09256ba60822fe3d8e117a4101"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3819,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-maxmuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "818123e15eef150978c91e4ec30d164482f0cc585542d4d77a8355acd608de73"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1798,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-averagecup-maxfirmness.target.gz",
+      "sha256": "e181a4ebe3cfe41fb58381050d908b18fa6e6a7dc9eae5ce31b01918fe755826"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1953,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-averagecup-minfirmness.target.gz",
+      "sha256": "db596d5bd45b4a0fc4d637df1d815d514b29c56a4bcd8aed30eb87a331322f44"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4826,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-maxcup-averagefirmness.target.gz",
+      "sha256": "7baf8b2512208ba77aca20549eb3443ed9dc476ed2fe8870dfc4c23bf04eeba5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4838,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-maxcup-maxfirmness.target.gz",
+      "sha256": "4007de54f00015a119eff97eff21873116877c5e656670153d535256a8d0fabf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5924,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-maxcup-minfirmness.target.gz",
+      "sha256": "d65090d5cfabb1eb1028b11c55e440aa45c047364c45ffb25bd70eeb439a4448"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3480,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-mincup-averagefirmness.target.gz",
+      "sha256": "f059ed6f7594cfc3f492f1a5ead9a7e4ecb48eb91f042e51d19db9245787211d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3476,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-mincup-maxfirmness.target.gz",
+      "sha256": "e2adfd068416ee816183aefdc890cae783402569f407f13c348074fabc2fcc39"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3476,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-averageweight-mincup-minfirmness.target.gz",
+      "sha256": "efd87ef13b374a4efdcfe793e99ae9b50ee3c79f4a06f852e4fb20f29b505514"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3067,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-averagecup-maxfirmness.target.gz",
+      "sha256": "a4f734f6e89c6cf28a831b52dd321e8cf3afbbbdf0195e5a86422643fbf89a26"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3098,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-averagecup-minfirmness.target.gz",
+      "sha256": "522ac9b25ed63d0819d6cfea0207164bfdb0e5b841db185e01563499888dbb4e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5666,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-maxcup-averagefirmness.target.gz",
+      "sha256": "3b81830287d24ebf793bc6ec9e0b01819b5ad84a844fbee6d6a6ffe9bf4525d6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4880,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-maxcup-maxfirmness.target.gz",
+      "sha256": "4bec7c9a14b5b5caa0c17c12d451b1bcd78c6c1bf052ad60b9809d8fc9c4d7bf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 7027,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-maxcup-minfirmness.target.gz",
+      "sha256": "3d157eaf4e6709ae5c7adcd5371476f3201d73efd49d9ec1626d170bee25a172"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3670,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-mincup-averagefirmness.target.gz",
+      "sha256": "0c6f6337eac665bfacb33dd6762f58051bc5aeb9474f605dcac2356975a549af"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3700,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-mincup-maxfirmness.target.gz",
+      "sha256": "b74aaf25f6887fcc79f868d047f3b731092c424c4fdaf4c5077fcb0e2c3d2308"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3639,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-maxweight-mincup-minfirmness.target.gz",
+      "sha256": "f169da17bf2940a319272c67cf956c0beb07becd85bf8a3c44c7b6fe39b2ff63"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1255,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-averagecup-maxfirmness.target.gz",
+      "sha256": "effccced1cd57b9da3151aa3305e5fc9db8cd6dfafc5f4e0065f8a49041c1882"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 2034,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-averagecup-minfirmness.target.gz",
+      "sha256": "7842c20d5dba8e537db14f93678f77214a5537be33839ef1bb7908d5a4d2eead"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4868,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-maxcup-averagefirmness.target.gz",
+      "sha256": "9164512d1a005e94d1ca3ecf1b1fd4880b960dcdf1b198b71982b42ed3ce3ae3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4836,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-maxcup-maxfirmness.target.gz",
+      "sha256": "98a870da165e25a0e6fbec792c171538d8403a3cce8809cf6eae571fe85e762c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 5939,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-maxcup-minfirmness.target.gz",
+      "sha256": "53def7c8ae35003b281ffb75f25dcce4d4ad13c9e50e135f9fbf7670b35e7911"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3597,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-mincup-averagefirmness.target.gz",
+      "sha256": "a7dd130d9f560b807cb671dbccccce900f3bad56712627616568a16f7506d3cf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3850,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-mincup-maxfirmness.target.gz",
+      "sha256": "21cd83a82ace8fe22a1e768be11c4b4a3def9ed5c28a66f4d25f2dd8ca3c28bb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3672,
+      "cesta": "anny/data/mpfb2/targets/breast/female-young-minmuscle-minweight-mincup-minfirmness.target.gz",
+      "sha256": "e1c6b4977899d261f1c4083bd0d4042029e37c9b6975c0bb9769ab919535a3f1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 231,
+      "cesta": "anny/data/mpfb2/targets/breast/nipple-point-decr.target.gz",
+      "sha256": "dc29d46f34c3b78069e286e68c3423499402ba8c4645db8721b6413f27623c3a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 243,
+      "cesta": "anny/data/mpfb2/targets/breast/nipple-point-incr.target.gz",
+      "sha256": "8767840e322a11278a6a8474ee0da9330788d0218e111a744f6c2747f901e679"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 1058,
+      "cesta": "anny/data/mpfb2/targets/breast/nipple-size-decr.target.gz",
+      "sha256": "2fe6078016390e778bb127ff4a0c4a028f68a4a40bb244319615a2eb506b694b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 261,
+      "cesta": "anny/data/mpfb2/targets/breast/nipple-size-incr.target.gz",
+      "sha256": "17669635b3c984f942d17be198a6f1ba994728ac8864e3f23c7b4652d223f524"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 153673,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-female-baby.target.gz",
+      "sha256": "599de515efcd75069fe5186621c489d630c0a2d91a46ba1cc97966f98aae271e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 140780,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-female-child.target.gz",
+      "sha256": "71478670a8285dc6469e10e74e4746c75fef0592190e4eb3a63130178e4fd865"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 125676,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-female-old.target.gz",
+      "sha256": "a097b300928d3be97f30b6182cb252c2de09433cb3a571de890952a1d25d3f18"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123654,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-female-young.target.gz",
+      "sha256": "1147ae55ecb0f66bade3f45176b3af187e265878322db172ad1090e9f3108e84"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 153573,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-male-baby.target.gz",
+      "sha256": "e1000bed670bad91be11a6bbd3783975b3e9303ce85852635a5964078d52e339"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 135693,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-male-child.target.gz",
+      "sha256": "578c3aad252de0868da7445d095f5acd8925b182c80812154065a37687c29b72"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 127252,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-male-old.target.gz",
+      "sha256": "fb3477ab3c05d6ea421d82717c3df89ff23f926d1e5148092e30c0efe2ea96de"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132860,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/african-male-young.target.gz",
+      "sha256": "05ed84d6df36e788cdfa8da0be15376850524b960cf2f17f3e592b9cf7d21c85"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 153644,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-female-baby.target.gz",
+      "sha256": "4edf83ee2a3c103fce63756e1ed24571841d40dc2dc1bfbc6213e2e93d14003a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 144489,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-female-child.target.gz",
+      "sha256": "3791c73a4a0e05e475d88341ce32f29a6eeefb054217e900497a1723e89bf70d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 135183,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-female-old.target.gz",
+      "sha256": "b32b6d492ebf48cb26e11bf73bf979ba946316bf9e9f2ba291e0267a2846e3cf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 135687,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-female-young.target.gz",
+      "sha256": "ee17da733288434e5b6fa120497f1fa6e72bf7faad5d694b0431d7275139170d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 153662,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-male-baby.target.gz",
+      "sha256": "1cf994fc7a23aa2ab369aa3dcb1a48b36f7db6c46f47e72558907b1d3f76e2b9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 140790,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-male-child.target.gz",
+      "sha256": "f2a9d1ba67aa79b613ff4ce245787b1ff2c7420f34d63bc7cfb5df2950b623e2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130281,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-male-old.target.gz",
+      "sha256": "8f931e96529904375a442c77be0c31d60ace6c0461645ed7ab1a43a3c378a247"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130005,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/asian-male-young.target.gz",
+      "sha256": "0928ed8b9f08f60afb9884cf9e9f33a939ed3a85d7f136de9ccc88a76981d6d7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 153652,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-female-baby.target.gz",
+      "sha256": "400eecd4da943ce1018e0bd008d46249f7f1aca1280737d13fe13bc4ef819fcc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142183,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-female-child.target.gz",
+      "sha256": "ad1ce6b7955e4d610b75648ebdcc456cc8aa7e9e46af399f65265164ea39c844"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 116944,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-female-old.target.gz",
+      "sha256": "2f2e27968953da08ab3bb048ce178e2936e32856f65f397968499567d3afd08f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 127369,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-female-young.target.gz",
+      "sha256": "e9d6212373ac5f1e2c596fa145e363385f4d169c3c6c88ede3bab93b681af041"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 153631,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-male-baby.target.gz",
+      "sha256": "b8806d6636653b72da0514321f939061d224d90237c6bf758e4198daef805abb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 137652,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-male-child.target.gz",
+      "sha256": "18188350f6cfca20725f4057ba207ac5c7c759bfcc5badb212edabfd8563a544"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 112944,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-male-old.target.gz",
+      "sha256": "123cb7758c86aa2aa71d80ea0c8f5f4b3e96f394180edc1682e34720c4949df6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 127922,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/caucasian-male-young.target.gz",
+      "sha256": "ffe69537e53148edff2776204ba48cf3bf1f3cbc72966592c8a562ab80b07333"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130648,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "2d4dea2c17c887a29795c14279a803cd5341c7408375543fdb9ce4b556af20e1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123409,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "ff3f432c3131a2764de5a9e32d7ef6594664da38104f07565e8ac58cd85aa6b6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130644,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "8e705c020db0f3455e09f6afd4a135c581958799f22ba62cf6f35d42184bca39"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123405,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "374db2660cab67edd7a81c5dd0c4252b38fb9b4b6afbb73d2263e3ea548d6e6e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130644,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "a92c6e7942cb9a3ce186cf1d43213fccfe31a440434881ae8e87610b3901b44c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123405,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "c867e0a44d6c8e73b920b260360426b5de514400fa8636225e364c82dc0ec78f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130644,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "80368a0e275cb55cfc2cb9147bfec120abd394b8cd214ff7f0c087e8e6b8d413"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123405,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "f2323730d7001ce8a2b4c1f8feba0ce0d80ba6d29528b0fe95562ca0d9e5039d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130640,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "a83aef0090a9d83671c7444e88b4395e4d408bc15d81da9a3433faca5b53e57b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123401,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "3f5f7559addf2549e2a42338919268c035d8d5af52600170826cac092c6cf89c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130640,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "6ee0e4044bfde1a6910c90c0411c920b06e8113f5a80b03741e04170eaf17885"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123401,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "f71ec5367afc3ecc3a474d3d03b0ebeb6b9ee72344cfaa8780e589f7149bb761"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130644,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "5271b100c920d47249eb2f564a1a03d70b61b9e562d9f24fc64f758ccb1c0754"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123405,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "6685e68c630468046202d8049504eed689ec8248ead6ef65aaa43723bf7a950c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130640,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "778db1ae47ed047168746812002d4c01add36d42da8c592e592bd6fef8d7524b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123401,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "b7fcc933ef3bdc063f91bb2b63172d7c41a8f1ae238887c006aeb16099fa41ec"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130640,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "ee8ca8a10f4d46141c3a1ddd77f7c2457ebb64cc9ef29a24e5d4bfa02996e4bf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123535,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-baby-minmuscle-minweight-minheight.target.gz",
+      "sha256": "996fbb2af52c07c0fe1c4f24b0bc312c4420e4f98e571622b172a4460166e138"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142534,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "11d87052b76854e59d456711e620b199e1aecbe724869b919903fe5397c8c81c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132373,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "4b857c4c576d3453b91d346e90ad5d28403e17e464de5622947c864760d3451f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142530,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "d972a664dbe70e5a9dcd262660dc649bdd080584648142b1d847bcb769130af4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132369,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "7f1af39c37bb0842ab29cd932e8741b10befd21ac3d18784c81e305142a5b3b2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142530,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "8d6ca4bf51e7dd8936a6faad876c337fa7e337d7147009ff7ec204053317cf73"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132369,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "25b42c030e0094ad135bfa5087a123cd905f5f2c4202abfe3ca93f2adf38cb0a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142530,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "53a56d7250e7e5cd805fe00c898a0926fb19dd2a69b5deec87461f45857c30d5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132369,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "15792c6efc96c475dfa09de050fbd78e8b6b597bc88be9d948e3fbdaaefcabbb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142526,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "e2ade51f7503843805ee5573cc0288a5d6ac4a86c30ff92e9a621fe00971dc8b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132365,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "5a6c439dda95e551481c98a6c448df7cb888bc49ca6709846d8c0a72acdc2aec"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142526,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "e485fd335abcd25171671e1a74c01ce47943ae1d3081df04733add8b29cc516b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132365,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "112330f4aa80479f02b8bd722bfadb293a7efba311556053d1fc711506d12fa4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142530,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "0ca4e7094f33b6b01b35c423baeba7c58700665d43ac52afb6b9c7d05e5f4883"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132369,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "8e434ced4aada4497da4e284bdfc64adf92353d1ae7637db3954fc5f0171742e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142526,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "cf9514c1313f2d62da27d4cf2304554d55b25182ba1fe2b23febec13216d4245"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132365,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "d7a6e36b0a3008b9dfae030ec33481a8de0bc409f2c1abde5d9b88b8ac86190a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142526,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "56959c0dd3a5993cecb51355f965e582cee86c5d99611371d8ccb13eabf40309"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132364,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-child-minmuscle-minweight-minheight.target.gz",
+      "sha256": "3bf31a4d234a909731b863983f5d8f729e6438e033384c320f4a9491048a1dc4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 145633,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "4fd925a528f349cdc1f4bade8163b487c1ed940e4d6e5f127fb0749398a78af0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132248,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "31c678faff860afeb92215d2d8d77d6a159a21aaa138fe490ff25404431d07b5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "bffb7237df227e0b56f976f52ed72f20fcf1b7851ee047b0764c9478d87ab934"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132244,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "7caa26d838d0f99634e24cbb926d9d48dbb0d8f9d7d52f67ab7bf11d76fd4854"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "06445b9553d5e6bd67f7a57d821e289b56ab99ee997bc8ee8a91d0d74aaba7da"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132244,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "df0a9faa344d98ace46c1ccf0750f6b26f4c48d5f7d7b9dd5687a7d9ce8c7f70"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "eda858d8c3f767e47ce05176c0b63db5818996c99f5c2a73f708a066d8c925a6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132244,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "5a054dd64253b4728f5be687b09db6d35241a246203adb947985cedd9396b25b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "8ef2e31cbf0fc7bdd1381a0849b93d88b87a65b8984a2eeaf7266ece32e69081"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 10696,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "51cc10f880d6da949cf1a59c283ca84adb4a8b6d802bd47d920bf898f4d0cdd6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "f448618eb08dcd248f7fcba25ddf7b8683d9b87748cb9236a7ef3265c471c71f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132240,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "a2c0bd314c32f07db0d5f94d51f780ed84385f04689e77e37e06129acf9e9675"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "cce5bc968600ea851e64d92aa0d78d4aaf5c9c3dc7163033fcaebc65ddec7239"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132244,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "0192941f0df41b08379130b3ad3465b54627691e425026a3f65be6a8ec66713b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "9ed19195334063275b7639fa23ce8fa086552a6d9dcb908d7cef021985272d0c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132201,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "c7deddc999954ee44fd7c22f32f8d271acf928632f016489058f943aa9886082"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "17520460dbccd9f0dd06bf319e2d4fc9cccaa1d33e723a8c9f39b7638072aaa6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132211,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-old-minmuscle-minweight-minheight.target.gz",
+      "sha256": "81110fb496cb9eb01b06bf580f23ba4ffe077aa0f8900c0677478258fb291e0f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147118,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "fd692c1dc10a8b1d791436bb034e1f1cfcb18bee722e9f5df07656553dec4116"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132375,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "74ac00a058c43d5779169897234ed90cf3570ece15b13f1497afee68527c2504"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147114,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "e7044b94d96c72d0bc14246abb047390469d6dd9a5fc14dad2019eb0a148d4a2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132371,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "7e61a8da871702409753fba7844f121ae45dd61860eddafcb1622a49506dfba9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147114,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "612c1a87fde1eceb4a7b184409d743315ee94a7f3bbb7b6e9a16c8aa0ee0cf04"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132371,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "3962aa0cabfa8eddd9df0208110a206c91741e8a7409c6bd622c7064f720e497"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147114,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "d7f9ca0ffdce402b9790e1f723a382d4a3d5f46f95451e4b9b5cd1163b145082"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132371,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "2154a9eff983c18ae49e26cf4a91b48441da2a372626c1bcbb0d679d518570b7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "3c7d683241bf1c5046d7004c79d6595d77f92df154a0a1a720bb2edb2fded857"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132457,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "5f95f121f2749156c903cc46357dac5b78d796f5179f35f4d3c74ed4e8b39f19"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "f11f23a7870455f7932e51a93966249f3e5851c540f0bb5d7400a4f6a5acdd2d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "ec4fa864baa1c0f3eae3ff260afaf32f9082d1d474ed2db2e508fcb6abd8e836"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147114,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "1ea8ebac38d351edb9aa28fe1ee2e6269c2635a9cd1ff73c74c116f495e3378a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132371,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "7fc14647ee0734950b2354ddc9372fc67b520daa9823ec570cca71914192e791"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "2afd86dcf44a73994ceaea91e80e4079dfb657f43d25e03d7ee8f021ecbbd707"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "68553d7bd20926dff9890771659d8da0ad6b64389643952915e10992f057ae75"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "b3ce327a81c06e1cbf73ca740ba92b9598be27ce3d238c4b445ad2c51a1f1a64"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132366,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/female-young-minmuscle-minweight-minheight.target.gz",
+      "sha256": "fb0791ebb07604d7dc79baaec4d58476bfc9c62651cc995cbeb3b520e6f44f49"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130646,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "22f954e6ddf62f4c1b1647044ebb0af4745e55acdc3815b8df68f9a8ef100f7e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123407,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "59ec38c0208e8d60a36738334882b16912ddd4fc8dc7b0dc18380e4ea355ca46"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130642,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "5a5513ab8ea01b4f234e1595008b8d7325e27a08aab08261647b196327487d1b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123403,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "6df50dc6a6c65d42f0af882c940810b862ccbedd4479d55aee4e827894b231b8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130642,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "2db348526f3997de0172c1c2d684dc6dd8f56914ab7a41fc46395bb7a998e6ef"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123403,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "1550804676600414572d9f0daab74516021bd486a435a35ad538bcb8d592ca86"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130642,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "9057595d6bc525e220f23aa54f65592e898732a892ce9c96c407bff59e28f108"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123403,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "15b0be44c223bda8c4bc69d56bc1376453689158936413dcca9a59dc9341eb58"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130638,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "fab949e5c6b8f1f14a03e0b4382b0c6bf27aa9318de8f3bdd68f210215751068"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123399,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "58bb2e91267c4083fe43efd946c762bc5b95b170ff32c23159e0ec8c71c9f5df"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130638,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "7384860471267ed3013e4a50026dec5bd0bf338a34c53c95247dcf2568ed2aba"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123399,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "2945512690003ced009c0b4033e0099f4a76505a20e73bd205ecedd8a0405835"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130642,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "508578c674485654940cf770183e51022e917a3221a6c411e1da1eddd137235f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123403,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "8713f74473f7e978e60e8c9cdfe92390ae61316ba86c51857eee5693962d41b7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130638,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "5bb2226ea80887f0a1405ce0ce8218849a4f3fba292f7517d7207f310643c273"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123399,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "8b314a718d84b9aa8d9c3a2f52448197d18199d8b0ad4154b2f7ec4ca06b27a2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 130638,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "2bc82d3c23ba758a1c7b66554b24b96fd74f613ff2613fe1b9a82b3f61d72039"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 123368,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-baby-minmuscle-minweight-minheight.target.gz",
+      "sha256": "d9667b06390d8c7746c51dd122e1dd4bc155c3cb772d7766c50f37a27eb6a836"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142532,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "afa27cc7b070e7d17f83c2bd3c31fd9f985bb5604bc8a9e16ee87e14ef3da781"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132371,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "dab11d7e290633eac9fefa52c738fe29f055474a3938bb1da50e9e47e1a30599"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142528,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "a3b57fb78008a080391b20cdaae99f281e05385838c1378b694d97260590a300"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "c716dc6fcccc313f9a96a59eb7a9e27da1f1ce6cc5b1a70b91723bba02279f84"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142528,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "dd684daa7998fbb43dc73035b6d7b89a5edb9e461b9a32c2f0b433d105b7e0ca"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "91a6e894a899619ded8ed23ed46d44535572255c721ee8435cdf938c96205d81"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142528,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "10ad656121427c8e5d8af1c89766aa401a05be083556c39525abb01349ab9488"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "7e9cafd1eeff8deb70e37d9090c1cb5fa4be11c2026138e7a7b09c4c9eb048c2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142524,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "0c1ad53972bed79283bb6a94cb8f827bd1dfb3d064e00ce063279b081ef920ec"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132363,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "819f9097e092800c5af129c589d8150c3f1a416ce8ae3d1a06450b95009f597e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142524,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "c664efd6ac91707661d174f366a579dde616a4ee7e6b1b71fa33f24d938a5ed6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132363,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "b4cc7e9ad389ac1bbd9020bfd69d17c61872226a5817f5c02ac842a283294ef9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142528,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "06bd293f3b76963ab13eaf9f7b7f381f89dd21c0babcad98004485adf5164a96"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "a9d0b10e4093533bbd77c777005ccc6406fa18820403d8755544f21b352fc192"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142524,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "01ec6865ce5527b9fd840f7a4dcc8aa74adb4cdc842d459ce5c7776920575e3c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132363,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "c44ef0a5d9a6cf6678761d7487f2ab54cc5c9294938ca1f1efd4792398f53a55"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 142524,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "5ab81b2335dee8926ed2af7b311cc0b67a23b3134f60eec82afac97e800d8272"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132367,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-child-minmuscle-minweight-minheight.target.gz",
+      "sha256": "0033750b8ec35f292a5beecea9c4329193957a4579f1af1ee0d75772a367f715"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147114,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "c522d7c8595c9c3f1ef21ec9c087f060c13f12c54c616d482e5da3296dca02b8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132469,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "4d218544db9bf485b3c7290086960d8f4987f9142fb95968d454d5e38cbb3c0c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "e4dacc999dfc4047dd29d18f78cd7889abcafe8a114ead0187bb29a76fe87c01"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132465,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "2b0509d9f67248cb5f45bcbf31b2dfe85541441270f89bf90717a00322569010"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "8859acd59fea16a79a28f6a65511217a95a5b383a97aeb1c872fdd293ee97343"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132465,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "446fff75760451fb03867c17b42fc9b3c530879c3fed21068c7294e3796d5733"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "8de399aac5578568f214628e26e23c899f11c629a10dbca462fa515ea0499c9d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132465,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "d98af54859846b512f6a40581b03d0f218a6a23df1dd1656674830e679e19151"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147106,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "369b48f241b11a6d5007023107c6815649f12bb0bba8a54d9de930453966fe72"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 3429,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "ffc8d86c3705fa768841a13caee845e8110a9f38078e6cf8e6268ebabc4de568"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147106,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "b7c0865144beff2a54685433ef22124ba58763deeb41d65fe80228194bb5059f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132461,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "8fed7b63e2c498b296b27307ff8ac5be198c88c18abcb4c17ada552f4821d90d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147110,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "f100cad697be039b1f3027b7649c5f1a8795693a2ebd3d8ab58b63b89d1edfe2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132465,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "b97f0afda59714d6f7c1c236edad949d39d92fd46903444b0d866a2149e95fcf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147106,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "196abb3cff864443e676ee930450a4e2ebe3dc75a17dfeac88ff3d551dc095c7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132440,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "196d50df2ca948ba50ed2cbf454073b0e9401a7100fd271c73f9e1bf4ecf6c21"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147106,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "3d85f8bfbf04bdae77ea332bf3f2ed683aa4fd774a148669024d70a4aee5aec3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132461,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-old-minmuscle-minweight-minheight.target.gz",
+      "sha256": "94a74f1475d05593479a9bc3c5564cb9529cc69512db945bb7182a20ec83bb13"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147116,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-averagemuscle-averageweight-maxheight.target.gz",
+      "sha256": "d9cfea6360e29628fdcaeb1991ba1fb11f64e4ae5067cd7d0ebc494e393d83e5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132476,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-averagemuscle-averageweight-minheight.target.gz",
+      "sha256": "8d62bfc00708e12589d4c59204cb75cd529c49f3c7c48930ce14361c1237c268"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-averagemuscle-maxweight-maxheight.target.gz",
+      "sha256": "b606aefb157a0732da16ce7326f9c987ab0b2defbee113710ca3c0015015ee7e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132472,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-averagemuscle-maxweight-minheight.target.gz",
+      "sha256": "d242324b7d1fb938e7bfe2c628a33084dbc0183bca5bfa0a65a98a687391d6e0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-averagemuscle-minweight-maxheight.target.gz",
+      "sha256": "361f80104cf63d28c35465452b6bfca6ec9fe7888d7593a1b432ceb681c5dd99"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132472,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-averagemuscle-minweight-minheight.target.gz",
+      "sha256": "5b9079815ccf6cb15fecd3b2a1bd88a7853f62ae86afaa3fb84f8623ede33254"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-maxmuscle-averageweight-maxheight.target.gz",
+      "sha256": "76258b59bd6d0230f012054bf8d7c1294e57cb5fdb4ebeae3dbcfd974b0e6ed4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132472,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-maxmuscle-averageweight-minheight.target.gz",
+      "sha256": "686698c4faa68561c0cfeae01a9d7e56e16ca93c0995f16e8be32eca522bb815"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-maxmuscle-maxweight-maxheight.target.gz",
+      "sha256": "ea4997a07594db525823be61fb344c79f95e5f5ee7af94c8e1e9d486fd89a9a8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132391,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-maxmuscle-maxweight-minheight.target.gz",
+      "sha256": "56417c4fa571a60a9dc6cc4debe343defce39a796dbe534159083165ff53acaa"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-maxmuscle-minweight-maxheight.target.gz",
+      "sha256": "21d42eeea3cb2bc1db61fd6dc78c0bdb31243a5634e3db54ee93cb5908da6287"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132468,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-maxmuscle-minweight-minheight.target.gz",
+      "sha256": "7211af650c4d19bbbabeef46022be9fa166eb9d3fc1801afeb0cbbc1ccabbfef"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-minmuscle-averageweight-maxheight.target.gz",
+      "sha256": "4ed74f6e1b50e6f535d0f88e1a4d0b38c96fe37cc9fd0ba3752a24e0050a97bb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132472,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-minmuscle-averageweight-minheight.target.gz",
+      "sha256": "3ca08048b7293667e5ccd2a169a2055a6248427daa63dbeb3cee3c9e9e3b39a9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-minmuscle-maxweight-maxheight.target.gz",
+      "sha256": "64a40386c036cfd35508d02c3ab824ec792eef219add9ad1fd4bd3f22b092a67"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132358,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-minmuscle-maxweight-minheight.target.gz",
+      "sha256": "f94035c8be902a2f917293c1ddbd801ad506099eb6d35fb12f66beb35581b63d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 147108,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-minmuscle-minweight-maxheight.target.gz",
+      "sha256": "692dcc1dce5e2f20358fd02fdc903a3664559893f0f9e9c5ae7c1f05e5dba22a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 132380,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/height/male-young-minmuscle-minweight-minheight.target.gz",
+      "sha256": "1e37d0606f1be20a7ee895fccb117f61db093e30142ffb6948e6db19015b9fd2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 4356,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/macro.json",
+      "sha256": "5b6dfabced7b7912df45d3c39f6ef34bca55a72cb6de8ee6c8d66c371de4447c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 89544,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-averagemuscle-averageweight-idealproportions.target.gz",
+      "sha256": "44497687c0983196e46f39763754249dc91e9cfef9ffe6e81f6c7a179e69c0ac"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85481,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-averagemuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "85cb31dc37cb1763c0312bae47daa2ca88be170226440b5cc27d8ff6e33ee729"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 89317,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-averagemuscle-maxweight-idealproportions.target.gz",
+      "sha256": "3b7ac584a40297c514a7157760e267efddb79e70b60b64c231ae02c35c86940f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-averagemuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "c3c6a147de9c3a3eb24085816b9210b73f7a030a4ae748262baa5c5e32853309"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 89522,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-averagemuscle-minweight-idealproportions.target.gz",
+      "sha256": "a24df092046c7c42be9714cbd161801a421f9072edcd46a796945f2e7579269f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-averagemuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "b2cdb70137a7ed1216f858da72c5b53cf5cd26686e6e6830a66cd8e825666d07"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90060,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-maxmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "625eab65e2af87a07234d6328150b234cd153066eef7c7d2722f09d25551d864"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-maxmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "5206dd23861fefe552e45beb641fcedb97b13a0e4287db0886ceaf41605687d6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 89442,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-maxmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "88e7d617403ac091e71fce7b61412f620cbf349f6f3505af96be2f02da2eb191"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-maxmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "7b98468ec2d5c72342299c27614c536149f7ed94308823e02e65129785386177"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 89535,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-maxmuscle-minweight-idealproportions.target.gz",
+      "sha256": "f4f6a618f8f4963bb3852b61bb80ae653111ecbb98b0aef74c95ad5853ed75b5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-maxmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "690386b194c03b3307ff1aeff09b6f077cc9b73f6eef6957ca44904b877c5d31"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90241,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-minmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "1b23f8036df7c351b34b21ecc2541680773ef28f988511447fcd34ca1663fe08"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-minmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "5c3105831e0ab732928b0ab1e7c7ce4607314c40baf5857df2ec0d598a72138d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 89442,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-minmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "fda1e317ea756b1eb5fef972a95b409c58cc68899489430d1e2dbf72bbaf5607"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-minmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "fde5efe33ed8446abadc3fa0bf3f265c2945f4ecfe2ff91728e546da824bf4e4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 88732,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-minmuscle-minweight-idealproportions.target.gz",
+      "sha256": "0c08fa277f1418f084c047db5e0a41a81dbdaa5c6f9658014743f91eb1d0e0b4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-child-minmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "ba6acfe638c80e783ebba81893f1cdbbe712c977438565131d1052a1e1c1148f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90173,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-averagemuscle-averageweight-idealproportions.target.gz",
+      "sha256": "d71c02d6c49d9f36e3da5f12c03ab333bab303065a96a564784605af0d506660"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85479,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-averagemuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "2a0de70c65e66568c876722a882e36696e3b86076665193a7867d1d36e57c6a7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90955,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-averagemuscle-maxweight-idealproportions.target.gz",
+      "sha256": "6040f2ef8379111d804d0fef6a17633a5e3a494f9218560e61ba2040f4fb233f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85475,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-averagemuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "71a379c4967eb03b0d3f983a5f015fa0f31213e09d86b40cb1c136c49d2b0ba9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90400,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-averagemuscle-minweight-idealproportions.target.gz",
+      "sha256": "aee5824ab688cdcb5c66ff8dc6cd4da80eef2779b11dca5b25b577b8c4de001f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85475,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-averagemuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "ab2b28df98849ba8d70746a0ff95c06cc7b19392968fd71bde687cc287e338b3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90380,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-maxmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "4b69fdd449b266770750c466fbe114fa097582ab346d59f5e35e81e30425fde1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85475,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-maxmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "18176a5ffe896434250e8aef37598d57209ea868df24937342ffb70f14002687"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 88499,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-maxmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "e7a37fb88a7bf5031dd72ed31513efb7c9d03abda4b723eb75b94066e379d748"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85471,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-maxmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "3851ff6273ab45f6cc9fe155d5a9c6e7d9241e1aa862f6f5cf4588891ec41d34"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90311,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-maxmuscle-minweight-idealproportions.target.gz",
+      "sha256": "34802569d6e76a9d06d7f056d5d04e21eb9ada9f9a97cd20fa8e20e7d83afb9b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85471,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-maxmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "c2cf51c41869dd04369ca4fb0b295aae1428d635fb8911ea5ed2b7d7788fb734"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90186,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-minmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "3a847fd169820c12fa0abb8d16a80f50eb01276288d8a192f81011f2cf963a0e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85475,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-minmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "065d98e29a72474129e66dd9f59443543fd94ea3edb160e27ce6a2b556679d76"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90270,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-minmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "2cd6a1b3f8a107d338e3abf2d71a256c58c827893d81f95daf91fe127cdeced4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85471,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-minmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "657155da1233ea44b99636828ea1bd9f3db9c2156f75937832431ac257a81205"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90114,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-minmuscle-minweight-idealproportions.target.gz",
+      "sha256": "abe54760cc8451255ba6793dd04ce4b8e8b83e107daa9ac3297c4fa38674d532"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85471,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-old-minmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "3da034682cb90d7ac412c014b34a71bdd7b6e1dc5401a634ab9d927cb98aa427"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90112,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions.target.gz",
+      "sha256": "e23ce571fde4469264a520c5631f19b8a75f20a2bb0a56d315ca7fbeb683d19f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85481,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-averagemuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "c16ee8d4ec37dec92bff01b2084f1733504dd07facd9765f4eaadf06bd0c5afa"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90125,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-averagemuscle-maxweight-idealproportions.target.gz",
+      "sha256": "0802fe0c7b2aa79b2091fcb734cda7d920e66f8d53599cad92ebcf6f51a0e998"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-averagemuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "7e863257f83f22e68a77c57021547d73931e2d04a09b6b6779e442a1d94366ce"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 91470,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-averagemuscle-minweight-idealproportions.target.gz",
+      "sha256": "0dd3299209678093e170ffa42f201712c1272b0e935f23091354d5c7e71beff8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-averagemuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "3649482fd28082d21c2ed461097064e28dbeaec1dec87559cf6c96065cb97cf3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90860,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-maxmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "e4e31e7453be628a0ee319889f516388e6ba19b153f954efd89cae8ea7aa3ebe"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-maxmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "b4bf135bd1fae53a5ced202b1dd31dd897370f7a19cde7944dd686c576c9e779"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90271,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-maxmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "57fa7c754d8ce7f942ae081b7b67c5b30f6e873388f54abb33caaeb3ede06c35"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-maxmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "4efaa03a3958025b203f829c126c386f6aad9c4db184ab979cfe180f2a5fa26b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90400,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-maxmuscle-minweight-idealproportions.target.gz",
+      "sha256": "0dff1c831beba5a10bb332793cf5270bf62df87d4783ad24db5974939d2bb4c3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-maxmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "1eee676cf7329aa9f8678417ddb931de0b5e4c9fef0a4340718c42849baf595f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90134,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-minmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "edec15421cbc7161e281d7f2c0bb22eb3fdaef966a14931c37a174f4b2abc7a2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85477,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-minmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "51da97246bb65c37a69282e4386d09f3e027e3494bcf17775097eff4f7a36ec1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90059,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-minmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "fb2b67398e859aba148702b9a20efd6247d36bc492fcd2d8263a8e450bedecef"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-minmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "d5e44d236aca79a760a8713c72c8893256b6b0048fa42200b50533989750c0e7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 90426,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-minmuscle-minweight-idealproportions.target.gz",
+      "sha256": "f4ba9c463b891f3fbe136534a79c63fc7381f63e3b6be87a6fefbb2507d65111"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 85473,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/female-young-minmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "d8b4e20c226d5553e717caeaaad2c782dba582775782a0cf95c353bd111d171d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37529,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-averagemuscle-averageweight-idealproportions.target.gz",
+      "sha256": "b579f97704b087f51dfad460dd3ccbb9ab40b29331abcea8df051d5d6d4c637b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54550,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-averagemuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "deefa55d5295c2fbe7883eeee9365ba211c84dcbe4c8690628ece0efd03d682b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37525,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-averagemuscle-maxweight-idealproportions.target.gz",
+      "sha256": "cf8ea689829a404b03548c4dcf2910dfed7fff0e6dbdfe1c1ca2fd3a07189198"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54546,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-averagemuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "30669d559cbae57e003500211fea6d4686f7125a2acc5f5f1cb9e1a76d06be43"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37525,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-averagemuscle-minweight-idealproportions.target.gz",
+      "sha256": "b5ff260333ebe05a37882a797a309e746f3310e57c819bbea776570166939f55"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54546,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-averagemuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "9fbdcfc2e439ecb1b3645e55f2fe491dd677eaa6451cd51ce93bd3dd9dd88140"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37525,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-maxmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "24ab466621552a954111f56b4dbf2137445b927f8c6c8c60db5dc44704e28a3c"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54546,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-maxmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "eb9bb8db02ae8fe99a0ed317294cda799215e763f5b743c2f78d4ff0aaee3313"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37521,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-maxmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "e4d2812155a718bf4edc1480706e0611d3a88d6278d1b508a361c6af053845d9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-maxmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "b861d38f772c818b714814db4b4d04ff466ef0eea17593ac75e5b454c70d28e1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37521,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-maxmuscle-minweight-idealproportions.target.gz",
+      "sha256": "14ff566f8bb47457449bf6cd625c209420969562152605ffffa4fbc63ed4005e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-maxmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "7d65cc25b4132801c404865337288ab5b956a707c004fc226c42bb490b006563"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37525,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-minmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "fa0ef6081708fde6f9524ef8e33014c11d0b9f8237db841b4bd0f36a346e4018"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54546,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-minmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "d54a47afa8bd7361fe4a360745673b725f59df48b6c7833a4751245aeff98057"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37521,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-minmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "773df181a9e3f4e2ec1478391dd9aeaddb0d8fd0f81f68dedc64ae95497c5196"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-minmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "1f0f011816c4d166050f1765bb763dae24949476a977bd1153036c3dcd5562e6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37521,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-minmuscle-minweight-idealproportions.target.gz",
+      "sha256": "c26a1a2c81bec0d2946cf2c9f7192013927e1eb434b154c73b8cb4e3015e4c36"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-child-minmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "3aa2b654625ca6c63afcad72b4827886c47e26ec63533a1f2bfabed9b4639a16"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38093,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-averagemuscle-averageweight-idealproportions.target.gz",
+      "sha256": "65cfc244948e8dff2ccf899d595d403f26fba3c6b5ece3ec78812816248b54a9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54548,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-averagemuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "2553eddabd033da366b1395f91d426c3b39749b6bf3df96c230a449ad77c413a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38089,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-averagemuscle-maxweight-idealproportions.target.gz",
+      "sha256": "d8a506d51a36b3f32c6f8d95345f1b8d6848ed5c89a9d5e790f743a0bb58629e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54544,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-averagemuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "ec793a6b69c13a67044d0fedd29dcb8c1654a9c0bb0673712f20ef471d2c85bb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38089,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-averagemuscle-minweight-idealproportions.target.gz",
+      "sha256": "35eca71515ecea8df2f9cc48e3fca8a1959a9460716a8f10fa53a3fa264d657b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54544,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-averagemuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "09e908d7950565ce27260236169b6f013758e04ed44f005dd4e97179150e8831"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38089,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-maxmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "456ed4fcd20130dd660f6aeca984d2f73879374b36b913e09d848f42659da8c7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54544,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-maxmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "9c073b8e7d493be70b1bd249148711414a60bd63c42e18e07d160a149f5fa16d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38085,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-maxmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "a618ba54a7ff64262ae148b1dcd7d105d60ef13fcca24b7b8658994dde0f3ae8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54540,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-maxmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "ddf337a135b9ebeb219a9dfe13d87ea3c50bab94b9e1d219104755bf2595b0f7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38085,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-maxmuscle-minweight-idealproportions.target.gz",
+      "sha256": "9a9a2f109abefb19331dded6d553abcac42e3527a9ef62cb249483af43672bef"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54540,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-maxmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "24a73b9fa2eebf3b9c0eeb99a4dd0e896df10c50a3d82efb1c4c4d7bf5fc4f20"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38089,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-minmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "6e9722db7170a911996ddaffe12e88f4eee6eea5fcc453a77f96fec5564a42aa"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54544,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-minmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "80eb1746df3518c58059da5d80727d9f24dab37c9e80508de79085363ab23525"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38085,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-minmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "0dd7a496cde06dc833d8f676ad3b6de4739079a0cd9b1e5e112b6e9bab58dbeb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54540,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-minmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "606f2fc67b8afcd013981f056bd5fa08b9c03d680556b193942c34e88457afd0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38085,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-minmuscle-minweight-idealproportions.target.gz",
+      "sha256": "43c04094c0ddfcb8088355f409a056ce0b347944990dbbae06be7dffac2bb178"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54540,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-old-minmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "ded5f813876c1b6a01fe2dc019f685f7647fc46a6badb615647578530c95925b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 39334,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions.target.gz",
+      "sha256": "b6cccc61b5f5af2e7c668b0a18013e5f3fa8ff082bf8513dcb9578c41275baeb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 53907,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-averagemuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "6c4671204cfab1432711b01a4b6e154b456446a247546fdde186e274ae5fc007"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 39136,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-averagemuscle-maxweight-idealproportions.target.gz",
+      "sha256": "89e85432718a5cb0b0d57ce0837eec05ebf114cc139f00da344ba1012e8d8ebe"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 53668,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-averagemuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "d0ca10b4c277e7da1ddbe90c14f5ae2acff26d20406099093ba377bd1b47f0c4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 40700,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-averagemuscle-minweight-idealproportions.target.gz",
+      "sha256": "e6cdfe84dfa8599a9be59466833356b70fe994b494165fd74d92e0abe06c0351"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 53200,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-averagemuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "5847dee5dcda9217a50a2c65ae4cd1dcdcff993daf5f6d44c336f582cdc80b0e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38091,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "6a6dee42f9acddd3cf4c29eb498757e4cde1b694ade455298d38ee56dbe7f25a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54546,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-maxmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "b19cf16db29021e79d9387c3d8853c8a5fe60a088a4e65507ad54370e24ac37d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38087,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-maxmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "4f0c94305105ab3578f52027de3678bac3f4c101fb7894f7c8b5c26099a34d67"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-maxmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "10db670eed328a31acb95adfe563e81f15e24a0b9308b6d1d5a9de7a7e63922d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38087,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-maxmuscle-minweight-idealproportions.target.gz",
+      "sha256": "f12e767c9ebe5d87c312b2c086e64fb53e57e5caf3eed3b7b51b89ed6c5d3a02"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-maxmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "df4151037acc02449b80d38e98f589dd1a8c2596c82ee88c87e44afa415cd3a1"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38091,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-minmuscle-averageweight-idealproportions.target.gz",
+      "sha256": "dd4ce096af65e70a0d481b3545fd74c24a53e4049f15f110c16c06f2e0985e24"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54546,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-minmuscle-averageweight-uncommonproportions.target.gz",
+      "sha256": "bf1f4e55bb106f2ddcc70bea2d86c2141c58ce6d1431949f7efdbc38ff4574eb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38087,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-minmuscle-maxweight-idealproportions.target.gz",
+      "sha256": "4a76188f8770099b9fa639b673e350f72e3b8167e6097e607eaa87af181c50a2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-minmuscle-maxweight-uncommonproportions.target.gz",
+      "sha256": "c8d726b9e7005a1f05c5c17086e260db8e1c2772593ae977ecbf83e13611822f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 38087,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-minmuscle-minweight-idealproportions.target.gz",
+      "sha256": "97ea8ba5dbf229bad7615435d75b307ab9dca952f757215e31a69fec9ceb30f3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 54542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/proportions/male-young-minmuscle-minweight-uncommonproportions.target.gz",
+      "sha256": "56b7877c3825825c10c8ac3d8355ba3faf70e597c0722c3450dbe60587342ea4"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 77,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-averagemuscle-averageweight.target.gz",
+      "sha256": "dd77911ad616b3cce48e9a0ea4ec9d505fc6c6494a5f3f1ba3d98874aa3d8cc9"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 20951,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-averagemuscle-maxweight.target.gz",
+      "sha256": "81efc86be6a4dbbbdef4dc744400db9304d6f5b720a969b6efcc5bdde664ccbc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 26079,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-averagemuscle-minweight.target.gz",
+      "sha256": "10df97f429a76bb10abc958ecdbd313c47647efa763f24c6a58a15167b7a8273"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 27871,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-maxmuscle-averageweight.target.gz",
+      "sha256": "221fd84ec98bbecae575c16bcd1e1ce06e4e39cd33579758002c5c60b34263e3"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 29530,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-maxmuscle-maxweight.target.gz",
+      "sha256": "00c2bc4f517e0324f615dbba5d07ff85a622d0205fa5c3d224f0cae591cff0aa"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 28556,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-maxmuscle-minweight.target.gz",
+      "sha256": "3edd680ecb33e3befe4de9a76e182db4f00931c18f4a86008ae2d7b69b3bb641"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 11728,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-minmuscle-averageweight.target.gz",
+      "sha256": "0d69a5f438dfc81912f506790ee85a159d6e80ac0cf6ea08b87caffcfc5dd741"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37046,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-minmuscle-maxweight.target.gz",
+      "sha256": "02f0126c5c5c8448933d8c898167556d95122cee745f77a78a3cba40aca88402"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 64355,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-baby-minmuscle-minweight.target.gz",
+      "sha256": "36280a59adee0f3ec238f5d1622a675bddbd74d82ad5e1e173d897ee44a25ce7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 78,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-averagemuscle-averageweight.target.gz",
+      "sha256": "8cd73335ac6f84b1f85b2fa2f44a5b23586aa7f152f0beb189b184761a8cc0ed"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37187,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-averagemuscle-maxweight.target.gz",
+      "sha256": "d10dbed57a4fa200500af91b50812547cded0c5e367a1736fcd05deb4b8fea43"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 40750,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-averagemuscle-minweight.target.gz",
+      "sha256": "69c287f3c7cffd0613c469bdc42023e4379bf346a55d0e352b08bf5336066179"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 42357,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-maxmuscle-averageweight.target.gz",
+      "sha256": "30fa6d5a224997ff171e4702dc18bba02a57aac1c2fd225f65fe3d2846f76e58"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 39344,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-maxmuscle-maxweight.target.gz",
+      "sha256": "843d623693590bda36edaa3c62b86bb2079abff774b82f899f7deffd4fc3c4d0"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 39885,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-maxmuscle-minweight.target.gz",
+      "sha256": "29acbce44bb37651b93fd1e6e4c827ed19fe1b6ab7c76c01c27203297de0887b"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 65542,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-minmuscle-averageweight.target.gz",
+      "sha256": "9b42a424040b43f67e9176f73a70764a6de6b3470233af238bda349c2a194b1f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 76352,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-minmuscle-maxweight.target.gz",
+      "sha256": "9fd475219f48994ed16400655670340358073660fcffc4b7f9c56987ae186541"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 69819,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-child-minmuscle-minweight.target.gz",
+      "sha256": "d47d91dcb06b13bdc141b3200d2d602b6894b84642adcf9da8f594994287d95d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 76,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-averagemuscle-averageweight.target.gz",
+      "sha256": "e592836eee975b83de976b30a04444a36c1f4da7abe8c7c910e751926f040a7e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 45526,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-averagemuscle-maxweight.target.gz",
+      "sha256": "020f83918f355e2a6a5b46d4707c0fa6a713c0e2923d686cb0f999978c34d956"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 46165,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-averagemuscle-minweight.target.gz",
+      "sha256": "6714a95eb7af3b1247b4bf0446f8dfd57731362cc171dbbbdca97291c5dfe55a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 42480,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-maxmuscle-averageweight.target.gz",
+      "sha256": "01f0f6f44313e353d9ae2590035ff35cb91a18e46cb8e45d0933f0a8105129ca"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 51294,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-maxmuscle-maxweight.target.gz",
+      "sha256": "ba2b2749f630071eb2a2f014ac5f3b8a5f0ece14f6d3a116a3eb2e4a22843e34"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 45900,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-maxmuscle-minweight.target.gz",
+      "sha256": "c9fef1d7c1c388483e24ba80863444487791e1297958c9dc7fdbcb9cb4440193"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 28220,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-minmuscle-averageweight.target.gz",
+      "sha256": "11939b61eb2735abd2d3aeb0b248dc6160706abcb635b5db45758bae956deddc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 63291,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-minmuscle-maxweight.target.gz",
+      "sha256": "0db6338ba03fc9e228dd884339ada9f3a0f48a7bad744dd809d4580413ac8e89"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 72680,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-old-minmuscle-minweight.target.gz",
+      "sha256": "61927083c80a044ba64788eadf7341cec39f9da5c07aa4aa43625a73a929d099"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 78,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-averagemuscle-averageweight.target.gz",
+      "sha256": "30046c85a461249824548d5319d74c16392842a1ee00ca9a4485ea3eeb06e2e8"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 36449,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-averagemuscle-maxweight.target.gz",
+      "sha256": "eaec00c7fe67738765170b94648e6cdf1078ff15a2c0f745645750eb6fef45bf"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 44735,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-averagemuscle-minweight.target.gz",
+      "sha256": "5c65527e5d6e83b98ffa3da5bd61372eff70f89e95585bdacd0e3f70e48062aa"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 41387,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-maxmuscle-averageweight.target.gz",
+      "sha256": "b1b77fc23f47ebe4a47b14651aadcedf44b2d9c2a1323fbda396952b98632627"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 51400,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-maxmuscle-maxweight.target.gz",
+      "sha256": "6a36ca389bd4ba5e2efe1f885d493e19096cd12d2ae7c810add715f6d9fff0f2"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 45027,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-maxmuscle-minweight.target.gz",
+      "sha256": "f67344b6aa1808737d78b619c062effe04aad0bfe67e9f80fa6294e2eb5342a5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 27488,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-minmuscle-averageweight.target.gz",
+      "sha256": "2d939513053fb4a58b6752457c00419c0a2b6a658f0f034dc079d59e19931627"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 64521,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-minmuscle-maxweight.target.gz",
+      "sha256": "bb8da1aa94cecd782ae0d2b58067204589a06e55915717d5852452d60aa751e7"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 99371,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-female-young-minmuscle-minweight.target.gz",
+      "sha256": "18ecff47c3606608472afab0f79a88afaf0c3d5c139bf81c1ef7867a9a9b78a5"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 75,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-averagemuscle-averageweight.target.gz",
+      "sha256": "4ee9b113ba3d0cf51ca28ada2b1f2356b960d9a940ae72c4b3f79209aec6892f"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 21150,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-averagemuscle-maxweight.target.gz",
+      "sha256": "de3d3dd22ebf62e9c0e81bef7497bca75d1f0cb94faaa927d89e9df6ec3645db"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 26158,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-averagemuscle-minweight.target.gz",
+      "sha256": "c774a147e0bfd9a217440621c157f10a6a494710bd289ba0774996ba79d56fad"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 27962,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-maxmuscle-averageweight.target.gz",
+      "sha256": "6bfcdc371ce857fe4e8d68914b67cc6c3236c1c28ebf11fd809085d8ab707408"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 29538,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-maxmuscle-maxweight.target.gz",
+      "sha256": "de5246af18320e8b624ec45c925491a048f87269eb0ebff6a41dc84ec1cba25a"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 28503,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-maxmuscle-minweight.target.gz",
+      "sha256": "be46f41a492bda7a281a5af7f40e20d047bef8ff29214acc1b84f16ec5115e9d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 11745,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-minmuscle-averageweight.target.gz",
+      "sha256": "23bffe2628f49f8437db0f0b52b631d52dacde79825d3faf7b91765aa1235941"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 37158,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-minmuscle-maxweight.target.gz",
+      "sha256": "3f979ed749a1eb3f8f8547a154fc524a6ad2d3de2be8bd34f8659eb23765c628"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 64363,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-baby-minmuscle-minweight.target.gz",
+      "sha256": "5136a5f609c78bd857a4d4745f06e2be450a8f137470bf43e3cb1f8e6acf2f17"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 76,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-averagemuscle-averageweight.target.gz",
+      "sha256": "2249784050014a68afac7efdbb9cae9e427fd8bdd2d7965f7898a6e8aec019dc"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 40761,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-averagemuscle-maxweight.target.gz",
+      "sha256": "e02f491d34ded6e643ed21c7742d0f57247200fe5a20ba2f9172332697f45a13"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 39966,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-averagemuscle-minweight.target.gz",
+      "sha256": "b8bf6b715c3ae4393f048bfcb2fa65379931ac5e4d435acc203ffb7c0cf04a73"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 45422,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-maxmuscle-averageweight.target.gz",
+      "sha256": "bc06bec601982fafeb01d5a06912d5937b4a965af1fb8fa943e10fa0c43b8672"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 49916,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-maxmuscle-maxweight.target.gz",
+      "sha256": "0e1702cdab8b2c37e9f97631bba1bd8c38ec14d9597e6d327da42269c44a4deb"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 44626,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-maxmuscle-minweight.target.gz",
+      "sha256": "9d59e00fb1ab6b0678a82aebe9c9e9620d3999f7c30a9587962afdb856a1f97d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 42912,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-minmuscle-averageweight.target.gz",
+      "sha256": "d6744fb32500d8e0c83be2aebfb20dca1ba4e0f20f0639e164ce6cee12244e86"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 70825,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-minmuscle-maxweight.target.gz",
+      "sha256": "196ad392e0362e6ab0628eb0bc763ab4ea09bf266f58d482e62904340c472646"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 63047,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-child-minmuscle-minweight.target.gz",
+      "sha256": "29b37ca9b5c61e8d6d9e71bedbe9191ce4556c230e5b05a21ad99d4ed989dd75"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 74,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-averagemuscle-averageweight.target.gz",
+      "sha256": "3721ecc3f7a6af1d7c22ef20c709b1d37402445b3d203fe31e762b12356b59a6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 44277,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-averagemuscle-maxweight.target.gz",
+      "sha256": "185c7fba104d170770240e8700f0ff8ea03b348412af7f3496d6f047d50beb39"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 43380,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-averagemuscle-minweight.target.gz",
+      "sha256": "c9698e079ab31870666948b804c1f3b633338c16a216e2494ede7809969dee40"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 46209,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-maxmuscle-averageweight.target.gz",
+      "sha256": "d2443e0ce0b3acc60ee68e5617ab15c9ee2dffc646ef4ea2411ab4d123310327"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 57285,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-maxmuscle-maxweight.target.gz",
+      "sha256": "d62997eae51a94b30ab91fb04c34698e2a019c43a36c21b975b8024649eed941"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 47390,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-maxmuscle-minweight.target.gz",
+      "sha256": "7636801e3281c99fc0738d1e89685141fe5b31627fcb16e183b329b343a07d86"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 44677,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-minmuscle-averageweight.target.gz",
+      "sha256": "8c7923d2afd0a53f317a89aa9a71f8ae57e0a7172ef3b577d4db7fd06c6a7a80"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 77214,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-minmuscle-maxweight.target.gz",
+      "sha256": "770ee3076bc68c9a328e21d33b9e3b2ff5827b66d222e85f07a8ae018fd71a88"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 59002,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-old-minmuscle-minweight.target.gz",
+      "sha256": "0d5e260cedd07cd8bacd14f74a5cda27977051cae413906996c59527f372ee42"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 76,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-averagemuscle-averageweight.target.gz",
+      "sha256": "e814651195c53971503d9823d6841216718a561951ef064f81d132297f4fa494"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 45230,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-averagemuscle-maxweight.target.gz",
+      "sha256": "13b79074ecf00a0d028495a51865ae9e86c06b5801b6a614257b455ffbec7d10"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 42696,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-averagemuscle-minweight.target.gz",
+      "sha256": "e4a993057e265088e082ee2aeccc860505e759b27251dc63a78314e1f8c78a16"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 45597,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-maxmuscle-averageweight.target.gz",
+      "sha256": "833caafc302bd9306de494f32ee1bc51d3a2e6641183329b031ac06ef0f4277e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 57195,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-maxmuscle-maxweight.target.gz",
+      "sha256": "4c88d7850d64ae8a455bd375755769a2153cce98a7e0b1acce6fa0454083d14d"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 47278,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-maxmuscle-minweight.target.gz",
+      "sha256": "0323cb5c604d13207d1a10ade8ce165df1cbf14d91de48ad959a082297669905"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 46890,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-minmuscle-averageweight.target.gz",
+      "sha256": "d1c0a768f42219e9630f08805939510efbe2a390b451fa52cc575205bc761d7e"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 77242,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-minmuscle-maxweight.target.gz",
+      "sha256": "5cd87b8e6856a3e9e6b71d15580e1ae9b058f478ce8c1ea73c1b145df9c8e0e6"
+    },
+    {
+      "archiv": "anny",
+      "bytes": 58855,
+      "cesta": "anny/data/mpfb2/targets/macrodetails/universal-male-young-minmuscle-minweight.target.gz",
+      "sha256": "166a31465a2790a321e55e274a7f43c56bfe58ad1cf443afacd45a7a23abf407"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 1389,
+      "cesta": "package/assets/LICENSE.txt",
+      "sha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 64960,
+      "cesta": "package/assets/proxies/body_female1605.pack",
+      "sha256": "ae69ac8bab738c99f4a79eed150ea356fafee4113649ff06d2d766fe03f0df1e"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 63536,
+      "cesta": "package/assets/proxies/body_male1591.pack",
+      "sha256": "c367121f50bb72ee910e5bab252bfe299b08ddc2d147cec88433d62401ab1887"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 31464,
+      "cesta": "package/assets/proxies/body_proxy741.pack",
+      "sha256": "54347441c0057b67d77f3191bf99835df132a9b66a135fdb75945ba02ca87bd7"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 4874,
+      "cesta": "package/assets/proxies/eyebrows_eyebrow001.pack",
+      "sha256": "b13979b81489ea80cf13f810d8cbee3e692871e40cbfe5c33de4324b6bc9fe2e"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 5311,
+      "cesta": "package/assets/proxies/eyelashes_eyelashes01.pack",
+      "sha256": "9423e23784c67cf46fa52675c4f03ba7274f654f90ddc01bb20a4c80f419c9fc"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 2319,
+      "cesta": "package/assets/proxies/eyes_low-poly.pack",
+      "sha256": "f345cd8fd2b9eeab4c2da781ffec09ca0e4ce6bf6110ef873821840645efed9e"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 69836,
+      "cesta": "package/assets/proxies/hair_bob02.pack",
+      "sha256": "672aca8bc7a3284dd1bbbcd41f28fedb4b12cda696b4be2a65f97d5af5a6e38a"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 153631,
+      "cesta": "package/assets/proxies/hair_braid01.pack",
+      "sha256": "405a980d559028b227b7e35e813446fddd5155c2759b7fdd49c70a84ce9a6d80"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 116084,
+      "cesta": "package/assets/proxies/hair_long01.pack",
+      "sha256": "f153516906cda8717b90c23587b90d9437190c28ebea291e34100491f4ffb7c7"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 139467,
+      "cesta": "package/assets/proxies/hair_ponytail01.pack",
+      "sha256": "6135700274c2eb0595c4195c836819e193406901a986edcf105d546ab316d122"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 78822,
+      "cesta": "package/assets/proxies/hair_short02.pack",
+      "sha256": "9cae5be24e97806d57b24ba7e0fb3f71058d921cb46543432cb0c5cc67399e78"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 45681,
+      "cesta": "package/assets/proxies/hair_short03.pack",
+      "sha256": "daff671769091396d54f8d2c0d9bf0fbb8dc05d7eb0d93c772f2aca61fb9350d"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 34523,
+      "cesta": "package/assets/proxies/hair_short04.pack",
+      "sha256": "ba34d9a1e9333dd0c0d8b33cd6514ea8a55967cafd5ee8644528065ae01923d5"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 106320,
+      "cesta": "package/assets/proxies/outfit_female_casualsuit01.pack",
+      "sha256": "2dafe913348d60a7b3d4d85c6c3f554c1839ba7a493e37d2a30d05fdb0081455"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 127034,
+      "cesta": "package/assets/proxies/outfit_female_casualsuit02.pack",
+      "sha256": "10c5d17bc165b51a65ac9d46e09a1a9afb0cef4fa06be377bceb03e79e11b707"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 101283,
+      "cesta": "package/assets/proxies/outfit_female_elegantsuit01.pack",
+      "sha256": "bf1541438d90599f7d7da6e4ef5c4314c656b6f6e81584ea7976bf0308c404f4"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 88437,
+      "cesta": "package/assets/proxies/outfit_female_sportsuit01.pack",
+      "sha256": "eb9f15c553465057d1f2719feb114836bf07d9ca1540e3e691c8981b86d2fe16"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 118443,
+      "cesta": "package/assets/proxies/outfit_male_casualsuit03.pack",
+      "sha256": "393eecb212e1f484b13c20fa461af25d5a0b8924047485322dc3cf2cb8ed4766"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 80499,
+      "cesta": "package/assets/proxies/outfit_male_casualsuit04.pack",
+      "sha256": "e58f1a51bce30b66f147f180374d57e061798ac8950c12dba76da4204bb6877c"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 144959,
+      "cesta": "package/assets/proxies/outfit_male_casualsuit05.pack",
+      "sha256": "284f3c3191c6e07e1f1818bf5505e3f5a5eaa2f3a112894956eb9382c9977853"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 169399,
+      "cesta": "package/assets/proxies/outfit_male_casualsuit06.pack",
+      "sha256": "b84a46d6db81c1db039d045361bc0be049e3ee051169b54e49c3f2e9522d2ba8"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 329939,
+      "cesta": "package/assets/proxies/outfit_male_elegantsuit01.pack",
+      "sha256": "9678592b62bb117867a11a946814530e8515eb85b253247c77cfd845dda30885"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 60182,
+      "cesta": "package/assets/proxies/shoes_shoes04.pack",
+      "sha256": "15584e102a39cb2d763c924a07b6b761d4788b6faa74f8192f37ccaf09af124c"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 52800,
+      "cesta": "package/assets/proxies/shoes_shoes05.pack",
+      "sha256": "2aaf6b89347761c600b38b0d5a40fef5557ec4e16b5c6fc880a27a134fb24e2b"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 52800,
+      "cesta": "package/assets/proxies/shoes_shoes06.pack",
+      "sha256": "bf615074481682e6dc91f1c7e3ece0ce8805e62a9c419618d40421f72c4fbdc7"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 21658,
+      "cesta": "package/assets/textures/eyebrows_eyebrow001.png",
+      "sha256": "509ef47f103e9061af537b99c24c7a701fe8b2d128b0f303b7a8a5e9817e8db5"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 36215,
+      "cesta": "package/assets/textures/eyelashes_eyelashes01.png",
+      "sha256": "23eb83f29e1df561d706c27c4cb56b22cdf098b56bc5849a62ed5d19d138da2c"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 228216,
+      "cesta": "package/assets/textures/eyes_blue.png",
+      "sha256": "bdb56814243e3fc58dc6d8ac844f16127de80f42b5b36cd5c2dc11224fc0450b"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 209115,
+      "cesta": "package/assets/textures/eyes_brown.png",
+      "sha256": "c8ecd09d33c3950fa82b85f448e1628dcbc90dff4ea55016a33b61f4f0a3b78a"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 228410,
+      "cesta": "package/assets/textures/eyes_grey.png",
+      "sha256": "960db3e706a514b896260a2f5d80ef555e9da3af0e537e8e2efa7dba81e26d0e"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 1041224,
+      "cesta": "package/assets/textures/hair_bob02.png",
+      "sha256": "3a13b6bd1a1b3cf5ab984c52c7e622c395294d679b33d2882ba7055960b54b2e"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 287628,
+      "cesta": "package/assets/textures/hair_bob02_dye.png",
+      "sha256": "3e34f7738015c097e988ccdbd20fb0117fb62dd0edcc4af36e1b3202f7c2c6c4"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 702478,
+      "cesta": "package/assets/textures/hair_braid01.png",
+      "sha256": "42c451e67357d17909f0d1a70f7ed459b3d21c18d3f9dedb9fbe3d63d69d401f"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 494121,
+      "cesta": "package/assets/textures/hair_braid01_dye.png",
+      "sha256": "6b6a2c8ca66e387cef3b3ce49f85b752c2b8abf3f06473d7350b9043632ed7ad"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 1205118,
+      "cesta": "package/assets/textures/hair_long01.png",
+      "sha256": "7dbd3961b0afdad0424d81a5b04effa528c2ddc1bf2bb16f659a216dac4025d5"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 375791,
+      "cesta": "package/assets/textures/hair_long01_dye.png",
+      "sha256": "740865ea9f90783e1038d51e9f3b469cbb3e2e9e9f15f4327848de7786d9b5a2"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 1249229,
+      "cesta": "package/assets/textures/hair_ponytail01.png",
+      "sha256": "6600d726fd857dd0fe8c31bced078efc1dacc2a14d5a25c29bf84d776a4a1215"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 462401,
+      "cesta": "package/assets/textures/hair_ponytail01_dye.png",
+      "sha256": "d96d17c3f7a17e5b2e9f008cdcaedcd338162c5964d43dd6727b31b07ed7564b"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 1278593,
+      "cesta": "package/assets/textures/hair_short02.png",
+      "sha256": "ca9627624238ef08169151c130fbac30f6d42786ca8efecc5fc210a1749ac210"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 383148,
+      "cesta": "package/assets/textures/hair_short02_dye.png",
+      "sha256": "04d4cda9dfd1c8c41d3ec55604f3635e063e4ef2b28d21e7c9eb88975e77f3fc"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 1031945,
+      "cesta": "package/assets/textures/hair_short03.png",
+      "sha256": "8595fbb196cbc3fedf976892cddb7e0039a991b95a60fb46031138fbf48bfa99"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 381591,
+      "cesta": "package/assets/textures/hair_short03_dye.png",
+      "sha256": "52a26f74d0ad001750686763f663403de322fd01a04c30d71cc81ff72cf56c96"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 983150,
+      "cesta": "package/assets/textures/hair_short04.png",
+      "sha256": "b892a71e45ff0fa47d075fea2cf6852feef4ad0affaeab9e537d767719f40d02"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 503391,
+      "cesta": "package/assets/textures/hair_short04_dye.png",
+      "sha256": "d129351dd93bc721ebcc449c6dd9d8e8e796df9757bb9a0cb373e9cf36fe3c7a"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 340320,
+      "cesta": "package/assets/textures/outfit_female_casualsuit01.jpg",
+      "sha256": "98d7f712970af1b170d5c0ddfcff50963c9b8e3067967681fc0179ba9168d458"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 86234,
+      "cesta": "package/assets/textures/outfit_female_casualsuit01_dye.jpg",
+      "sha256": "adbd517ad506f0d34b289cf10c329e69780ddbfd6a739b157155fa1e0a5fb6cb"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 687149,
+      "cesta": "package/assets/textures/outfit_female_casualsuit02.jpg",
+      "sha256": "4b8465eb88347cfd76cb42db4f5d045a5676a908606314a958ca0b8b907e0906"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 125069,
+      "cesta": "package/assets/textures/outfit_female_casualsuit02_dye.jpg",
+      "sha256": "b808114512958b29dd7aaa11a8c76f3ae3270adff763ce7f1a27d253c0a6a975"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 309476,
+      "cesta": "package/assets/textures/outfit_female_elegantsuit01.jpg",
+      "sha256": "7bd28d38432ddbc2ce7c57fbf105b811da603bf980b3e7ee0ede4b30af73aa44"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 80642,
+      "cesta": "package/assets/textures/outfit_female_elegantsuit01_dye.jpg",
+      "sha256": "893b076557e8bb4dad4b4dc37d027adaf054d579cd124a4586f214ac5e25f88c"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 170635,
+      "cesta": "package/assets/textures/outfit_female_sportsuit01.jpg",
+      "sha256": "dfc304aa62faac0f654586fc304c382afc427d015b0150de1a899c9f9eec7c45"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 42947,
+      "cesta": "package/assets/textures/outfit_female_sportsuit01_dye.jpg",
+      "sha256": "5f566b084a6558a9197dd27351fdfe7f03244e8de7812edd8c79f01841d2c407"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 482653,
+      "cesta": "package/assets/textures/outfit_male_casualsuit03.jpg",
+      "sha256": "71b898c74aa144fe099482be3876b81d26b1aa3d335f81e3d6562b5ba6d06451"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 140730,
+      "cesta": "package/assets/textures/outfit_male_casualsuit03_dye.jpg",
+      "sha256": "50ad4c1c47363c032600e2e3add255aa7a516334dfc83192c9e33925a366aeeb"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 287651,
+      "cesta": "package/assets/textures/outfit_male_casualsuit04.jpg",
+      "sha256": "7d077654d864c31c0835035fc16672bc2cbdf969b2fd27101b0d36a405caedc1"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 76193,
+      "cesta": "package/assets/textures/outfit_male_casualsuit04_dye.jpg",
+      "sha256": "f08523e8ca03359fa6e7a5f429da9dffff49a7b80a6ae711a29399b53b9f5e91"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 290664,
+      "cesta": "package/assets/textures/outfit_male_casualsuit05.jpg",
+      "sha256": "a0088c0bbdc10281931f0cb146267e8bc981a06cccf82cb32cd488f0b121fbbd"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 90412,
+      "cesta": "package/assets/textures/outfit_male_casualsuit05_dye.jpg",
+      "sha256": "f6dce2df089e382af8faf97779f8723eda74890bcdf34ae0ded732a7077fc6d5"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 228016,
+      "cesta": "package/assets/textures/outfit_male_casualsuit06.jpg",
+      "sha256": "6aefbd131df6d5b5eafae88d91256810e4650f3d256decb4de8ba5c5ace503be"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 54232,
+      "cesta": "package/assets/textures/outfit_male_casualsuit06_dye.jpg",
+      "sha256": "e86382d122664fe82b555610a9ee5a4267d3ee37ba5e20d93fa38c4351f79db3"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 100404,
+      "cesta": "package/assets/textures/outfit_male_elegantsuit01.jpg",
+      "sha256": "873ba7af2985ea1bfffe0f0a1da839829897d4b8bfee2d3722d83c5da9100c92"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 32054,
+      "cesta": "package/assets/textures/outfit_male_elegantsuit01_dye.jpg",
+      "sha256": "aa4782f03683a97ef0ef072ef5abff46351cf04502f2e55721d2017418fc3213"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 90347,
+      "cesta": "package/assets/textures/outfit_shoes04.jpg",
+      "sha256": "8bdd9ad0d73bde9d17cd7f2178ed50447a261302df9c73b0d706e51a9028175b"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 133923,
+      "cesta": "package/assets/textures/outfit_shoes05.jpg",
+      "sha256": "1ab7afc761d0ae03c2ff6ef6e9006ae7a4f6aad3f2ebe36c4e03867ad3563e0d"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 155532,
+      "cesta": "package/assets/textures/outfit_shoes06.jpg",
+      "sha256": "ab3fef824dafe0533c97965b216e8a568e9d8144198f214f52790e96cd6b7e93"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 369134,
+      "cesta": "package/assets/textures/skin_old_caucasian_female.jpg",
+      "sha256": "cbe5de357c54c607741737ac6217e41a193a3fae9a7f24a288e7e6e51a988576"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 429393,
+      "cesta": "package/assets/textures/skin_old_caucasian_male.jpg",
+      "sha256": "c6f70bf547e5bb662c9715f2d7677e5627c4ef2e79eb6431ec1ecf2e5e2b3495"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 311733,
+      "cesta": "package/assets/textures/skin_young_caucasian_female.jpg",
+      "sha256": "b5bded96f4de3273e3b2022c960d60147ee6e18b0abd582c086a4d0a3f76a73b"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 298357,
+      "cesta": "package/assets/textures/skin_young_caucasian_male.jpg",
+      "sha256": "e85aafc3b6a3fadf49f7171f8f66003472bb958895fea9b54719bfa3f1b2917c"
+    },
+    {
+      "archiv": "ara3d",
+      "bytes": 527,
+      "cesta": "package/package.json",
+      "sha256": "05521a047cbc0bf20032e1cddd81f6f55fc31b1fbf6b8aa1986420a3147766c6"
+    }
+  ],
+  "verze": {
+    "blender": "5.3.0",
+    "python": "3.13"
+  }
+}

@@ -181,3 +181,20 @@ sklo a nástupní prostor, světla, interiér, okna, stropní světla). Rozměry
 interiéry v `INTERIERY`. Volba `--pohledy` vybere náhledy, `--uroven lehka` ukáže lehkou úroveň a `--vnitrek`
 vykreslí pohledy zevnitř. Shodu bajtů, rozměry, dveře, kola, sedadla a podlahu hlídá `tests/test_mhd.py`,
 skládání ve hře `tests/transit-model.test.js`. [Protokol E139](E139.md)
+
+## Podklady postav MakeHuman
+
+Realistické postavy z etapy E144 vycházejí ze dvou archivů s daty MakeHuman pod CC0 1.0: anny 0.6.2 z PyPI
+a ara3d-data 1.3.0 z npm. Adresy archivů, jejich velikosti a otisky sha256 i seznam použitých souborů jsou
+v `tools/postavy-mh.json`. Archivy stáhne a vybrané soubory rozbalí skript:
+
+```bash
+python3 -I tools/postavy_mh/stahni.py
+```
+
+Archivy (asi 135 MB) uloží do `data-raw/postavy-mh/zdroje/` a už stažený archiv znovu nestahuje. Velikost
+a otisk obou archivů ověří dřív, než cokoli rozbalí. Archiv s nebezpečnou položkou (absolutní cesta, `..`,
+odkaz, zařízení nebo soubor nad 64 MB) odmítne celý. Pak rozbalí jen soubory ze seznamu (asi 57 MB) do
+`data-raw/postavy-mh/rozbaleno/` a u každého ověří otisk. Volba `--archiv anny=CESTA` použije místo stažení
+místní kopii archivu a ověří ji stejně, `--jen anny` zpracuje jen jeden archiv. Rozbalené soubory kontroluje
+`tests/test_postavy_mh_zdroje.py`. [Zadání E144](codex/E144.md)
