@@ -419,3 +419,27 @@ test('E100 – skupiny hlasitosti, posuvník v nastavení, uložení a odměna z
   expect(clip).toBe('rozhrani-odmena-pokladna');
   expect(errors).toEqual([]);
 });
+
+test('E143 – zkušebna přehraje promáčknutí MHD ve dvou silách, skřípění a drhnutí plechu', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(new URL('zvuky.html', test.info().project.use.baseURL).href);
+  await page.getByRole('button', { name: 'Zapnout zvuk' }).click();
+  await expect(page.getByRole('status')).toHaveText('Nahrávky jsou připravené.');
+  const dent = page.getByRole('button', { name: 'Promáčknutí MHD' });
+  await page.locator('#strength').fill('0.9');
+  await dent.click();
+  await expect(page.getByRole('status')).toContainText('Hraje: plech-silny-');
+  await page.locator('#strength').fill('0.1');
+  await dent.click();
+  await expect(page.getByRole('status')).toContainText('Hraje: plech-slaby-');
+  for (const place of ['scrape', 'grind']) {
+    await page.locator('#env-place').selectOption(place);
+    await page.getByRole('button', { name: 'Prostředí z nahrávek' }).click();
+    await expect(page.getByRole('button', { name: 'Prostředí z nahrávek' })).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#env-power').fill('0.3');
+    await page.locator('#env-power').fill('1');
+  }
+  await page.getByRole('button', { name: 'Ticho' }).last().click();
+  expect(errors).toEqual([]);
+});

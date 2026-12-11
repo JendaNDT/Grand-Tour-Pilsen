@@ -1,7 +1,7 @@
 // Zvuková zkušebna (zvuky.html): poslech a výběr nahrávek.
 import { AmbienceVoice, ambienceMix, dopplerFactor, SampleLoopVoice, TunnelEcho } from './game/ambience.js';
 import { CarSamples, SampleCarVoice } from './game/car-sound.js';
-import { effectPack, pickEffect } from './game/effect-sound.js';
+import { DESTRUCTION_LOOPS, effectPack, pickEffect } from './game/effect-sound.js';
 import { SampleTransitVoice } from './game/transit-sound.js';
 import {
   effectTrim,
@@ -381,8 +381,8 @@ function stopAmbience() {
 function makeAmbience() {
   stopAmbience();
   const place = $('env-place').value;
-  // Oheň vraku (E142) je v balíku zvuků ničení.
-  const pack = place === 'fire' ? destruction : ambience;
+  // Oheň vraku (E142), skřípění a drhnutí plechu (E143) jsou v balíku zvuků ničení.
+  const pack = DESTRUCTION_LOOPS.has(place) ? destruction : ambience;
   if (envMode === 'on' && pack?.data)
     envVoice =
       place === 'mesto'

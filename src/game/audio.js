@@ -24,7 +24,8 @@ import {
   normalizeVolumes,
   VOICE_TRIM,
 } from './sound-mix.js';
-import { effectPack, pickEffect, RECORDED_KINDS } from './effect-sound.js';
+import { DESTRUCTION_LOOPS, effectPack, pickEffect, RECORDED_KINDS } from './effect-sound.js';
+import { advanceScrapes, hubLevel, lostCount, recordScrape } from './scrape-sound.js';
 import { fireLevel, glassAllowed, glassStrength } from './destruction-sound.js';
 import { carWreckPhase } from '../entities/wreck.js';
 import { SampleTransitVoice, transitModel } from './transit-sound.js';
@@ -88,6 +89,8 @@ export class GameAudio {
     this.mapPaused = false;
     this.loops = new Map();
     this.effects = new Set();
+    // Seznam slyšitelných dření jednoho auta (E143), znovu používaný při každé aktualizaci.
+    this.scraping = [];
     this.pendingSpeech = new Map();
     this.timer = 0;
     this.roadPosition = {};
@@ -196,7 +199,7 @@ export class GameAudio {
 
   // Balík se zvuky daného druhu (jednorázové zvuky i smyčky s místem).
   samplesFor(kind) {
-    const pack = kind === 'fire' ? 'niceni' : effectPack(kind);
+    const pack = DESTRUCTION_LOOPS.has(kind) ? 'niceni' : effectPack(kind);
     return pack === 'mhd'
       ? this.transitSamples
       : pack === 'niceni'
@@ -385,6 +388,20 @@ export class GameAudio {
       fire.y = car.y + (car.type?.h ?? 1.4) * 0.5;
       fire.z = car.z;
       add(fire, 'fire', effectRange.fire, { power: level }, 0.2);
+    }
+    // Skřípění a drhnutí plechu (E143). Dření hlásí fyzika, náboj bez kola drhne podle rychlosti auta.
+    for (const car of g.vehicles.cars) {
+      if (!car.dead) {
+        const hubs = lostCount(car.mesh?.userData.wheels?.userData.lost ?? 0);
+        const hub = hubs ? hubLevel(Math.abs(car.speed ?? 0), hubs) : 0;
+        if (hub > 0) recordScrape(car, 'grind', hub, car.x, car.y + 0.15, car.z);
+      }
+      if (!car.scrapeSound) continue;
+      this.scraping.length = 0;
+      for (const kind of advanceScrapes(car, elapsed, this.scraping)) {
+        const source = car.scrapeSound[kind];
+        add(source, kind, effectRange[kind], { power: source.env }, car === g.car ? 0.45 : 0.25);
+      }
     }
     for (const h of g.helis) if (h.rotor > 0.4) add(h, 'rotor', 260, { power: h.rotor / 30 }, 0.34);
     this.water.nearby(listener, add);

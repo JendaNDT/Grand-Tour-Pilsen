@@ -1,4 +1,5 @@
 import { FixedStep } from './step.js';
+import { SCRAPE, scrapeKind, tangentialSpeed, uprightness } from './scrape.js';
 
 export const layers = Object.freeze({
   STATIC: 0,
@@ -52,6 +53,36 @@ function contactSpeed(body, points, base, normal) {
     speed + (wy * z - wz * y) * normal.GetX() + (wz * x - wx * z) * normal.GetY() + (wx * y - wy * x) * normal.GetZ()
   );
 }
+
+// Rychlost bodu (x, y, z) tělesa ve světě (v + ω × r), přičtená se znaménkem sign do out.
+function addPointVelocity(body, x, y, z, sign, out) {
+  const v = body.GetLinearVelocity();
+  let vx = v.GetX(),
+    vy = v.GetY(),
+    vz = v.GetZ();
+  if (!body.IsStatic()) {
+    const w = body.GetAngularVelocity();
+    const wx = w.GetX(),
+      wy = w.GetY(),
+      wz = w.GetZ();
+    if (wx !== 0 || wy !== 0 || wz !== 0) {
+      const c = body.GetCenterOfMassPosition();
+      const rx = x - c.GetX(),
+        ry = y - c.GetY(),
+        rz = z - c.GetZ();
+      vx += wy * rz - wz * ry;
+      vy += wz * rx - wx * rz;
+      vz += wx * ry - wy * rx;
+    }
+  }
+  out[0] += sign * vx;
+  out[1] += sign * vy;
+  out[2] += sign * vz;
+}
+
+// Dření (E143) se hlásí jen o tyto vrstvy: lampy, úlomky a chodci mají vlastní události.
+const SCRAPE_LAYERS = new Set([STATIC, VEHICLE, RAILING, TRANSIT]);
+const relative = new Float64Array(3);
 
 export class PhysicsWorld {
   constructor(Jolt, maxBodies) {
@@ -123,6 +154,47 @@ export class PhysicsWorld {
     this.listener.OnContactValidate = () => Jolt.ValidateResult_AcceptAllContactsForThisBodyPair;
 
     this.listener.OnContactRemoved = () => {};
+    // E143: karoserie se otírá o zeď, svodidlo, zábradlí, jiné auto nebo MHD, případně převrácené auto
+    // klouže po zemi. Hlásí rychlost po povrchu v bodě dotyku; fyzika se tím nemění. Hlásí i první dotyk:
+    // auto podél zdi se o ni často jen otře a odrazí, trvalý dotyk vznikne až při natočení ke zdi.
+    const scrape = (vehicle, other, contact) => {
+      const layer = other.GetObjectLayer();
+      if (!SCRAPE_LAYERS.has(layer)) return;
+      const manifold = Jolt.wrapPointer(contact, Jolt.ContactManifold);
+      const points = manifold.mRelativeContactPointsOn1;
+      if (points.empty()) return;
+      const n = manifold.mWorldSpaceNormal;
+      const nx = n.GetX(),
+        ny = n.GetY(),
+        nz = n.GetZ();
+      const stationary = layer === STATIC;
+      let up = 1;
+      if (stationary && Math.abs(ny) >= SCRAPE.ground) {
+        const q = vehicle.GetRotation();
+        up = uprightness(q.GetX(), q.GetZ());
+      }
+      const kind = scrapeKind(stationary, ny, up);
+      if (!kind) return;
+      const base = manifold.mBaseOffset;
+      const count = points.size();
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (let i = 0; i < count; i++) {
+        const point = points.at(i);
+        x += point.GetX();
+        y += point.GetY();
+        z += point.GetZ();
+      }
+      x = base.GetX() + x / count;
+      y = base.GetY() + y / count;
+      z = base.GetZ() + z / count;
+      relative.fill(0);
+      addPointVelocity(vehicle, x, y, z, 1, relative);
+      addPointVelocity(other, x, y, z, -1, relative);
+      const speed = tangentialSpeed(relative[0], relative[1], relative[2], nx, ny, nz);
+      if (speed > SCRAPE.min) this.onScrape(vehicle, kind, speed, x, y, z);
+    };
     const contactEvent = (a, b, contact, settings, added) => {
       const first = Jolt.wrapPointer(a, Jolt.Body);
       const second = Jolt.wrapPointer(b, Jolt.Body);
@@ -152,6 +224,7 @@ export class PhysicsWorld {
         }
       }
       const vehicle = la === VEHICLE ? first : lb === VEHICLE ? second : null;
+      if (vehicle && this.onScrape) scrape(vehicle, vehicle === first ? second : first, contact);
       const fixture = vehicle === first ? second : first;
       const fixtureLayer = vehicle === first ? lb : la;
       const rail = vehicle && fixtureLayer === RAILING && this.onRailingHit;
@@ -199,7 +272,14 @@ export class PhysicsWorld {
     };
     this.listener.OnContactAdded = (a, b, contact, settings) => contactEvent(a, b, contact, settings, true);
     this.listener.OnContactPersisted = (a, b, contact, settings) => {
-      if (this.onPedContact || this.onVehicleContact || this.onMetalScrape || this.onRailingHit || this.onBreakableHit)
+      if (
+        this.onPedContact ||
+        this.onVehicleContact ||
+        this.onMetalScrape ||
+        this.onScrape ||
+        this.onRailingHit ||
+        this.onBreakableHit
+      )
         contactEvent(a, b, contact, settings, false);
     };
     this.system.SetContactListener(this.listener);

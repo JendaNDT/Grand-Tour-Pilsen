@@ -123,6 +123,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „Car_horn_short.wav“ – deleted_user_2104797
   https://freesound.org/people/deleted_user_2104797/sounds/164625/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Metal pipe along concrete 2.wav“ – deleted_user_2104797
+  https://freesound.org/people/deleted_user_2104797/sounds/164673/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „Body fall_04.wav“ – deleted_user_2104797
   https://freesound.org/people/deleted_user_2104797/sounds/346692/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
@@ -138,6 +141,12 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „NEGATIVE.wav“ – DExUS5
   https://freesound.org/people/DExUS5/sounds/392183/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Old_Truck_Metal_Squeaks-Creaks-Rattle-Impact_Hollow_Impact_Stress.wav“ – dilsun
+  https://freesound.org/people/dilsun/sounds/508272/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Metal Scraping.wav“ – Doctor_Jekyll
+  https://freesound.org/people/Doctor_Jekyll/sounds/254064/
+  CC BY 4.0, upraveno: https://creativecommons.org/licenses/by/4.0/
 „Bus door closing 19“ – drrumi
   https://freesound.org/people/drrumi/sounds/837920/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
@@ -231,6 +240,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
 „VEHBus_FieldRecording_Cinematis_Vol2_Bus2_Freebie“ – guidofm
   https://freesound.org/people/guidofm/sounds/773535/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„big metal side impact 3 scraping.wav“ – Halleck
+  https://freesound.org/people/Halleck/sounds/121623/
+  CC BY 4.0, upraveno: https://creativecommons.org/licenses/by/4.0/
 „Mercedes_180D_636_low_rpm_loop.wav“ – hantorio
   https://freesound.org/people/hantorio/sounds/274906/
   CC BY 3.0, upraveno: https://creativecommons.org/licenses/by/3.0/
@@ -245,6 +257,9 @@ dunění pod 30 Hz, sjednotila hlasitost a udělala z nich smyčky (upraveno).
   CC BY 3.0, upraveno: https://creativecommons.org/licenses/by/3.0/
 „Car Horn Beeps.mp3“ – hsaunier10
   https://freesound.org/people/hsaunier10/sounds/254678/
+  CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
+„Sheet Metal 7.wav“ – ingudios
+  https://freesound.org/people/ingudios/sounds/119491/
   CC0 1.0, upraveno: https://creativecommons.org/publicdomain/zero/1.0/
 „bus_engine_near_heating.WAV“ – ivolipa
   https://freesound.org/people/ivolipa/sounds/264551/

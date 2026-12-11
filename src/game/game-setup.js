@@ -41,7 +41,7 @@ import { TrafficRhythm } from './traffic-rhythm.js';
 import { CAR_TYPES, installCarModel, installCharacterModel } from '../entities/models.js';
 import { installTransitModel } from '../entities/transit-models.js';
 import { onGlassBreak, restorePanels } from '../entities/damage.js';
-import { dentTransit } from '../entities/transit-damage.js';
+import { dentTransit, transitDentStrength } from '../entities/transit-damage.js';
 import { landingStrength } from './destruction-sound.js';
 import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
@@ -100,11 +100,15 @@ export function initScene(game, renderer, physics) {
       position: section.getWorldPosition(new THREE.Vector3()),
       rotation: section.getWorldQuaternion(new THREE.Quaternion()),
     };
-    dentTransit(section, speed, local, direction, (mesh, center) => game.fragments.queue(still, mesh, center, pose, 0));
+    const dented = dentTransit(section, speed, local, direction, (mesh, center) =>
+      game.fragments.queue(still, mesh, center, pose, 0),
+    );
+    // E143: promáčknutý plech zazní podle hloubky promáčknutí.
+    const at = { x: point.x, y: point.y, z: point.z };
+    if (dented) game.audio?.effect('plech', at, transitDentStrength(speed));
     // E142: nově popraskané čelní sklo praskne (vrstvené sklo se nerozsype).
     const cracked = section.userData.transitDamage?.cracked ?? 0;
-    if (cracked > 0.05)
-      game.audio?.effect('praskani', { x: point.x, y: point.y, z: point.z }, Math.min(1, cracked * 1.5));
+    if (cracked > 0.05) game.audio?.effect('praskani', at, Math.min(1, cracked * 1.5));
   };
   // E141: střepy rozbitého skla a světel jako částice skla v místě tabule, E142: zvuk skla.
   const shard = new THREE.Vector3();
