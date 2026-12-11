@@ -1,6 +1,6 @@
 {
   "__vite-browser-external": {
-    "file": "assets/__vite-browser-external-D-10X4Om.js",
+    "file": "assets/__vite-browser-external-qfIH-l7G.js",
     "name": "__vite-browser-external",
     "src": "__vite-browser-external",
     "isDynamicEntry": true,
@@ -8,8 +8,8 @@
       "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js"
     ]
   },
-  "_three-C9cKkEKc.js": {
-    "file": "assets/three-C9cKkEKc.js",
+  "_three-BnMkpfnE.js": {
+    "file": "assets/three-BnMkpfnE.js",
     "name": "three"
   },
   "_transit-sound-CiQLqESG.js": {
@@ -17,13 +17,13 @@
     "name": "transit-sound"
   },
   "index.html": {
-    "file": "assets/main-DrLIrPBF.js",
+    "file": "assets/main-DAC62iJu.js",
     "name": "main",
     "src": "index.html",
     "isEntry": true,
     "imports": [
       "_transit-sound-CiQLqESG.js",
-      "_three-C9cKkEKc.js"
+      "_three-BnMkpfnE.js"
     ],
     "dynamicImports": [
       "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js"
@@ -49,7 +49,7 @@
     ]
   },
   "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js": {
-    "file": "assets/jolt-physics.wasm-compat-DO25zFS9.js",
+    "file": "assets/jolt-physics.wasm-compat-BCUDFvjK.js",
     "name": "jolt-physics.wasm-compat",
     "src": "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js",
     "isDynamicEntry": true,
