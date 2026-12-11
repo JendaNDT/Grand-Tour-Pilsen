@@ -1,7 +1,8 @@
 // Přehraje v pevném pořadí jednorázové zvuky (nárazy, rozbíjení, klakson, dveře, šplouchnutí)
 // tři metry vpravo od postavy a nahraje je.
 // Použití: node tools/zvuky/zaznam_efektu.mjs [adresa] --output=data-raw/zvuky/efekty-po
-// S volbou --niceni přehraje zvuky ničení z E142 (okno, světlo, praskání, dopad dílu, vzplanutí, oheň).
+// S volbou --niceni přehraje zvuky ničení z E142 (okno, světlo, praskání, dopad dílu, vzplanutí, oheň),
+// s volbou --plech skřípění a drhnutí plechu a promáčknutí MHD z E143.
 // Výstup: <output>.wav (mono, 16 bit), <output>.json (pořadí a časy) a <output>.jpg (spektrogram).
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +13,8 @@ import { webgpuFlags } from '../../tests/e2e/browser-flags.js';
 
 const args = process.argv.slice(2);
 const output = args.find((arg) => arg.startsWith('--output='))?.slice(9) ?? 'data-raw/zvuky/efekty';
-const destruction = args.includes('--niceni');
+const scraping = args.includes('--plech');
+const destruction = scraping || args.includes('--niceni');
 const url = new URL(args.find((arg) => !arg.startsWith('--')) || 'http://127.0.0.1:4173/');
 for (const [key, value] of Object.entries({ debug: '', seed: '1729', shadows: '0', quality: 'low' }))
   url.searchParams.set(key, value);
@@ -48,7 +50,23 @@ export const DESTRUCTION_PLAN = [
   [18.0, 'ohen', 0.4],
   [22.0, 'ohen', 0],
 ];
-const SECONDS = 24;
+// Skřípění plechu (E143): [čas v s, druh, hlasitost dření 0–1 nebo síla promáčknutí]. Hlasitost 0
+// ukončí dotyk, smyčka pak dozní. Hlasitost 0,27 odpovídá dření 2 m/s, 0,64 dření 7 m/s, 1 od 12 m/s.
+export const SCRAPE_PLAN = [
+  [0.5, 'skripani', 0.27],
+  [2.0, 'skripani', 0.64],
+  [3.5, 'skripani', 1],
+  [5.0, 'skripani', 0],
+  [6.0, 'drhnuti', 0.27],
+  [7.5, 'drhnuti', 0.64],
+  [9.0, 'drhnuti', 1],
+  [10.5, 'drhnuti', 0],
+  [11.5, 'plech', 0.12],
+  [13.0, 'plech', 0.48],
+  [14.5, 'plech', 0.8],
+  [16.0, 'plech', 1],
+];
+const SECONDS = scraping ? 18 : 24;
 
 // Hra běží jen přes WebGPU (od 1. 12. 2026), prohlížeč dostane stejné příznaky jako testy.
 // Jako testy běží s oknem (na serveru přes xvfb-run), bez okna adaptér WebGPU zaniká.
@@ -80,7 +98,7 @@ try {
     return (audio.effectsReady || audio.effectSamples.failed) && (!needDestruction || audio.destructionReady);
   }, destruction);
   const result = await page.evaluate(
-    async ({ plan, seconds, destruction }) => {
+    async ({ plan, seconds, destruction, scraping }) => {
       const game = window.__game,
         audio = game.audio,
         ctx = audio.ctx;
@@ -108,6 +126,9 @@ try {
       audio.master.connect(tap).connect(sink).connect(ctx.destination);
       // Vrak pro smyčku ohně: zvuk čte jen polohu, zdraví a dobu hoření.
       const wreck = { x: 0, y: 0, z: 0, health: 0, burn: 0, speed: 0, mode: 'parked', type: { h: 1.4 } };
+      // Auto, které se otírá (E143): hlášení dření se opakuje každou aktualizaci jako z fyziky.
+      const scraper = { x: 0, y: 0, z: 0, health: 100, speed: 0, mode: 'parked', type: { h: 1.4 } };
+      const rubbing = { scrape: 0, grind: 0 };
       const start = performance.now();
       const times = [];
       let next = 0;
@@ -119,8 +140,13 @@ try {
           const [, kind, value] = plan[next++];
           const before = performance.now();
           if (kind === 'okno' || kind === 'svetlo') audio.glassBreak(source(), value, kind === 'svetlo');
-          else if (kind === 'praskani' || kind === 'dil' || kind === 'vzplanuti') audio.effect(kind, source(), value);
-          else if (kind === 'ohen') {
+          else if (kind === 'praskani' || kind === 'dil' || kind === 'vzplanuti' || kind === 'plech')
+            audio.effect(kind, source(), value);
+          else if (kind === 'skripani' || kind === 'drhnuti') {
+            rubbing[kind === 'skripani' ? 'scrape' : 'grind'] = value;
+            Object.assign(scraper, source());
+            if (!game.vehicles.cars.includes(scraper)) game.vehicles.cars.push(scraper);
+          } else if (kind === 'ohen') {
             // Hořící vrak vedle posluchače: doba od zničení podle požadované hlasitosti ohně.
             wreck.burn = value >= 1 ? 13 : value > 0 ? 53 + 60 * (1 - value / 0.4) : 1000;
             Object.assign(wreck, source());
@@ -132,12 +158,24 @@ try {
           else audio[kind](source());
           times.push(performance.now() - before);
         }
-        audio.timer = 0;
-        audio.update(1 / 60);
+        for (const [kind, level] of Object.entries(rubbing)) {
+          if (!(level > 0)) continue;
+          const sounds = (scraper.scrapeSound ??= {});
+          const rub = (sounds[kind] ??= { ...source(), level: 0, env: 0 });
+          rub.level = Math.max(rub.level, level);
+        }
+        // Dření dozní v reálném čase: zvuk se aktualizuje jako ve hře po 75 ms.
+        if (scraping) audio.update(0.01);
+        else {
+          audio.timer = 0;
+          audio.update(1 / 60);
+        }
       }
       tap.disconnect();
-      const index = game.vehicles.cars.indexOf(wreck);
-      if (index >= 0) game.vehicles.cars.splice(index, 1);
+      for (const helper of [wreck, scraper]) {
+        const index = game.vehicles.cars.indexOf(helper);
+        if (index >= 0) game.vehicles.cars.splice(index, 1);
+      }
       const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
       const pcm = new Int16Array(length);
       let offset = 0;
@@ -154,7 +192,12 @@ try {
         effectMs: { mean: times.reduce((a, b) => a + b, 0) / times.length, max: times.at(-1) },
       };
     },
-    { plan: destruction ? DESTRUCTION_PLAN : EFFECT_PLAN, seconds: SECONDS, destruction },
+    {
+      plan: scraping ? SCRAPE_PLAN : destruction ? DESTRUCTION_PLAN : EFFECT_PLAN,
+      seconds: SECONDS,
+      destruction,
+      scraping,
+    },
   );
   await mkdir(dirname(output), { recursive: true });
   const pcm = new Int16Array(new Uint8Array(Buffer.from(result.pcm, 'base64')).buffer);
@@ -171,7 +214,7 @@ try {
     '4',
     output + '.jpg',
   ]);
-  const plan = destruction ? DESTRUCTION_PLAN : EFFECT_PLAN;
+  const plan = scraping ? SCRAPE_PLAN : destruction ? DESTRUCTION_PLAN : EFFECT_PLAN;
   const report = { url: url.href, recorded: result.recorded, effectMs: result.effectMs, plan, errors };
   await writeFile(output + '.json', JSON.stringify(report, null, 1));
   console.log(JSON.stringify({ ...report, plan: undefined }, null, 1));
