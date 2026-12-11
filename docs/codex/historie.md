@@ -10,7 +10,7 @@ utichne; prasklé sklo MHD podle `damage.cracked`. Obnovená hra nehraje sklo an
 řadu tlačítek ničení a hořící auto. Limity smyček a efektů beze změny, vykreslování beze změny. Node
 965/965, Python 101 (7 přeskočeno bez Blenderu), 83 prohlížečových zkoušek v cloudu. Vzor otisku
 simulace obnoven: zastaral už v E140 (trolejbus o 0,2 m delší) a E141 (silnější poškození mění jízdu
-auta ve zkoušce), E142 ho nemění. Ukázka `docs/E142/zvuky-niceni.mp3`; autor zvuky ještě neslyšel.
+auta ve zkoušce), E142 ho nemění. Ukázka `docs/E142/zvuky-niceni.mp3`; autor zvuky poslechl a schválil.
 [Protokol](../E142.md)
 
 # E141 · Ničení aut a MHD
