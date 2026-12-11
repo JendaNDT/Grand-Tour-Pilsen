@@ -198,3 +198,18 @@ odkaz, zařízení nebo soubor nad 64 MB) odmítne celý. Pak rozbalí jen soubo
 `data-raw/postavy-mh/rozbaleno/` a u každého ověří otisk. Volba `--archiv anny=CESTA` použije místo stažení
 místní kopii archivu a ověří ji stejně, `--jen anny` zpracuje jen jeden archiv. Rozbalené soubory kontroluje
 `tests/test_postavy_mh_zdroje.py`. [Zadání E144](codex/E144.md)
+
+Z rozbalených podkladů spočítá 12 typů těl chodců a tělo hrdiny podle tabulky `typy` v
+`tools/postavy-mh.json` (pohlaví, věk, váha, svaly a výška) příkaz:
+
+```bash
+python3 -I tools/postavy_mh/sestav.py tela --data data-raw/postavy-mh/rozbaleno --cil data-raw/postavy-mh/mezi
+```
+
+Skript běží jen v Pythonu s numpy, bez Blenderu, a dva běhy na stejném stroji dají bajtově stejné
+soubory. Čte jen soubory ze seznamu `soubory` v manifestu a každý před rozebráním ověří otiskem sha256.
+Každé tělo přepózuje z A-pózy do klidové pózy hry, zmenší na cílovou výšku temene a postaví na zem mezi
+kotníky. Do `data-raw/postavy-mh/mezi/` zapíše `tela-topologie.npz` (trojúhelníky, UV a váhy 11 dílů pro
+tři zjednodušená těla), `telo-<typ>.npz` (tvar, póza, kostra a kvádry dílů typu) a `tela-zprava.json`
+(výšky, klouby, odstup rukou od těla, kontroly a otisky vstupů). Výsledky kontroluje
+`tests/test_postavy_mh_tela.py`.

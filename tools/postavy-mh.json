@@ -3967,6 +3967,138 @@
       "sha256": "05521a047cbc0bf20032e1cddd81f6f55fc31b1fbf6b8aa1986420a3147766c6"
     }
   ],
+  "typy": {
+    "M1": {
+      "kuze": "young",
+      "pohlavi": "muz",
+      "popis": "mladý štíhlý muž",
+      "reference": false,
+      "svaly": 0.5,
+      "vaha": 0.3,
+      "vek": 0.45,
+      "vyska": 1.82
+    },
+    "M2": {
+      "kuze": "young",
+      "pohlavi": "muz",
+      "popis": "mladý muž průměrné postavy (reference vazeb oblečení mužů)",
+      "reference": true,
+      "svaly": 0.5,
+      "vaha": 0.5,
+      "vek": 0.5,
+      "vyska": 1.78
+    },
+    "M3": {
+      "kuze": "young",
+      "pohlavi": "muz",
+      "popis": "muž středního věku, silnější",
+      "reference": false,
+      "svaly": 0.5,
+      "vaha": 0.78,
+      "vek": 0.62,
+      "vyska": 1.77
+    },
+    "M4": {
+      "kuze": "young",
+      "pohlavi": "muz",
+      "popis": "muž středního věku",
+      "reference": false,
+      "svaly": 0.45,
+      "vaha": 0.55,
+      "vek": 0.65,
+      "vyska": 1.75
+    },
+    "M5": {
+      "kuze": "old",
+      "pohlavi": "muz",
+      "popis": "starší muž",
+      "reference": false,
+      "svaly": 0.4,
+      "vaha": 0.55,
+      "vek": 0.85,
+      "vyska": 1.72
+    },
+    "M6": {
+      "kuze": "young",
+      "pohlavi": "muz",
+      "popis": "vysoký muž",
+      "reference": false,
+      "svaly": 0.6,
+      "vaha": 0.45,
+      "vek": 0.5,
+      "vyska": 1.9
+    },
+    "Z1": {
+      "kuze": "young",
+      "pohlavi": "zena",
+      "popis": "mladá štíhlá žena",
+      "reference": false,
+      "svaly": 0.5,
+      "vaha": 0.3,
+      "vek": 0.45,
+      "vyska": 1.7
+    },
+    "Z2": {
+      "kuze": "young",
+      "pohlavi": "zena",
+      "popis": "mladá žena průměrné postavy (reference vazeb oblečení žen)",
+      "reference": true,
+      "svaly": 0.5,
+      "vaha": 0.5,
+      "vek": 0.5,
+      "vyska": 1.66
+    },
+    "Z3": {
+      "kuze": "young",
+      "pohlavi": "zena",
+      "popis": "žena středního věku, plnější",
+      "reference": false,
+      "svaly": 0.45,
+      "vaha": 0.75,
+      "vek": 0.62,
+      "vyska": 1.65
+    },
+    "Z4": {
+      "kuze": "young",
+      "pohlavi": "zena",
+      "popis": "žena středního věku",
+      "reference": false,
+      "svaly": 0.45,
+      "vaha": 0.55,
+      "vek": 0.65,
+      "vyska": 1.63
+    },
+    "Z5": {
+      "kuze": "old",
+      "pohlavi": "zena",
+      "popis": "starší žena",
+      "reference": false,
+      "svaly": 0.4,
+      "vaha": 0.55,
+      "vek": 0.85,
+      "vyska": 1.6
+    },
+    "Z6": {
+      "kuze": "young",
+      "pohlavi": "zena",
+      "popis": "vysoká žena",
+      "reference": false,
+      "svaly": 0.55,
+      "vaha": 0.45,
+      "vek": 0.5,
+      "vyska": 1.77
+    },
+    "hrdina": {
+      "kuze": "young",
+      "pohlavi": "muz",
+      "popis": "hlavní postava",
+      "reference": false,
+      "svaly": 0.55,
+      "vaha": 0.5,
+      "vek": 0.5,
+      "vyska": 1.8
+    }
+  },
   "verze": {
     "blender": "5.3.0",
     "python": "3.13"
