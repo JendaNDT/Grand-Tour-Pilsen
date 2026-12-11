@@ -10,9 +10,10 @@ import { setTransitLevel } from './transit-models.js';
 
 // Hloubka je polovina hloubky auta při stejné rychlosti (vůz MHD je tužší a mnohem těžší), nejvýš 0,25 m.
 export const TRANSIT_DENT = { share: 0.5, max: 0.25 };
-// Přírůstek poškození dílu je (rychlost − 3) / 9 krát pevnost: zrcátko upadne po nárazu asi ve 30 km/h,
-// kryt nárazníku až po nárazu kolem 90 km/h nebo po několika menších.
-export const TRANSIT_PART_STRENGTH = { zrcatka: 2, 'kryt-narazniku': 0.45 };
+// Přírůstek poškození dílu je (rychlost − 3) / 9 krát pevnost: zrcátko na dlouhém rameni upadne po
+// přímém nárazu asi ve 25 km/h (snáz než zrcátko auta s pevností 2), po nárazu do rohu čela pod ním
+// kolem 45 km/h; kryt nárazníku až po nárazu kolem 90 km/h nebo po několika menších.
+export const TRANSIT_PART_STRENGTH = { zrcatka: 2.5, 'kryt-narazniku': 0.45 };
 // Popraskané sklo zbělá (mléčná síť prasklin) úměrně poškození.
 const FROST = [0.62, 0.66, 0.68];
 

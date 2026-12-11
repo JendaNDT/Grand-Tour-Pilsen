@@ -50,9 +50,14 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
   (dřív ostré kosočtverce), dým a plameny nejdřív narostou a pak zmizí, lak černá rychleji (odmocnina
   z ohořelosti), tmavší a nepravidelná rez, oheň zničí i světla.
 
+- **Krok 7 (rozpracovaný):** nová zkouška `tests/e2e/destruction.spec.js` (náraz v 90 km/h, vrak, oprava;
+  autobus, trolejbus a tramvaj po nárazu do rohu čela). Při ní se ukázalo, že kryt nárazníku po nárazu
+  v 90 km/h zůstal na 0,99 a zrcátko tramvaje na 0,92; kryty nárazníků mají proto pevnost 1,2 a zrcátka
+  MHD 2,5. README doplněné. Hra zveřejněná na GitHub Pages ještě během zkoušek (přání autora).
+
 ## Zbývá
 
-7. Zkoušky, rozpočet, snímky, protokol, zveřejnění.
+7. Dokončit související prohlížečové zkoušky (běží), snímky po, protokol `docs/E141.md`, historie.
 
 ## Otevřené otázky
 

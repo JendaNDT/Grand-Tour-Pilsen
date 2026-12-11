@@ -27,11 +27,13 @@ const bounds = new Box3();
 // v 56 km/h zmačká předek asi o 45 cm (NHTSA NCAP naměřila 38 až 64 cm). Deformační zóny před přední
 // a za zadní nápravou ustoupí až o 0,85 m, kabina jen o 0,22 m, střecha při převrácení o 0,3 m.
 export const CRUSH = { threshold: 3, perSpeed: 0.03, zone: 0.85, cabin: 0.22, roof: 0.3, blend: 0.3 };
-// Jak snadno díl odpadne: nárazník po jednom nárazu s poškozením (rychlost − 3) / 9 ≥ 1, kapota a víko
-// drží pevněji, zrcátka se ulomí snadno.
+// Jak snadno díl odpadne: přírůstek je (rychlost − 3) / 9 krát pevnost krát podíl podle vzdálenosti.
+// Plastový kryt nárazníku drží na sponách a odpadne nejsnáz (1,2: fyzika hlásí bod dotyku uprostřed
+// výšky karoserie, nad nárazníkem, a s pevností 1 by po nárazu v 90 km/h zůstal viset na 0,99).
+// Kapota a víko drží pevněji, zrcátka se ulomí snadno.
 export const PANEL_STRENGTH = {
-  frontBumper: 1,
-  rearBumper: 1,
+  frontBumper: 1.2,
+  rearBumper: 1.2,
   hood: 0.6,
   trunk: 0.6,
   leftDoor: 0.7,
