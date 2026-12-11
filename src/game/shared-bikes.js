@@ -9,7 +9,7 @@ import {
   pedalSpeed,
   slideBikeVelocity,
 } from '../physics/bike-motion.js';
-import { makeBikeMesh, makeBikeStationPost, poseBikeRider } from '../entities/bike-model.js';
+import { RIDER_ORIGIN, makeBikeMesh, makeBikeStationPost, poseBikeRider } from '../entities/bike-model.js';
 import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater } from '../world/water-profile.js';
 import { wrapAngle } from '../entities/vehicles.js';
@@ -339,10 +339,10 @@ export class SharedBikes {
     rear.rotation.x = front.rotation.x = this.wheel;
     crank.rotation.x = this.crank;
     steering.rotation.y = this.steer || 0;
-    this.riderOffset.set(0, 0.105, -0.29).applyQuaternion(model.quaternion);
+    this.riderOffset.fromArray(RIDER_ORIGIN).applyQuaternion(model.quaternion);
     p.mesh.position.copy(model.position).add(this.riderOffset);
     p.mesh.quaternion.copy(model.quaternion);
-    poseBikeRider(this.rider, this.crank);
+    poseBikeRider(this.rider, this.crank, p.mesh.userData.geo.tuning);
   }
 
   update() {

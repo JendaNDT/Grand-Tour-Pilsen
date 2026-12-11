@@ -1,94 +1,18 @@
 import { layers } from './world.js';
+import { KOSTRA_E137, ragdollParts } from '../entities/character-skeleton.js';
 
 const radians = (degrees) => (degrees * Math.PI) / 180;
 
-// Rozměry a středy odpovídají stojící postavě. Klouby jsou ve stejné místní soustavě.
-export const parts = [
-  { name: 'panev', parent: -1, x: 0, y: 0.91, size: [0.4, 0.18, 0.26], mass: 12, color: 'shirt' },
-  {
-    name: 'hrudnik',
-    parent: 0,
-    x: 0,
-    y: 1.225,
-    size: [0.45, 0.45, 0.26],
-    mass: 21,
-    color: 'shirt',
-    joint: [0, 1.0],
-    cone: [25, 20, 25],
-  },
-  {
-    name: 'hlava',
-    parent: 1,
-    x: 0,
-    y: 1.62,
-    size: [0.24, 0.32, 0.24],
-    mass: 5,
-    color: 'skin',
-    joint: [0, 1.46],
-    cone: [45, 35, 60],
-  },
-];
-for (const side of [1, -1]) {
-  const arm = parts.length,
-    x = 0.3 * side;
-  parts.push(
-    {
-      name: 'paze' + side,
-      parent: 1,
-      x,
-      y: 1.29,
-      size: [0.12, 0.29, 0.14],
-      mass: 2,
-      color: 'shirt',
-      joint: [x, 1.42],
-      cone: [85, 90, 70],
-    },
-    {
-      name: 'predlokti' + side,
-      parent: arm,
-      x,
-      y: 0.99,
-      size: [0.115, 0.31, 0.13],
-      mass: 1.6,
-      color: 'shirt',
-      joint: [x, 1.145],
-      hinge: [-140, 2],
-    },
-  );
-  const leg = parts.length,
-    hip = 0.12 * side;
-  parts.push(
-    {
-      name: 'stehno' + side,
-      parent: 0,
-      x: hip,
-      y: 0.64,
-      size: [0.17, 0.4, 0.19],
-      mass: 8,
-      color: 'pants',
-      joint: [hip, 0.84],
-      cone: [60, 40, 35],
-    },
-    {
-      name: 'lytko' + side,
-      parent: leg,
-      x: hip,
-      y: 0.235,
-      size: [0.17, 0.41, 0.19],
-      mass: 4,
-      color: 'pants',
-      joint: [hip, 0.44],
-      hinge: [-2, 135],
-    },
-  );
-}
+// Díly dnešních postav (KOSTRA_E137) v pevném pořadí. Středy, kvádry a klouby jsou v místní soustavě
+// stojící postavy (entities/character-skeleton.js); jiná kostra dá díly přes ragdollParts(kostra).
+export const parts = ragdollParts(KOSTRA_E137);
 
 function jointSettings(Jolt, part) {
-  const [x, y] = part.joint;
+  const [x, y, z] = part.joint;
   if (part.hinge) {
     const c = new Jolt.HingeConstraintSettings();
-    c.mPoint1.Set(x, y, 0);
-    c.mPoint2.Set(x, y, 0);
+    c.mPoint1.Set(x, y, z);
+    c.mPoint2.Set(x, y, z);
     c.mHingeAxis1.Set(1, 0, 0);
     c.mHingeAxis2.Set(1, 0, 0);
     c.mNormalAxis1.Set(0, 0, 1);
@@ -99,8 +23,8 @@ function jointSettings(Jolt, part) {
     return c;
   }
   const c = new Jolt.SwingTwistConstraintSettings();
-  c.mPosition1.Set(x, y, 0);
-  c.mPosition2.Set(x, y, 0);
+  c.mPosition1.Set(x, y, z);
+  c.mPosition2.Set(x, y, z);
   c.mTwistAxis1.Set(0, 1, 0);
   c.mTwistAxis2.Set(0, 1, 0);
   c.mPlaneAxis1.Set(0, 0, 1);
@@ -115,22 +39,23 @@ function jointSettings(Jolt, part) {
 
 let group = 0;
 export class Ragdoll {
-  constructor(physics, actor, vx, vy, vz, floor) {
+  /** bodyParts = díly postavy z ragdollParts(kostra), výchozí jsou díly dnešních postav. */
+  constructor(physics, actor, vx, vy, vz, floor, bodyParts = parts) {
     const { Jolt, bodies, system } = physics;
     this.physics = physics;
     const settings = new Jolt.RagdollSettings(),
       skeleton = new Jolt.Skeleton();
     settings.mSkeleton = skeleton;
-    settings.mParts.resize(parts.length);
+    settings.mParts.resize(bodyParts.length);
     const half = new Jolt.Vec3();
-    for (const [i, p] of parts.entries()) {
+    for (const [i, p] of bodyParts.entries()) {
       const name = new Jolt.JPHString(p.name, p.name.length);
       skeleton.AddJoint(name, p.parent);
       Jolt.destroy(name);
       const spec = settings.mParts.at(i);
       half.Set(p.size[0] / 2, p.size[1] / 2, p.size[2] / 2);
       spec.SetShape(new Jolt.BoxShape(half, 0.015));
-      spec.mPosition.Set(p.x, p.y, 0);
+      spec.mPosition.Set(p.x, p.y, p.z);
       spec.mMotionType = Jolt.EMotionType_Dynamic;
       spec.mObjectLayer = layers.DEBRIS;
       spec.mOverrideMassProperties = Jolt.EOverrideMassProperties_CalculateInertia;
@@ -149,20 +74,20 @@ export class Ragdoll {
     const pos = new Jolt.RVec3(),
       rot = new Jolt.Quat(0, Math.sin(actor.yaw / 2), 0, Math.cos(actor.yaw / 2));
     let base = actor.y;
-    for (const p of parts) {
+    for (const p of bodyParts) {
       for (const sx of [-0.5, 0.5])
         for (const sz of [-0.5, 0.5]) {
           const x = p.x + p.size[0] * sx,
-            z = p.size[2] * sz;
+            z = p.z + p.size[2] * sz;
           base = Math.max(
             base,
             floor(actor.x + cos * x + sin * z, actor.z - sin * x + cos * z) - p.y + p.size[1] / 2 + 0.02,
           );
         }
     }
-    this.links = parts.map((p, i) => {
+    this.links = bodyParts.map((p, i) => {
       const id = this.doll.GetBodyID(i);
-      pos.Set(actor.x + cos * p.x, base + p.y, actor.z - sin * p.x);
+      pos.Set(actor.x + cos * p.x + sin * p.z, base + p.y, actor.z - sin * p.x + cos * p.z);
       bodies.SetPositionAndRotation(id, pos, rot, Jolt.EActivation_DontActivate);
       return system.GetBodyLockInterfaceNoLock().TryGetBody(id);
     });

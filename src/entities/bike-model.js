@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Parts } from './models.js';
 import { BIKE_RADIUS } from '../physics/bike-motion.js';
+import { TUNING_E137 } from './character-skeleton.js';
 
 const color = (hex) => new THREE.Color(hex).toArray();
 const enamel = color(0x559847),
@@ -139,24 +140,47 @@ function bendLimb(upper, lower, dy, dz, a, b, direction, parent = 0) {
   lower.rotation.x = direction * (Math.PI - Math.acos((a * a + b * b - distance * distance) / (2 * a * b)));
 }
 
-export function poseBikeRider(rider, crank) {
-  const chestTilt = 0.58;
-  const shoulderY = 1.105 + 0.42 * Math.cos(chestTilt),
-    shoulderZ = -0.29 + 0.42 * Math.sin(chestTilt);
-  rider.get('panev').position.y = 0.91;
+// Počátek jezdce (bod na zemi mezi chodidly) v soustavě kola [x, y, z]: síť postavy se posune sem.
+export const RIDER_ORIGIN = Object.freeze([0, 0.105, -0.29]);
+// Úchopy řídítek (y, z) v soustavě kola; kotník je 6 cm nad osou pedálu na klice dlouhé 0,14 m
+// se středem (0,31; −0,08).
+const GRIP_Y = 1.17,
+  GRIP_Z = 0.39,
+  ANKLE_Y = 0.37,
+  CRANK_Z = -0.08,
+  CRANK_ARM = 0.14;
+
+/**
+ * Póza jezdce na kole: rider = kosti postavy podle jména, crank = natočení kliky (rad), tuning = čísla
+ * póz kostry jezdce (poseTuning). Nohy dosáhnou na pedály a ruce na řídítka ohnutím kolen a loktů.
+ */
+export function poseBikeRider(rider, crank, tuning = TUNING_E137) {
+  const chestTilt = 0.58,
+    body = tuning.bike;
+  const originY = RIDER_ORIGIN[1],
+    originZ = RIDER_ORIGIN[2],
+    shoulderUp = body.shoulder[0],
+    shoulderForward = body.shoulder[1];
+  // rameno na předkloněném hrudníku (hrudník se otáčí v pase) a kyčel v soustavě kola
+  const shoulderY =
+      originY + body.waist[0] + (shoulderUp * Math.cos(chestTilt) - shoulderForward * Math.sin(chestTilt)),
+    shoulderZ = originZ + body.waist[1] + (shoulderUp * Math.sin(chestTilt) + shoulderForward * Math.cos(chestTilt));
+  const hipY = originY + body.hip[0],
+    hipZ = originZ + body.hip[1];
+  rider.get('panev').position.y = tuning.root;
   rider.get('hrudnik').rotation.x = chestTilt;
   rider.get('hlava').rotation.x = -0.45;
   for (const side of [1, -1]) {
-    const y = 0.37 + side * 0.14 * Math.cos(crank),
-      z = -0.08 + side * 0.14 * Math.sin(crank);
-    bendLimb(rider.get('stehno' + side), rider.get('lytko' + side), y - 0.945, z + 0.29, 0.4, 0.36, 1);
+    const y = ANKLE_Y + side * CRANK_ARM * Math.cos(crank),
+      z = CRANK_Z + side * CRANK_ARM * Math.sin(crank);
+    bendLimb(rider.get('stehno' + side), rider.get('lytko' + side), y - hipY, z - hipZ, body.thigh, body.shin, 1);
     bendLimb(
       rider.get('paze' + side),
       rider.get('predlokti' + side),
-      1.17 - shoulderY,
-      0.39 - shoulderZ,
-      0.275,
-      0.29,
+      GRIP_Y - shoulderY,
+      GRIP_Z - shoulderZ,
+      body.arm,
+      body.forearm,
       -1,
       chestTilt,
     );

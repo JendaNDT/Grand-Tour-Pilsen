@@ -192,7 +192,8 @@ export class Player {
     const moving = Math.hypot(this.vx, this.vz);
     // fáze kroku podle uražené vzdálenosti (boty neklouzají), ve vodě rytmus temp
     if (ORIGINAL_CHARACTER) this.phase += dt * (3 + moving * 2.2);
-    else this.phase += this.swimming ? (moving > 0.2 ? (dt * Math.PI * 2) / 1.3 : 0) : phaseRate(moving) * dt;
+    else if (this.swimming) this.phase += moving > 0.2 ? (dt * Math.PI * 2) / 1.3 : 0;
+    else this.phase += phaseRate(moving, this.mesh.userData.geo.tuning.stride) * dt;
     this.time += dt;
     this.idle = moving < 0.15 && this.grounded ? this.idle + dt : 0;
     if (!this.grounded) this.airVy = this.vy;
@@ -212,8 +213,10 @@ export class Player {
   }
 
   sync(moving) {
-    // ve vodě je vidět hlava a ramena: při šlapání vody je postava rovně, při plavání skloněná
-    const swimDepth = !this.swimming ? 0 : ORIGINAL_CHARACTER ? 1.05 : moving > 0.2 ? 1.17 : 1.3;
+    // ve vodě je vidět hlava a ramena: při šlapání vody je postava rovně, při plavání skloněná;
+    // hloubka plyne z výšky krku v kostře postavy (E144), kvádrová postava má vlastní
+    const tuning = this.mesh.userData.geo.tuning;
+    const swimDepth = !this.swimming ? 0 : ORIGINAL_CHARACTER ? 1.05 : moving > 0.2 ? tuning.swim : tuning.tread;
     const depth =
       this.swimming && this.world.improvedWater ? Math.max(0, swimDepth - (this.water.level - this.y)) : swimDepth;
     this.mesh.position.set(this.x, this.y - depth, this.z);
@@ -667,7 +670,9 @@ export class PedManager {
         }
         moving = p.speed;
       }
-      p.phase += ORIGINAL_CHARACTER ? dt * (3 + moving * 2.4) : phaseRate(moving) * dt;
+      p.phase += ORIGINAL_CHARACTER
+        ? dt * (3 + moving * 2.4)
+        : phaseRate(moving, p.mesh.userData.geo.tuning.stride) * dt;
       p.time = (p.time ?? 0) + dt;
       p.idle = moving < 0.15 ? (p.idle ?? 0) + dt : 0;
       p.mesh.position.set(p.x, p.y, p.z);

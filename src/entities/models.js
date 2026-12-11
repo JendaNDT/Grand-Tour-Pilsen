@@ -3,7 +3,8 @@ import * as THREE from 'three/webgpu';
 import { materialColor, mix, positionLocal, step, vertexColor } from 'three/tsl';
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
-import { parts as ragdollParts } from '../physics/ragdoll.js';
+import { parts as PARTS_E137 } from '../physics/ragdoll.js';
+import { KOSTRA_E137, boneJoints, poseTuning, ragdollParts } from './character-skeleton.js';
 import {
   CHARACTER_SHADING,
   HAIR_STYLES,
@@ -1011,7 +1012,7 @@ export function modelLook(variant, hero = false) {
 function modelShape(variant, hero) {
   const look = modelLook(variant, hero);
   const shade = CHARACTER_SHADING
-    ? (part, x, y, z, nx, ny, nz) => characterOcclusion(ragdollParts[part].name, x, y, z, nx, ny, nz)
+    ? (part, x, y, z, nx, ny, nz) => characterOcclusion(PARTS_E137[part].name, x, y, z, nx, ny, nz)
     : null;
   const c = composeCharacter(characterModel, characterPieces(look), look.palette, shade);
   const body = new THREE.BufferGeometry();
@@ -1022,11 +1023,34 @@ function modelShape(variant, hero) {
   body.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4));
   body.setIndex(new THREE.BufferAttribute(c.position.length / 3 > 65535 ? c.index : Uint16Array.from(c.index), 1));
   body.computeBoundingSphere();
-  return { body, model: true, look, phonePivot: phonePivot(characterModel, look.body) };
+  return {
+    body,
+    model: true,
+    look,
+    phonePivot: phonePivot(characterModel, look.body),
+    ...characterSkeleton(KOSTRA_E137),
+  };
 }
 
-const joints = ragdollParts.map((part) => part.joint ?? [part.x, part.y]);
-const jointIndex = new Map(ragdollParts.map((part, i) => [part.name, i]));
+// Kostra postavy (E144): tabulka, díly fyzikální postavy, počátky kostí a čísla póz. Počítá se jednou
+// pro každou tabulku a sítě ji nesou v userData.geo (kostra, parts, joints, tuning).
+const skeletons = new WeakMap();
+function characterSkeleton(kostra) {
+  let skeleton = skeletons.get(kostra);
+  if (!skeleton) {
+    skeleton = {
+      kostra,
+      parts: kostra === KOSTRA_E137 ? PARTS_E137 : ragdollParts(kostra),
+      joints: boneJoints(kostra),
+      tuning: poseTuning(kostra),
+    };
+    skeletons.set(kostra, skeleton);
+  }
+  return skeleton;
+}
+// Pořadí kostí je pro všechny kostry stejné.
+const jointIndex = new Map(PARTS_E137.map((part, i) => [part.name, i]));
+const ORIGIN = [0, 0, 0];
 
 function pedestrianShape(variant, hero) {
   const key = hero ? 'hero' : variant % 40;
@@ -1054,7 +1078,9 @@ function pedestrianShape(variant, hero) {
     hairStyle: hero ? 0 : (variant >> 3) % HAIR_STYLES.length,
     style,
   };
-  const fallen = ragdollParts.map((part) => {
+  // postava z kódu i ?postava=puvodni mají vždy kostru dnešních postav
+  const skeleton = characterSkeleton(KOSTRA_E137);
+  const fallen = skeleton.parts.map((part) => {
     if (stylized) return stylizedPart(new Parts(), part, stylized).geometry();
     const p = new Parts(),
       name = part.name;
@@ -1071,8 +1097,8 @@ function pedestrianShape(variant, hero) {
     return p.geometry();
   });
   const walking = fallen.map((geometry, i) => {
-    const part = ragdollParts[i],
-      g = geometry.clone().translate(part.x, part.y, 0);
+    const part = skeleton.parts[i],
+      g = geometry.clone().translate(part.x, part.y, part.z);
     const n = g.attributes.position.count;
     const indices = new Uint16Array(n * 4),
       weights = new Float32Array(n * 4);
@@ -1084,7 +1110,7 @@ function pedestrianShape(variant, hero) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
     return g;
   });
-  const geo = { body: mergeGeometries(walking), fallen };
+  const geo = { body: mergeGeometries(walking), fallen, ...skeleton };
   pedGeoCache.set(key, geo);
   return geo;
 }
@@ -1092,13 +1118,15 @@ function pedestrianShape(variant, hero) {
 export function makePedMesh(variant, hero = false) {
   pedMat ??= new THREE.MeshLambertMaterial({ vertexColors: true });
   const geo = pedestrianShape(variant, hero);
+  const { joints, parts } = geo;
   const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
-  const bones = ragdollParts.map(() => new THREE.Bone());
-  ragdollParts.forEach(({ name, parent }, i) => {
+  // kosti leží v kloubech kostry postavy (pánev v kořeni), v klidu bez natočení
+  const bones = parts.map(() => new THREE.Bone());
+  parts.forEach(({ name, parent }, i) => {
     const start = joints[i],
-      base = joints[parent] ?? [0, 0];
+      base = joints[parent] ?? ORIGIN;
     bones[i].name = name;
-    bones[i].position.set(start[0] - base[0], start[1] - base[1], 0);
+    bones[i].position.set(start[0] - base[0], start[1] - base[1], start[2] - base[2]);
     (bones[parent] ?? mesh).add(bones[i]);
   });
   if (geo.model) {
@@ -1107,7 +1135,7 @@ export function makePedMesh(variant, hero = false) {
       hand = jointIndex.get('predlokti-1'),
       [px, py, pz] = geo.phonePivot;
     phone.name = 'telefon';
-    phone.position.set(px - joints[hand][0], py - joints[hand][1], pz);
+    phone.position.set(px - joints[hand][0], py - joints[hand][1], pz - joints[hand][2]);
     bones[hand].add(phone);
     bones.push(phone);
   }
@@ -1115,32 +1143,38 @@ export function makePedMesh(variant, hero = false) {
   if (geo.model) bones[PHONE_BONE].scale.setScalar(0);
   mesh.castShadow = true;
   // Sdílená mez zahrnuje krajní polohy rukou, nohou i čepice.
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.91, 0), 1.14);
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...geo.kostra.body.panev), 1.14);
   mesh.userData.geo = geo;
   return mesh;
 }
 
+/**
+ * Postava při pádu: skupina s 11 potomky v pořadí dílů fyzikální postavy, které falls.js posouvá
+ * podle těles ragdollu. Bere díly kostry, geometrii a materiál chodící sítě.
+ */
 export function makeFallenMesh(walkingMesh) {
   const group = new THREE.Group();
-  const geo = walkingMesh.userData.geo;
+  const geo = walkingMesh.userData.geo,
+    material = walkingMesh.material,
+    parts = geo.parts;
   if (geo.model) {
     // Model z Blenderu: jedna síť s kostmi, které při pádu kopírují díly fyzikální postavy. Potomci
     // skupiny jsou jako u postavy z kódu jen díly v pořadí ragdoll.js (falls.js je posouvá), tady kosti.
     // Síť visí na kosti pánve; v režimu attached se její vlastní poloha při ohýbání odečte.
-    const bones = ragdollParts.map((part) => {
+    const bones = parts.map((part) => {
       const bone = new THREE.Bone();
-      bone.position.set(part.x, part.y, 0);
+      bone.position.set(part.x, part.y, part.z);
       group.add(bone);
       return bone;
     });
-    const inverses = ragdollParts.map((part) => new THREE.Matrix4().makeTranslation(-part.x, -part.y, 0));
+    const inverses = parts.map((part) => new THREE.Matrix4().makeTranslation(-part.x, -part.y, -part.z));
     // Telefon při pádu není vidět: jeho kost visí na předloktí (skupina má dál jen 11 potomků) s nulovou velikostí.
     const phone = new THREE.Bone();
     phone.scale.setScalar(0);
     bones[jointIndex.get('predlokti-1')].add(phone);
     bones.push(phone);
     inverses.push(new THREE.Matrix4());
-    const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
+    const mesh = new THREE.SkinnedMesh(walkingMesh.geometry, material);
     mesh.castShadow = true;
     mesh.frustumCulled = false; // kosti se pohybují ve světě, pevná mez sítě by neplatila
     bones[0].add(mesh);
@@ -1149,7 +1183,7 @@ export function makeFallenMesh(walkingMesh) {
     return group;
   }
   for (const geometry of geo.fallen) {
-    const limb = new THREE.Mesh(geometry, pedMat);
+    const limb = new THREE.Mesh(geometry, material);
     limb.castShadow = true;
     group.add(limb);
   }
@@ -1163,12 +1197,13 @@ export function makeFallenMesh(walkingMesh) {
 export function poseCharacter(mesh, state) {
   if (ORIGINAL_CHARACTER)
     return animatePed(mesh, state.phase, Math.min(1, (state.speed ?? 0) / (state.calm ? 2.5 : 3)));
-  const pose = characterPose(state, !ORIGINAL_MOTION),
+  const { parts, tuning } = mesh.userData.geo;
+  const pose = characterPose(state, !ORIGINAL_MOTION, tuning),
     bones = mesh.skeleton.bones;
-  for (let i = 0; i < ragdollParts.length; i++) bones[i].rotation.set(...pose.joints[ragdollParts[i].name]);
+  for (let i = 0; i < parts.length; i++) bones[i].rotation.set(...pose.joints[parts[i].name]);
   const root = bones[0];
   root.rotation.set(pose.root.x, pose.root.yaw, pose.root.z);
-  root.position.y = joints[0][1] + pose.root.y;
+  root.position.y = tuning.root + pose.root.y;
   const phone = bones[PHONE_BONE];
   if (phone) {
     phone.scale.setScalar(pose.phone.scale);
@@ -1187,7 +1222,7 @@ export function animatePed(mesh, phase, amount) {
     bones[jointIndex.get('paze' + side)].rotation.x = -s * 0.58;
     bones[jointIndex.get('predlokti' + side)].rotation.x = -Math.max(0, s) * 0.32;
   }
-  bones[0].position.y = joints[0][1] + Math.abs(swing) * 0.025;
+  bones[0].position.y = mesh.userData.geo.tuning.root + Math.abs(swing) * 0.025;
 }
 
 // ------------------------------------------------------------- vrtulník ----

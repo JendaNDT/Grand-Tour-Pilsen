@@ -13,6 +13,17 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
   - `tests/test_postavy_mh_zdroje.py` (20 testů), README, „O hře“ a `docs/data.md` doplněné.
   - Odchylky: zadání doplněno o `targets/breast/*`; `doklad` je seznam citací; vynechané textury
     `_solid`, `_racer`, normálové mapy; rozbalovač odmítá i nebezpečné položky mimo seznam.
+- Krok 2: kostra, ragdoll a pózy z tabulky kloubů beze změny chování.
+  - `src/entities/character-skeleton.js`: tabulka `KOSTRA_E137` (19 bodů se jmény jako v `telo.py`,
+    středy a kvádry 11 dílů, úhly póz telefon a ruce v bok) a čisté funkce `ragdollParts`,
+    `boneJoints`, `carryAnchor`, `poseTuning`, `forwardKinematics`, vše ve 3D (z ≠ 0 dovoleno).
+  - Z tabulky berou čísla `ragdoll.js`, `falls.js`, `models.js` (kosti chodce, padlá síť bere
+    geometrii a materiál chodící sítě), `character-pose.js`, `bike-model.js`, `shared-bikes.js`,
+    `player.js` (plavání krk.y − 0,29 / − 0,16) a `missions.js` (krabice pěšky z kostry).
+  - Otisk chování z revize 0e5d6f8 v `tests/fixtures/postava-e137.json`; pád v Joltu, kosti,
+    telefon, pózy i plavání bitově shodné, natočení jezdce na kole liší nejvýš o 1,44e-15 rad.
+  - Odchylky: upraven i `shared-bikes.js` (RIDER_ORIGIN, tuning jezdce); úhly póz telefon a ruce
+    v bok uložené v tabulce, dokud krok 8 nedodá IK; tabulka má navíc temeno, dvě oči a dlan-1.
 - Krok 3: generátor typů těl (čistý Python s numpy, bez Blenderu).
   - `python3 -I tools/postavy_mh/sestav.py tela --data data-raw/postavy-mh/rozbaleno --cil
     data-raw/postavy-mh/mezi` zapíše `tela-topologie.npz`, 13× `telo-<typ>.npz` a `tela-zprava.json`
@@ -30,15 +41,17 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 
 ## Zbývá
 
-- Krok 2 (kostra z tabulky ve hře) běží. Kroky 4–11 podle zadání.
+- Krok 4 (oblečení, vlasy, úrovně chodců) běží. Kroky 5–11 podle zadání.
+- Krok 7: tabulku typu z GLB převést na tvar `{ body, dily }` a nastavit `userData.geo` přes
+  `characterSkeleton(kostra)`; přidat test kostí `makePedMesh`, `makeFallenMesh` a kola se z ≠ 0.
+- Krok 8: IK pro telefon, ruce v bok a krabici u jiných koster; posun sedla kola podle výšky.
 - Krok 4: kontrolu průniku ruky dělat proti kalhotám (odstup od kůže stehna jen 6,2–11 mm).
 - Kroky 7/8: kvádr předloktí se v klidu překrývá se stehnem o 0–18 mm (Z3); vypnout kolizi
   předloktí–stehno nebo zmenšit kvádry. Dlaň hrdiny (−0,244; 0,852; 0,104) je jinde než v E137.
-- Krok 4: `tools/blender/postavy_mh.py` se jmenuje stejně jako balíček `tools/postavy_mh/`. Při
-  spuštění přes `python3` i podle zvyklosti ostatních skriptů (`sys.path.insert` vlastní složky) je
-  `tools/blender` první v cestě modulů, takže `import postavy_mh` by v něm načetl sám skript.
-  Balíček v blenderovém skriptu načíst výslovnou cestou (importlib) a v testech skript nevkládat
-  do `sys.modules` pod jménem `postavy_mh`.
+- Krok 4: blenderový skript se jmenuje `tools/blender/postavy_mh_urovne.py`, aby se nesrazil
+  s balíčkem `tools/postavy_mh/` (zadání uvádělo `postavy_mh.py`).
+- Krok 11: celá sada `npm run test:e2e` (v kroku 2 proběhlo 16 souborů postav, kol, vody, zakázek,
+  otisku simulace a paměti); na GitHubu se při push spouští jen `rychle`, `prohlizec` až u PR.
 
 ## Otevřené otázky
 
@@ -51,6 +64,11 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 
 - Krok 1: `npm test` 975 OK; lint, format:check, build OK; stažení a rozbalení obou archivů ověřeno;
   `tests/e2e/menu.spec.js` 5/5 (s `CI=1`, limit 300 s jako na GitHubu).
+- Krok 2: `npm test` 987 OK (12 nových v `tests/character-skeleton.test.js` včetně zapojení plavání
+  a krabice pizzy); lint, format:check, `code_metrics`, build OK; prohlížeč s `CI=1`: 16 souborů
+  (character, character-motion, pedestrians, foot-controls, bike, bike-guide, water, pizza, taxi,
+  regional-taxi, street-collision, otisk-simulace, pamet, work, game, arrest) 68 OK, 1 záměrně
+  přeskočený; mutační zkoušky (z kloubu, FK, délka předloktí, prohozené plavání, větev krabice) chytí.
 - Krok 3: `npm run test:python` 177 OK, 7 přeskočených (Blender, městský archiv);
   `tests.test_postavy_mh_tela` a `…_zdroje` se staženými daty 76 OK, bez dat 42 OK a 14 přeskočeno;
   flake8 bez nálezů; nezávislé sestavení shodné s `data-raw/postavy-mh/mezi` (sha256 všech 15 souborů);
