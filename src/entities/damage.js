@@ -1,7 +1,7 @@
 // Vlastní geometrii dostane až poškozený vůz. Původní tvar zůstává společný.
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three/webgpu';
 
-const names = ['hood', 'frontBumper', 'rearBumper', 'leftDoor', 'rightDoor'];
+const names = ['hood', 'frontBumper', 'rearBumper', 'leftDoor', 'rightDoor', 'trunk', 'leftMirror', 'rightMirror'];
 const vertex = new Vector3(),
   delta = new Vector3(),
   center = new Vector3(),
@@ -14,13 +14,31 @@ const bounds = new Box3();
 export const CRUSH = { threshold: 3, perSpeed: 0.03, zone: 0.85, cabin: 0.22, roof: 0.3, blend: 0.3 };
 // Jak snadno díl odpadne: nárazník po jednom nárazu s poškozením (rychlost − 3) / 9 ≥ 1, kapota a víko
 // drží pevněji, zrcátka se ulomí snadno.
-export const PANEL_STRENGTH = { frontBumper: 1, rearBumper: 1, hood: 0.6, leftDoor: 0.7, rightDoor: 0.7 };
+export const PANEL_STRENGTH = {
+  frontBumper: 1,
+  rearBumper: 1,
+  hood: 0.6,
+  trunk: 0.6,
+  leftDoor: 0.7,
+  rightDoor: 0.7,
+  leftMirror: 2,
+  rightMirror: 2,
+};
+// Tvrzené sklo bočních a zadních oken se rozsype, když se posune o víc než 12 cm. Vrstvené čelní sklo
+// jen popraská a vypadne až při 30 cm. Světlo posunuté o víc než 6 cm zhasne.
+export const GLASS = { tempered: 0.12, laminated: 0.3, lamp: 0.06 };
 
 // Auta z Blenderu (E138) se před poškozením přepnou na plný model. Funkci nastaví models.js,
 // aby poškození nezáviselo na stavbě modelů.
 let prepareDamage = () => {};
 export function onCarDamage(prepare) {
   prepareDamage = prepare;
+}
+// Střepy rozbitého skla a světel: hra je vykreslí částicemi (glass), poškození na hře nezávisí.
+let glassBreak = () => {};
+let quiet = false;
+export function onGlassBreak(emit) {
+  glassBreak = emit;
 }
 
 export function panelLevels(saved) {
@@ -113,7 +131,7 @@ function panelBox(batches, range) {
 }
 
 // Zmačká všechny dávky vozu kolem bodu nárazu. Vrcholy už odpadlých dílů zůstanou v nule.
-function crumple(car, point, normal, depth) {
+function crumple(car, point, normal, depth, gain = 0) {
   const { panels, batches } = car.mesh.userData;
   const body = source(batches.body);
   if (!body.boundingBox) body.computeBoundingBox();
@@ -155,6 +173,158 @@ function crumple(car, point, normal, depth) {
     geom.computeVertexNormals();
     geom.computeBoundingSphere();
   }
+  shatter(car, gain ? { point, gain, reach } : null);
+}
+
+// Skupiny vrcholů jedné tabule skla (souvislé trojúhelníky skupiny sklo) ze společné geometrie detailů.
+function glassGroups(geom) {
+  if (geom.userData.glassGroups) return geom.userData.glassGroups;
+  const mask = geom.userData.glass,
+    index = geom.index?.array;
+  const groups = [];
+  if (mask && index) {
+    const parent = Int32Array.from(mask, (_, i) => i);
+    const find = (i) => {
+      while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+      return i;
+    };
+    for (let k = 0; k < index.length; k += 3) {
+      if (!mask[index[k]]) continue;
+      parent[find(index[k + 1])] = find(index[k]);
+      parent[find(index[k + 2])] = find(index[k]);
+    }
+    const byRoot = new Map();
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue;
+      const root = find(i);
+      if (!byRoot.has(root)) byRoot.set(root, []);
+      byRoot.get(root).push(i);
+    }
+    const position = geom.attributes.position,
+      normal = geom.attributes.normal;
+    for (const list of byRoot.values()) {
+      const middle = new Vector3(),
+        facing = new Vector3();
+      for (const i of list) {
+        middle.add(vertex.fromBufferAttribute(position, i));
+        facing.add(vertex.fromBufferAttribute(normal, i));
+      }
+      middle.multiplyScalar(1 / list.length);
+      facing.normalize();
+      // Čelní sklo míří dopředu a leží v přední polovině vozu.
+      groups.push({ vertices: Uint32Array.from(list), center: middle, laminated: facing.z > 0.35 && middle.z > 0 });
+    }
+  }
+  geom.userData.glassGroups = groups;
+  return groups;
+}
+
+// Světla podle druhu (1 přední, 2 koncová, 3 couvací), strany a konce vozu.
+function lampGroups(geom) {
+  if (geom.userData.lampGroups) return geom.userData.lampGroups;
+  const lens = geom.attributes.aLens,
+    position = geom.attributes.position;
+  const byKey = new Map();
+  for (let i = 0; lens && i < lens.count; i++) {
+    const id = lens.getX(i);
+    if (!id) continue;
+    const key = id * 4 + (position.getX(i) < 0 ? 0 : 2) + (position.getZ(i) > 0 ? 1 : 0);
+    if (!byKey.has(key)) byKey.set(key, { lens: id, front: position.getZ(i) > 0, list: [], center: new Vector3() });
+    const group = byKey.get(key);
+    group.list.push(i);
+    group.center.add(vertex.fromBufferAttribute(position, i));
+  }
+  const groups = [...byKey.values()].map(({ lens: id, front, list, center: middle }) => ({
+    lens: id,
+    front,
+    vertices: Uint32Array.from(list),
+    center: middle.multiplyScalar(1 / list.length),
+  }));
+  geom.userData.lampGroups = groups;
+  return groups;
+}
+
+function breakPane(car, n, group, positions) {
+  for (const i of group.vertices) positions.setXYZ(i, 0, 0, 0);
+  positions.needsUpdate = true;
+  car.brokenGlass.add(n);
+  if (!quiet) glassBreak(car, group.center, Math.min(24, 6 + (group.vertices.length >> 2)));
+}
+
+// Sklo praská podle posunu svých vrcholů a rázem silného nárazu poblíž (shock), rozsype se, světla
+// zhasnou. Tabule, která odpadla s dílem (vrcholy v nule), se jen zapíše jako rozbitá.
+function shatter(car, shock) {
+  const detail = car.mesh.userData.batches.detail;
+  const original = source(detail),
+    geom = writable(detail);
+  const positions = geom.attributes.position,
+    before = original.attributes.position;
+  const crack = geom.attributes.aCrack;
+  car.brokenGlass ??= new Set();
+  car.brokenLamps ??= new Set();
+  const moved = (i) => {
+    delta.fromBufferAttribute(positions, i);
+    return delta.lengthSq() === 0 ? Infinity : delta.distanceTo(vertex.fromBufferAttribute(before, i));
+  };
+  glassGroups(original).forEach((group, n) => {
+    if (car.brokenGlass.has(n)) return;
+    let peak = 0;
+    for (const i of group.vertices) {
+      const d = moved(i);
+      peak = Math.max(peak, d);
+      if (!crack || d === Infinity) continue;
+      let level = (d - 0.01) / 0.07;
+      // Ráz: sklo do 1,6násobku dosahu promáčknutí popraská úměrně síle nárazu.
+      if (shock) level = Math.max(level, shock.gain * (1 - shock.point.distanceTo(vertex) / (1.6 * shock.reach)));
+      crack.setX(i, Math.max(crack.getX(i), Math.min(1, Math.max(0, level))));
+    }
+    if (peak === Infinity) car.brokenGlass.add(n);
+    else if (peak > (group.laminated ? GLASS.laminated : GLASS.tempered)) breakPane(car, n, group, positions);
+  });
+  if (crack) crack.needsUpdate = true;
+  const colors = geom.attributes.color,
+    lens = geom.attributes.aLens;
+  lampGroups(original).forEach((group, n) => {
+    if (car.brokenLamps.has(n)) return;
+    let peak = 0;
+    for (const i of group.vertices) peak = Math.max(peak, moved(i));
+    if (peak <= GLASS.lamp) return;
+    car.brokenLamps.add(n);
+    for (const i of group.vertices) {
+      lens.setX(i, 0);
+      if (colors) colors.setXYZ(i, colors.getX(i) * 0.35, colors.getY(i) * 0.35, colors.getZ(i) * 0.35);
+    }
+    lens.needsUpdate = true;
+    if (colors) colors.needsUpdate = true;
+    if (peak < Infinity && !quiet) glassBreak(car, group.center, 5);
+  });
+  const headlights = lampGroups(original)
+    .map((group, n) => [group, n])
+    .filter(([group]) => group.lens === 1 && group.front);
+  car.headlightsOut = headlights.length > 0 && headlights.every(([, n]) => car.brokenLamps.has(n));
+}
+
+// S utrženými dveřmi se rozsype i jejich okno, s víkem zadní sklo.
+const PANE_REACH = {
+  leftDoor: { up: 1.1, side: 0.35, along: 0 },
+  rightDoor: { up: 1.1, side: 0.35, along: 0 },
+  trunk: { up: 0.9, side: 0, along: 0.6 },
+};
+function tearPanes(car, name) {
+  const reach = PANE_REACH[name];
+  if (!reach) return;
+  const { panels, batches } = car.mesh.userData;
+  const box = panelBox(batches, panels[name]).clone();
+  box.max.y += reach.up;
+  box.min.x -= reach.side;
+  box.max.x += reach.side;
+  box.max.z += reach.along;
+  const detail = batches.detail,
+    positions = writable(detail).attributes.position;
+  car.brokenGlass ??= new Set();
+  glassGroups(source(detail)).forEach((group, n) => {
+    if (!car.brokenGlass.has(n) && box.containsPoint(group.center)) breakPane(car, n, group, positions);
+  });
 }
 
 // Plně poškozený díl odpadne i se svým vybavením z dávky detailů (mřížka, kliky, lišty u aut z Blenderu).
@@ -186,6 +356,7 @@ function detach(car, name, spawn) {
     positions.needsUpdate = true;
     geom.computeBoundingSphere();
   }
+  tearPanes(car, name);
 }
 
 // Úseky vrcholů dávky, které patří už odpadlým dílům, i s jejich vybavením.
@@ -234,14 +405,14 @@ export function dentCar(car, speed, point, normal, spawn) {
     gain = (speed - CRUSH.threshold) / 9;
   const torn = [];
   for (const [name, part] of Object.entries(panels)) {
-    if (car.damage[name] === 1) continue;
+    if (car.damage[name] === 1 || !part.count) continue;
     const share = 1 - panelBox(batches, part).distanceToPoint(point) / reach;
     if (share <= 0) continue;
     const level = Math.min(1, (car.damage[name] ?? 0) + gain * (PANEL_STRENGTH[name] ?? 1) * share);
     car.damage[name] = level < 1 ? level : 0.999;
     if (level >= 1) torn.push(name);
   }
-  crumple(car, point, normal, depth);
+  crumple(car, point, normal, depth, gain);
   for (const name of torn) {
     car.damage[name] = 1;
     detach(car, name, spawn);
@@ -251,23 +422,31 @@ export function dentCar(car, speed, point, normal, spawn) {
 export function restorePanels(car, saved) {
   releasePanels(car);
   car.damage = {};
-  const levels = Object.entries(panelLevels(saved)).filter(([name]) => car.mesh.userData.panels?.[name]);
+  const levels = Object.entries(panelLevels(saved)).filter(([name]) => car.mesh.userData.panels?.[name]?.count);
   if (levels.length) prepareDamage(car.mesh);
   // Přepnutí na plný model vymění díly i dávky, proto se čtou až po něm.
   const { panels, batches } = car.mesh.userData;
-  for (const [name, level] of levels) {
-    car.damage[name] = Math.min(level, 0.999);
-    const point = panelBox(batches, panels[name]).getCenter(new Vector3());
-    const inward = new Vector3(-point.x, 0.6 - point.y, -point.z).normalize();
-    crumple(car, point, inward, level * 0.4);
-    if (level === 1) {
-      car.damage[name] = 1;
-      detach(car, name);
+  // Obnovení uložené hry nesype střepy.
+  quiet = true;
+  try {
+    for (const [name, level] of levels) {
+      car.damage[name] = Math.min(level, 0.999);
+      const point = panelBox(batches, panels[name]).getCenter(new Vector3());
+      const inward = new Vector3(-point.x, 0.6 - point.y, -point.z).normalize();
+      crumple(car, point, inward, level * 0.4);
+      if (level === 1) {
+        car.damage[name] = 1;
+        detach(car, name);
+      }
     }
+  } finally {
+    quiet = false;
   }
 }
 
 export function releasePanels(car) {
+  car.brokenGlass = car.brokenLamps = null;
+  car.headlightsOut = false;
   for (const mesh of Object.values(car.mesh.userData.batches)) {
     if (!mesh.userData.undamaged) continue;
     mesh.geometry.dispose();

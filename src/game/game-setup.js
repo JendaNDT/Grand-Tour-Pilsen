@@ -40,7 +40,7 @@ import { roadWear } from '../world/road-surface.js';
 import { TrafficRhythm } from './traffic-rhythm.js';
 import { CAR_TYPES, installCarModel, installCharacterModel } from '../entities/models.js';
 import { installTransitModel } from '../entities/transit-models.js';
-import { restorePanels } from '../entities/damage.js';
+import { onGlassBreak, restorePanels } from '../entities/damage.js';
 import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
@@ -82,6 +82,12 @@ export function initScene(game, renderer, physics) {
   game.skidMarks = skidMarksAllowed(PARAMS) ? new SkidMarks(game.scene) : null;
   game.fragments = new CarFragments(physics, game.scene);
   physics.onCarFragment = game.fragments.queue.bind(game.fragments);
+  // E141: střepy rozbitého skla a světel jako částice skla v místě tabule.
+  const shard = new THREE.Vector3();
+  onGlassBreak((car, center, count) => {
+    car.mesh.localToWorld(shard.copy(center));
+    game.particles.emit('glass', shard.x, shard.y, shard.z, count);
+  });
   game.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, QUALITY.view * 1.35);
   attachDamageEvents(game, physics);
 }

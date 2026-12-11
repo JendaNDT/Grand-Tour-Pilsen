@@ -157,7 +157,7 @@ export class LightCones {
       this.beamMesh.setMatrixAt(beamCount++, pose.matrix);
     };
 
-    if (playerCar && !playerCar.noLights) {
+    if (playerCar && !playerCar.noLights && !playerCar.headlightsOut) {
       const high = Boolean(playerCar.highBeam);
       const length = high ? 25 : 15;
       const radius = high ? 3.2 : 2.5;
@@ -181,7 +181,8 @@ export class LightCones {
 
     for (let i = 0; i < cars.length && beamCount + 1 < this.maxBeams; i++) {
       const car = cars[i];
-      if (!car || car === playerCar || car.mode === 'parked' || car.noLights || !car.mesh.visible) continue;
+      if (!car || car === playerCar || car.mode === 'parked' || car.noLights || car.headlightsOut || !car.mesh.visible)
+        continue;
       const ddx = car.x - cam.x;
       const ddz = car.z - cam.z;
       if (ddx * ddx + ddz * ddz > BEAM_RANGE_SQ) continue;

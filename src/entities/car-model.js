@@ -44,6 +44,13 @@ export const CAR_PARTS = [
   'naraznik-z-vybava',
   'detail',
   'smerovky',
+  // E141: víko kufru a zrcátka na konci seznamu, starší díly si nechají svá čísla.
+  'vika',
+  'zrcatko-l',
+  'zrcatko-p',
+  'vika-vybava',
+  'zrcatko-l-vybava',
+  'zrcatko-p-vybava',
 ];
 export const CAR_MODEL_TYPES = ['hatch', 'sedan', 'kombi', 'suv', 'van', 'sport', 'pickup'];
 export const CAR_LEVELS = ['plna', 'lehka'];
@@ -62,9 +69,14 @@ export const CAR_PANELS = {
   rightDoor: [3, 8],
   frontBumper: [4, 9],
   rearBumper: [5, 10],
+  // E141. Pickup víko nemá, jeho úsek je prázdný.
+  trunk: [13, 16],
+  leftMirror: [14, 17],
+  rightMirror: [15, 18],
 };
-const BODY_PARTS = [0, 1, 2, 3, 4, 5];
-const DETAIL_PARTS = [6, 7, 8, 9, 10, 11];
+const BODY_PARTS = [0, 1, 2, 3, 4, 5, 13, 14, 15];
+const DETAIL_PARTS = [6, 7, 8, 9, 10, 11, 16, 17, 18];
+const GLASS = CAR_SLOTS.indexOf('sklo');
 const INDICATOR_PART = 12;
 
 const srgb = (hex) =>
@@ -184,6 +196,7 @@ function gather(entries) {
     color: new Float32Array(vertices * 3),
     surface: new Uint8Array(vertices * 2),
     lens: new Float32Array(vertices),
+    glass: new Uint8Array(vertices),
     index: new Uint32Array(triangles * 3),
     ranges: [],
   };
@@ -206,6 +219,7 @@ function gather(entries) {
       out.surface[v * 2] = Math.round(look.surface.roughness * 255);
       out.surface[v * 2 + 1] = Math.round(look.surface.metalness * 255);
       out.lens[v] = look.lens ?? 0;
+      out.glass[v] = piece.slot[i] === GLASS ? 1 : 0;
     }
     for (let k = 0; k < piece.index.length; k += 3) {
       if (map[piece.index[k]] < 0) continue;
@@ -262,7 +276,8 @@ function slotBounds(piece, slotName) {
  * Složí auto typu typeId na úrovni level ('plna' nebo 'lehka').
  * Vrací pole pro dávky hry:
  *   body    – plech (díly 0–5) s indexy; barvu dává materiál laku,
- *   detail  – vybavení plechů, sklo, světla a doplňky s barvou, povrchem a čočkou (aLens) a indexy,
+ *   detail  – vybavení plechů, sklo, světla a doplňky s barvou, povrchem, čočkou (aLens), značkou skla
+ *             (glass, 1 u skupiny sklo) a indexy,
  *   hazards – směrovky rozbalené po trojúhelnících, sides = počty vrcholů na straně −x a +x,
  *   wheel   – jedno kolo s indexy,
  *   panels  – díly poškození { batch, start, count, attached: { batch, start, count } },

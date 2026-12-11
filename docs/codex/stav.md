@@ -13,9 +13,15 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
   Zkušební scéna: po 43, 72 a 90 km/h zdraví 46 %, přední nárazník utržen, kapota 0,92.
   Upraven test `physics-vehicle` (náraz do zdi v 54 km/h: zdraví 45 až 75 místo 65 až 90).
 
+- **Krok 3:** v `auta.py` nové díly víko kufru (ne u pickupu) a levé a pravé zrcátko, každý se svou výbavou;
+  `auta.glb` 691 032 B. Sklo praská podle zmačkání i nárazové vlny (atribut `aCrack`, čáry v materiálu
+  skel), tvrzené sklo vypadne při 12 cm, čelní vrstvené při 30 cm, s utrženými dveřmi a víkem i jejich okna.
+  Lampa posunutá o víc než 6 cm zhasne; bez obou předních světel auto v noci nesvítí. Střepy jdou do částic.
+  Upraveny testy `car-model` (boční náraz 31 m/s utrhne dveře i zrcátko a rozbije okno; pickup nemá víko)
+  a `test_auta.py` (víko se ověřuje šířkou, ne počtem vrcholů).
+
 ## Zbývá
 
-3. Nové díly aut v Blenderu, sklo, světla.
 4. Upadlé kolo.
 5. Vrak: kouř, oheň, ohořelá karoserie.
 6. Poškození MHD.
@@ -27,5 +33,4 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
 
 ## Poslední testy
 
-`npm test` 948 (po úpravě testu `physics-vehicle` všechny prošly), sestavení v pořádku, zkušební scéna nárazů
-v Chromiu.
+Krok 3: `npm test` 950/950, `test_auta` 7/7 včetně přestavby v Blenderu bajt po bajtu, sestavení v pořádku.
