@@ -17,6 +17,20 @@ import { makeBatchedSurfaceMaterial } from '../world/materials.js';
 const neutral = new Vector4();
 const signals = uniform(neutral).onObjectUpdate(({ object }) => object.userData.carSignals ?? neutral);
 const dirt = uniform(0).onObjectUpdate(({ object }) => object.userData.dirt ?? 0);
+// Ohořelost vraku (E141, wreck.js): lak zčerná a zmatní, místy prosvitne rezavě hnědý plech.
+export const burnt = uniform(0).onObjectUpdate(({ object }) => object.userData.burn ?? 0);
+/** Barva ohořelého plechu v místě p: saze s rezavými skvrnami. */
+export function charColor(p) {
+  const rust = smoothstep(
+    0.55,
+    0.95,
+    p.x
+      .mul(5.3)
+      .sin()
+      .mul(p.z.mul(3.1).add(p.y.mul(7)).sin()),
+  );
+  return mix(vec3(0.028, 0.026, 0.024), vec3(0.17, 0.075, 0.035), rust);
+}
 const paint = new Map();
 let lamps;
 
@@ -31,10 +45,14 @@ export function carPaint(hex) {
     color: hex,
     clearcoat: 1,
     clearcoatRoughness: 0.14,
-    colorNode: mix(mix(materialColor.rgb, vec3(0.29, 0.3, 0.3), scratch), vec3(0.16, 0.105, 0.06), mud),
-    metalnessNode: mud.oneMinus().mul(metalness),
-    roughnessNode: mud.mul(0.62).add(0.24),
-    clearcoatNode: mud.oneMinus().mul(scratch.oneMinus()),
+    colorNode: mix(
+      mix(mix(materialColor.rgb, vec3(0.29, 0.3, 0.3), scratch), vec3(0.16, 0.105, 0.06), mud),
+      charColor(p),
+      burnt,
+    ),
+    metalnessNode: mud.oneMinus().mul(metalness).mul(burnt.oneMinus()),
+    roughnessNode: mix(mud.mul(0.62).add(0.24), 0.92, burnt),
+    clearcoatNode: mud.oneMinus().mul(scratch.oneMinus()).mul(burnt.oneMinus()),
   });
   paint.set(hex, mat);
   return mat;

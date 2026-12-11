@@ -28,9 +28,14 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
   Auto si sedne na roh (náklon asi 7°), ztratí 30 % výkonu a táhne k chybějícímu kolu. Stav kol se
   ukládá s ostatními díly a oprava kola vrátí. Nové testy v `car-damage` a `physics-vehicle`.
 
+- **Krok 5:** vrak (`src/entities/wreck.js`). Auto se zdravím 0 % 8 s hustě a černě kouří, 45 s hoří
+  (nové částice `fire` svítí nad běžný jas, `smokeDark`), pak minutu doutná a vychladne. Když začne hořet,
+  rozbijí se všechna okna a hráč v autě dostane zprávu „Auto hoří! Rychle vystup.“ Lak během hoření
+  zčerná do sazí s rezavými skvrnami a zmatní (stejně v nízké předvolbě). Ohořelost se ukládá s díly
+  (`damage.burn`), uložený vrak znovu nevzplane, auto pod vodou nehoří. Kouř i oheň vypne volba „Částice“.
+
 ## Zbývá
 
-5. Vrak: kouř, oheň, ohořelá karoserie.
 6. Poškození MHD.
 7. Zkoušky, rozpočet, snímky, protokol, zveřejnění.
 
@@ -41,4 +46,4 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
 ## Poslední testy
 
 Krok 3: `npm test` 950/950, `test_auta` 7/7 včetně přestavby v Blenderu bajt po bajtu, sestavení v pořádku.
-Krok 4: `npm test` 952/952, sestavení v pořádku.
+Krok 4: `npm test` 952/952, sestavení v pořádku. Krok 5: `npm test` 954/954.

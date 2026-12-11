@@ -14,6 +14,8 @@ const names = [
   'leftMirror',
   'rightMirror',
   ...WHEELS,
+  // ohořelost vraku (0 až 1, wreck.js) se ukládá s díly
+  'burn',
 ];
 const vertex = new Vector3(),
   delta = new Vector3(),
@@ -335,6 +337,20 @@ function shatter(car, shock) {
   car.headlightsOut = headlights.length > 0 && headlights.every(([, n]) => car.brokenLamps.has(n));
 }
 
+/** Oheň vraku (E141) rozbije všechna okna, která ještě drží. */
+export function breakAllGlass(car) {
+  if (!car.mesh?.userData.batches?.detail) return;
+  prepareDamage(car.mesh);
+  const detail = car.mesh.userData.batches.detail;
+  const original = source(detail),
+    geom = writable(detail);
+  const positions = geom.attributes.position;
+  car.brokenGlass ??= new Set();
+  glassGroups(original).forEach((group, n) => {
+    if (!car.brokenGlass.has(n)) breakPane(car, n, group, positions);
+  });
+}
+
 // S utrženými dveřmi se rozsype i jejich okno, s víkem zadní sklo.
 const PANE_REACH = {
   leftDoor: { up: 1.1, side: 0.35, along: 0 },
@@ -519,6 +535,12 @@ export function restorePanels(car, saved) {
     WHEELS.forEach((name, i) => {
       if (saved?.[name] === 1 && car.mesh.userData.wheels) loseWheel(car, i);
     });
+    // Ohořelý vrak: oheň už rozbil okna. Čas hoření podle ohořelosti dopočte wreck.js.
+    const burn = panelLevels(saved).burn;
+    if (burn) {
+      car.damage.burn = burn;
+      breakAllGlass(car);
+    }
   } finally {
     quiet = false;
   }

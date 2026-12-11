@@ -1,6 +1,6 @@
 // Procedurální nízkopolygonové modely aut, MHD, postav a vrtulníku.
 import * as THREE from 'three/webgpu';
-import { step, vertexColor } from 'three/tsl';
+import { materialColor, mix, positionLocal, step, vertexColor } from 'three/tsl';
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { parts as ragdollParts } from '../physics/ragdoll.js';
@@ -26,7 +26,7 @@ import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
 import { onCarDamage } from './damage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carPaint, carLenses } from './car-appearance.js';
+import { burnt, carPaint, carLenses, charColor } from './car-appearance.js';
 import { PARAMS, QUALITY } from '../config.js';
 import {
   fabiaNose,
@@ -239,7 +239,14 @@ const bodyMats = new Map();
 export function getBodyMaterial(hex) {
   let m = bodyMats.get(hex);
   if (!m) {
-    m = makeSurfaceMaterial(SURFACE.carPaint, { color: hex, vertexColors: true });
+    // Ohořelý vrak (E141) zčerná i v nízké kvalitě; barva vrcholů se násobí až potom.
+    m = makeSurfaceMaterial(SURFACE.carPaint, {
+      color: hex,
+      vertexColors: true,
+      colorNode: mix(materialColor.rgb, charColor(positionLocal), burnt),
+      roughnessNode: mix(SURFACE.carPaint.roughness, 0.92, burnt),
+      metalnessNode: burnt.oneMinus().mul(SURFACE.carPaint.metalness),
+    });
     bodyMats.set(hex, m);
   }
   return m;

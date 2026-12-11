@@ -21,6 +21,7 @@ import {
 import { QUALITY, applyQualityProfile } from '../src/config.js';
 import { CAR_TYPES, carModelActive, installCarModel, makeCarMesh, setCarLevel } from '../src/entities/models.js';
 import { dentCar, onGlassBreak, restorePanels } from '../src/entities/damage.js';
+import { WRECK, advanceWreck, carWreckPhase, charLevel, wreckPhase } from '../src/entities/wreck.js';
 import { loadAll } from '../src/data.js';
 
 // Světelný kužel před autem kreslí texturu na plátno prohlížeče; v Node ho vynecháme.
@@ -458,6 +459,59 @@ test('boční náraz rozsype okno a utrhne zrcátko, zadní náraz utrhne víko 
     restorePanels(car, {});
     restorePanels(pickup, {});
   } finally {
+    installCarModel(null);
+  }
+});
+
+test('vrak nejdřív kouří, po 8 s hoří a rozbije okna, zčerná a nakonec vychladne; nevybuchne', () => {
+  assert.equal(wreckPhase(0), 'smoke');
+  assert.equal(wreckPhase(WRECK.smoke + 0.01), 'fire');
+  assert.equal(wreckPhase(WRECK.smoke + WRECK.fire + 0.01), 'smoulder');
+  assert.equal(wreckPhase(WRECK.smoke + WRECK.fire + WRECK.smoulder + 0.01), 'cold');
+  assert.equal(charLevel(WRECK.smoke), 0);
+  assert.equal(charLevel(WRECK.smoke + WRECK.fire), 1);
+  assert.equal(installCarModel(model), true);
+  const shards = [];
+  onGlassBreak((car, at, count) => shards.push(count));
+  try {
+    const car = { mesh: makeCarMesh('sedan', 0x335577), damage: {}, type: CAR_TYPES.sedan, health: 30 };
+    assert.equal(advanceWreck(car, 1), false);
+    assert.equal(car.burn, undefined, 'zdravé auto nehoří');
+    assert.equal(carWreckPhase(car), null);
+    car.health = 0;
+    let ignitions = 0;
+    for (let t = 0; t < WRECK.smoke - 0.5; t += 0.5) ignitions += advanceWreck(car, 0.5);
+    assert.equal(ignitions, 0);
+    assert.equal(carWreckPhase(car), 'smoke');
+    assert.equal(shards.length, 0);
+    assert.ok(!car.damage.burn);
+    ignitions += advanceWreck(car, 1);
+    assert.equal(ignitions, 1, 'hoří od osmé sekundy');
+    assert.equal(carWreckPhase(car), 'fire');
+    assert.ok(car.brokenGlass.size >= 4 && shards.length === car.brokenGlass.size, 'oheň rozbil všechna okna');
+    for (let t = 0; t < WRECK.fire; t += 1) ignitions += advanceWreck(car, 1);
+    assert.equal(ignitions, 1, 'auto začne hořet jen jednou');
+    assert.equal(car.damage.burn, 1, 'karoserie úplně ohořela');
+    assert.equal(carWreckPhase(car), 'smoulder');
+    // uložený vrak se obnoví ohořelý a s rozbitými okny, bez střepů a znovu nevzplane
+    const count = shards.length;
+    const saved = { ...car.damage };
+    const again = { mesh: makeCarMesh('sedan', 0x335577), damage: {}, type: CAR_TYPES.sedan, health: 0 };
+    restorePanels(again, saved);
+    assert.equal(again.damage.burn, 1);
+    assert.ok(again.brokenGlass.size === car.brokenGlass.size);
+    assert.equal(advanceWreck(again, 1), false);
+    assert.equal(carWreckPhase(again), 'smoulder');
+    assert.equal(shards.length, count);
+    // auto pod vodou nehoří; oprava v garáži (prázdné poškození) vrátí okna
+    const sunk = { mesh: makeCarMesh('hatch', 0x335577), damage: {}, type: CAR_TYPES.hatch, health: 0, floodTime: 2 };
+    for (let t = 0; t < 20; t++) advanceWreck(sunk, 1);
+    assert.equal(sunk.burn, undefined);
+    restorePanels(again, {});
+    assert.equal(again.brokenGlass, null);
+    assert.equal(again.damage.burn, undefined);
+  } finally {
+    onGlassBreak(() => {});
     installCarModel(null);
   }
 });
