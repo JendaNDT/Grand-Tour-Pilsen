@@ -18,9 +18,11 @@ import {
   instancedArray,
   mix,
   positionGeometry,
+  positionView,
   smoothstep,
   step,
   uniform,
+  varying,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -79,14 +81,10 @@ export class Particles {
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     const color = attribute('particleColor', 'vec4');
     material.colorNode = color.xyz;
-    // Obláček je kulatý: krytí klesá se vzdáleností bodu od středu kolmo k pohledu a za 0,7 poloměru
-    // je nulové, takže hrany osmistěnu nejsou vidět. Střepy a jiskry jsou plné.
-    const across = cameraViewMatrix.mul(vec4(positionGeometry, 0)).xy.length();
-    const round = smoothstep(0.15, 0.7, across).oneMinus();
-    material.opacityNode = color.w.mul(mix(round, 1, step(0.999, color.w)));
     this.origin = new Float32Array(capacity * 4);
     this.velocity = new Float32Array(capacity * 4);
     this.shape = new Float32Array(capacity * 4);
+    let state;
     if (renderer.backend.isWebGPUBackend) {
       const start = instancedArray(this.origin, 'vec4').toReadOnly();
       const speed = instancedArray(this.velocity, 'vec4').toReadOnly();
@@ -105,15 +103,26 @@ export class Particles {
         const center = s.xyz.add(v.xyz.mul(age)).add(vec3(p.z, v.w.mul(0.5), p.z.mul(0.25)).mul(age.pow2()));
         this.output.element(instanceIndex).assign(vec4(center, radius));
       })().compute(capacity);
-      const state = this.output.toAttribute();
-      material.positionNode = positionGeometry.mul(state.w).add(state.xyz);
+      state = this.output.toAttribute();
     } else {
       // Výpočet na procesoru je referenční model pohybu pro testy v Node, kde WebGPU není.
       this.state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
       geom.setAttribute('particleState', this.state);
-      const state = attribute('particleState', 'vec4');
-      material.positionNode = positionGeometry.mul(state.w).add(state.xyz);
+      state = attribute('particleState', 'vec4');
     }
+    material.positionNode = positionGeometry.mul(state.w).add(state.xyz);
+    // Obláček je kulatý: krytí klesá se vzdáleností bodu od paprsku kamery středem částice a za 0,7
+    // poloměru je nulové, takže hrany osmistěnu nejsou vidět ani zblízka. Střepy a jiskry jsou plné.
+    const center = varying(cameraViewMatrix.mul(vec4(state.xyz, 1)).xyz),
+      size = varying(state.w);
+    const offset = positionView.sub(center),
+      ray = center.normalize();
+    const across = offset
+      .sub(ray.mul(offset.dot(ray)))
+      .length()
+      .div(size.max(0.0001));
+    const round = smoothstep(0.15, 0.7, across).oneMinus();
+    material.opacityNode = color.w.mul(mix(round, 1, step(0.999, color.w)));
     this.mesh = new Mesh(geom, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;

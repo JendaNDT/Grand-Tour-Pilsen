@@ -1,3 +1,19 @@
+# E141 · Ničení aut a MHD
+
+Ničení „jako Carmageddon, ale uvěřitelně“ (z Carmageddonu jen způsob ničení). Karoserie se mačká 3 cm na
+1 m/s změny rychlosti (strop 0,85 m v zónách, 0,22 m kabina), se zvrásněním; náraz do zdi v 56 km/h je
+v rozsahu NCAP. Díly odpadají podle (rychlost − 3) / 9 krát pevnost; nové díly aut z Blenderu jsou víko
+kufru a zrcátka. Sklo praská (atribut `aCrack`) a vypadává, rozbitá světla zhasnou. Kolo upadne po
+zmačkání plechu u něj o 0,6 m (náraz rohem v 72 km/h): auto si sedne na náboj, ztratí 30 % výkonu
+a táhne do strany. Vrak (`wreck.js`) 8 s kouří, 45 s hoří, minutu doutná, zčerná a nevybuchne; ohořelost
+se ukládá, oprava v garáži ji smaže. Kouř a plameny jsou průsvitné kulaté obláčky. MHD
+(`transit-damage.js`) se promáčknou nejvýš o 25 cm, ztratí zrcátko nebo kryt nárazníku (nové díly
+`mhd.glb`), sklo zbělá a vůz jede dál. Pevnost krytů nárazníků 1,2 a zrcátek MHD 2,5 podle měření ve hře.
+Rozpočet: stejná volání, na náměstí o 39 až 117 trojúhelníků víc (kryty nárazníků). Node 959/959,
+Python 97; 70 prohlížečových zkoušek včetně nové zkoušky ničení a rozpočtu ve 4 předvolbách prošlo
+v cloudu. Na přání autora zveřejněno na GitHub Pages už během zkoušek, bez zkoušek na Macu.
+[Protokol](../E141.md)
+
 # E140 · Trolejbus 26Tr se třemi dveřmi
 
 Trolejbus Škoda 26Tr má rozvržení skutečného vozu podle výkresu boku z produktového listu výrobce
