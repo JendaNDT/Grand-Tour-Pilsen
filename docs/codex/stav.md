@@ -21,10 +21,15 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
   `zdroje.txt`, README a „O hře“ doplněny. Druh `plech` přidán mezi zvuky ničení (dosah 83 m,
   hlasitost podle síly). Test balíku ničení nově připouští CC BY 4.0 s autorem a odkazem (E142
   měla jen CC0) a ověřuje smyčky a tři síly promáčknutí.
+- Krok 3: `src/physics/scrape.js` (rychlost po povrchu, natočení auta, druh dření) a hlášení
+  `onScrape(body, kind, speed, x, y, z)` v `src/physics/world.js` pro trvající dotyk auta se zemí,
+  zdí, zábradlím, autem a MHD. Rychlost bodu počítá i otáčení tělesa. Jolt, 30 kroků, kvádr 1,8 ×
+  1,4 × 4,4 m: podél zdi 29× skřípění 6,8–7,9 m/s; stání u zdi, jízda po zemi na kolech a čelní
+  náraz nic; na střeše a na boku po zemi 29× drhnutí 6,9–8,0 m/s.
 
 ## Zbývá
 
-- Kroky 3 až 6 podle zadání.
+- Kroky 4 až 6 podle zadání.
 
 ## Otevřené otázky
 
@@ -32,4 +37,5 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
 
 ## Poslední testy
 
+- Krok 3: `npm test` 969/969, lint a format:check OK.
 - Krok 2: `npm test` 966/966, `test:python` 101 OK (7 přeskočeno), lint, format:check, build OK.
