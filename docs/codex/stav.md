@@ -33,10 +33,15 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
   Cena hlášení ve fyzice (Node, 8 kvádrů dře současně, 3000 kroků, 6 opakování): 0,055–0,088 ms
   na krok bez hlášení, 0,065–0,090 ms s hlášením, rozdíl do 0,02 ms v rozptylu měření.
 
+- Krok 5: zkušebna (skřípění, drhnutí, promáčknutí MHD), `tools/zvuky/zaznam_efektu.mjs --plech`
+  a ukázka `docs/E143/skripeni-plechu.mp3` se spektrogramem. Fyzika hlásí dření už při prvním
+  dotyku: auto se o zeď většinou jen otře a odrazí (ve hře 1 první dotyk a 0 trvajících), trvalý dotyk
+  vznikne až při přitlačení ke zdi. Jízda městem ze zkoušky otisku (60 s): dření jen 22,5–24,5 s
+  (náraz ve 23. s) a 37,5–38,5 s (před nárazem ve 39. s), jinak nic, ani na obrubnících.
+
 ## Zbývá
 
-- Krok 5: zkušebna (hotová, necommitnutá), prohlížečové zkoušky `scrape.spec.js` a E143 ve
-  `sound-lab.spec.js`, záznam ukázky. Krok 6: uzavření.
+- Krok 6: protokol, README, historie, zveřejnění na webu.
 
 ## Otevřené otázky
 
@@ -44,7 +49,7 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
 
 ## Poslední testy
 
-- Krok 4: `npm test` 974/974, lint, format:check, build OK. Prohlížečové zkoušky otisku, zvuku,
-  zkušebny a ničení běží.
+- Krok 5: `npm test` 974/974, lint, format:check, build OK. `scrape.spec.js` 2/2 (4,7 min).
+- Krok 4: `npm test` 974/974, lint, format:check, build OK. Prohlížeč 17/17 (otisk, zvuk, zkušebna,
+  ničení).
 - Krok 3: `npm test` 969/969, lint a format:check OK.
-- Krok 2: `npm test` 966/966, `test:python` 101 OK (7 přeskočeno), lint, format:check, build OK.

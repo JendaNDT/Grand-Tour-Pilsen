@@ -155,7 +155,8 @@ export class PhysicsWorld {
 
     this.listener.OnContactRemoved = () => {};
     // E143: karoserie se otírá o zeď, svodidlo, zábradlí, jiné auto nebo MHD, případně převrácené auto
-    // klouže po zemi. Hlásí rychlost po povrchu v bodě dotyku; fyzika se tím nemění.
+    // klouže po zemi. Hlásí rychlost po povrchu v bodě dotyku; fyzika se tím nemění. Hlásí i první dotyk:
+    // auto podél zdi se o ni často jen otře a odrazí, trvalý dotyk vznikne až při natočení ke zdi.
     const scrape = (vehicle, other, contact) => {
       const layer = other.GetObjectLayer();
       if (!SCRAPE_LAYERS.has(layer)) return;
@@ -223,7 +224,7 @@ export class PhysicsWorld {
         }
       }
       const vehicle = la === VEHICLE ? first : lb === VEHICLE ? second : null;
-      if (!added && vehicle && this.onScrape) scrape(vehicle, vehicle === first ? second : first, contact);
+      if (vehicle && this.onScrape) scrape(vehicle, vehicle === first ? second : first, contact);
       const fixture = vehicle === first ? second : first;
       const fixtureLayer = vehicle === first ? lb : la;
       const rail = vehicle && fixtureLayer === RAILING && this.onRailingHit;

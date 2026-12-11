@@ -22,12 +22,13 @@ test('E143 – auto u zdi skřípe a po odjetí dozní, náboj bez kola drhne @w
       audio = g.audio,
       car = g.player.lastCar,
       y = 1024;
-    // Zeď 3 m vysoká podél osy z na x = −40,5, trojúhelníky z obou stran.
+    // Zeď 3 m vysoká podél osy z na x = −43,5, trojúhelníky z obou stran. Auto míří po (sin yaw, cos yaw),
+    // s natočením −0,12 rad tedy jede k menšímu x, ke zdi.
     const [a, b, c, d] = [
-      [-40.5, y, 10],
-      [-40.5, y + 3, 10],
-      [-40.5, y, 90],
-      [-40.5, y + 3, 90],
+      [-43.5, y, 10],
+      [-43.5, y + 3, 10],
+      [-43.5, y, 90],
+      [-43.5, y + 3, 90],
     ];
     const wall = g.colliders.roadFurniture.meshBody(
       g.physics,
@@ -46,16 +47,17 @@ test('E143 – auto u zdi skřípe a po odjetí dozní, náboj bez kola drhne @w
       const loop = source && audio.loops.get(source);
       return loop?.kind === kind ? source.env : 0;
     };
-    // Jízda 12 m/s, auto natočené 7° ke zdi a mírný plyn: bok se o zeď otírá.
-    car.place(-42, 20, 0.12);
+    // Jízda 12 m/s, auto natočené 7° ke zdi a mírný plyn: bok a nárožík se o zeď otřou.
+    const yaw = -0.12;
+    car.place(-42, 20, yaw);
     g._enterCar(car);
     g.paused = false;
     __setInput(0, 0.4);
     g.update(1 / 60);
-    car.place(-42, 20, 0.12);
+    car.place(-42, 20, yaw);
     g.driver.teleport();
-    car.vx = 12 * Math.sin(0.12);
-    car.vz = 12 * Math.cos(0.12);
+    car.vx = 12 * Math.sin(yaw);
+    car.vz = 12 * Math.cos(yaw);
     car.speed = 12;
     g.driver.teleport();
     let loudest = 0,
@@ -66,7 +68,14 @@ test('E143 – auto u zdi skřípe a po odjetí dozní, náboj bez kola drhne @w
       loudest = Math.max(loudest, level);
       if (level > 0) frames++;
     }
-    const along = { loudest, frames, x: car.x, health: car.health, kinds: [...new Set(scrapes.map(([k]) => k))] };
+    const along = {
+      loudest,
+      frames,
+      reports: scrapes.length,
+      x: +car.x.toFixed(2),
+      health: car.health,
+      kinds: [...new Set(scrapes.map(([k]) => k))],
+    };
     // Odjede od zdi: skřípění do půl sekundy dozní a smyčka zmizí.
     __setInput(0, 0);
     car.place(-60, 20, 0);
@@ -96,7 +105,9 @@ test('E143 – auto u zdi skřípe a po odjetí dozní, náboj bez kola drhne @w
   const text = JSON.stringify(result);
   expect(result.along.kinds, text).toEqual(['scrape']);
   expect(result.along.loudest, text).toBeGreaterThan(0.4);
-  expect(result.along.frames, text).toBeGreaterThan(30);
+  // Auto se o zeď otře a odrazí: i jediný dotyk zní, než za čtvrt sekundy dozní (alespoň 10 snímků).
+  expect(result.along.frames, text).toBeGreaterThan(10);
+  expect(result.along.x, text).toBeGreaterThan(-43.5);
   expect(result.away, text).toEqual({ loop: 0, source: false });
   expect(result.grind, text).toBeGreaterThan(0.2);
 });
