@@ -14,7 +14,7 @@ import { DESTRUCTION_KINDS, effectPack, pickEffect, RECORDED_KINDS, strengthTier
 import { effectRange } from '../src/game/sound-design.js';
 import { loopGroup } from '../src/game/sound-mix.js';
 import { PLACE_KINDS, placeLayers } from '../src/game/ambience.js';
-import { WRECK } from '../src/entities/wreck.js';
+import { advanceWreck, WRECK } from '../src/entities/wreck.js';
 import { loadJolt } from '../src/physics/jolt.js';
 import { layers, PhysicsWorld } from '../src/physics/world.js';
 import { DebrisBudget } from '../src/physics/debris.js';
@@ -103,6 +103,18 @@ test('zvuky ničení: oheň při kouři mlčí, rozhoří se, ke konci slábne a
     assert.ok(level <= previous + 1e-9, `oheň zesílil v ${t} s`);
     previous = level;
   }
+});
+
+test('zvuky ničení: obnovený ohořelý vrak znovu nevzplane, nový vrak vzplane jednou', () => {
+  // Uložená hra nese jen míru ohoření; obnovené auto pokračuje v hoření bez zvuku vzplanutí.
+  const restored = { health: 0, damage: { burn: 0.5 }, mesh: null };
+  let ignitions = 0;
+  for (let i = 0; i < 600; i++) if (advanceWreck(restored, 1 / 60)) ignitions++;
+  assert.equal(ignitions, 0);
+  assert.ok(fireLevel(restored.burn) > 0, 'obnovený vrak dál hoří');
+  const fresh = { health: 0, damage: {}, mesh: null };
+  for (let i = 0; i < 60 * (WRECK.smoke + 2); i++) if (advanceWreck(fresh, 1 / 60)) ignitions++;
+  assert.equal(ignitions, 1);
 });
 
 test('zvuky ničení: odpadlý nárazník dopadne na zem a zazní nejvýš třikrát', async () => {
