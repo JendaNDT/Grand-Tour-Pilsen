@@ -169,3 +169,82 @@ test('E141 – autobus, trolejbus a tramvaj se po nárazu promáčknou, ztratí 
     expect(r.advance, 'vůz jede dál').toBeGreaterThan(3);
   }
 });
+
+// E142: zvuky ničení ve skutečné hře. Hra zaznamená, které nahrávky opravdu zazněly.
+test('E142 – rozbité sklo, dopad odpadlého dílu, vzplanutí a oheň vraku jsou slyšet @webgpu', async ({ page }) => {
+  await start(page);
+  await page.waitForFunction(() => {
+    const audio = __game.audio;
+    return audio.ctx?.state === 'running' && audio.destructionReady && audio.effectsReady;
+  });
+  await prepareCollisionLab(page);
+  const result = await page.evaluate(() => {
+    const g = __game,
+      audio = g.audio,
+      car = g.player.lastCar;
+    const played = [];
+    const effect = audio.effect.bind(audio);
+    audio.effect = (kind, ...rest) => {
+      audio.lastEffect = null;
+      effect(kind, ...rest);
+      if (audio.lastEffect) played.push(audio.lastEffect);
+    };
+    // Efekty v synchronní smyčce nedohrají; uvolní se, aby se nové vešly do limitu.
+    const step = (n) => {
+      for (let i = 0; i < n; i++) {
+        g.update(1 / 60);
+        for (const e of [...audio.effects]) audio.stopEffect(e);
+      }
+    };
+    car.place(-42, 20, 0);
+    const parked = g.vehicles.add(new car.constructor('sedan', 0x2a5caa));
+    parked.place(-42, 34, 0);
+    g._enterCar(car);
+    g.paused = false;
+    __setInput(0, 0);
+    g.update(1 / 60);
+    car.place(-42, 22, 0);
+    g.driver.teleport();
+    car.vx = 0;
+    car.vz = car.speed = 25;
+    g.driver.teleport();
+    step(150);
+    const crash = { played: [...played], torn: car.damage.frontBumper === 1, fragments: g.fragments.active.size };
+    // zaparkované auto jako vrak: 8 s kouř, pak vzplanutí a oheň
+    played.length = 0;
+    parked.health = 0;
+    step(60 * 6);
+    const smoke = {
+      fire: audio.loops.has(parked.fireSound),
+      played: [...played],
+      glass: parked.brokenGlass?.size ?? 0,
+    };
+    step(60 * 6);
+    const fire = audio.loops.get(parked.fireSound);
+    const burning = { kind: fire?.kind, played: [...played], glass: parked.brokenGlass?.size ?? 0 };
+    // vychladlý vrak už nehoří ani nezní
+    parked.burn = 200;
+    step(10);
+    const cold = audio.loops.has(parked.fireSound);
+    audio.effect = effect;
+    return { crash, smoke, burning, cold };
+  });
+  const text = JSON.stringify(result);
+  expect(
+    result.crash.played.some((name) => /^(okno|svetlo)-/.test(name)),
+    text,
+  ).toBe(true);
+  expect(result.crash.torn, text).toBe(true);
+  expect(
+    result.crash.played.some((name) => /^dil-/.test(name)),
+    text,
+  ).toBe(true);
+  expect(result.smoke.fire, 'při kouři oheň nezní').toBe(false);
+  expect(result.smoke.played.some((name) => /^vzplanuti-/.test(name))).toBe(false);
+  expect(result.burning.played.filter((name) => /^vzplanuti-/.test(name)).length, text).toBe(1);
+  // oheň rozbije zbylá okna naráz: jeden zvuk skla, ne jeden za každou tabuli
+  expect(result.burning.glass - result.smoke.glass, text).toBeGreaterThanOrEqual(2);
+  expect(result.burning.played.filter((name) => /^okno-/.test(name)).length, text).toBe(1);
+  expect(result.burning.kind, text).toBe('fire');
+  expect(result.cold, 'vychladlý vrak je zticha').toBe(false);
+});

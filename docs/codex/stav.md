@@ -15,10 +15,12 @@ Zadání: [E142](E142.md). Větev `claude/pensive-mccarthy-s9gyvl`.
   ohně), okno a světlo z `onGlassBreak` (nový příznak světla), praskání z `damage.cracked` u MHD, dopad
   dílu v `CarFragments.land`, vzplanutí z `advanceWreck`, smyčka ohně jako zvuk s místem (`fire`,
   skupina Efekty). Zkušebna: tlačítka ničení a hořící auto mezi místy.
+- Krok 5: test `destruction.spec.js` (náraz 90 km/h: světlo nebo okno a dopad dílu; vrak: v kouři ticho,
+  jedno vzplanutí, jedno okno za oheň, smyčka `fire`, po vychladnutí nic). `zaznam_efektu.mjs --niceni`
+  nahrál ukázku `docs/E142/zvuky-niceni.mp3` (24 s, ruch města ztlumený) a spektrogram.
 
 ## Zbývá
 
-- Krok 5: prohlížečový test, že vrak a odpadlý díl spustí zvuky; záznam do `docs/E142/`.
 - Krok 6: protokol, historie, README, GitHub Pages.
 
 ## Otevřené otázky
@@ -29,3 +31,4 @@ Zadání: [E142](E142.md). Větev `claude/pensive-mccarthy-s9gyvl`.
 
 - Výchozí stav po E141: `npm test` 959/959, lint, formát a sestavení v pořádku.
 - Po krocích 3–4: `npm test` 964/964, lint, formát, sestavení v pořádku, Python 15/15 (zvukové balíky).
+- Krok 5: `destruction.spec.js` (E142) prošel za 2,2 min; záznam bez chyb stránky, efekt 0,4 ms průměr.
