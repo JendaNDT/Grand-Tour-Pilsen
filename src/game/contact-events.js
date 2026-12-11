@@ -1,6 +1,7 @@
 import { DebrisBudget } from '../physics/debris.js';
 import * as THREE from 'three/webgpu';
 import { QUALITY } from '../config.js';
+import { recordScrape, scrapeLevel } from './scrape-sound.js';
 
 export function attachContactEvents(game, physics) {
   game.pedHits = new Map();
@@ -52,6 +53,14 @@ export function attachDamageEvents(game, physics) {
     if (game.time < nextSparks || Math.hypot(x - game.focus.x, z - game.focus.z) > 90) return;
     nextSparks = game.time + 0.08;
     game.particles.emit('sparks', x, y, z, 4);
+  };
+  // E143: dření karoserie skřípe nebo drhne. Dření dál než 90 m od hráče se neozvučí.
+  physics.onScrape = (body, kind, speed, x, y, z) => {
+    if (Math.hypot(x - game.focus.x, z - game.focus.z) > 90) return;
+    const id = body.GetID().GetIndexAndSequenceNumber();
+    const car =
+      id === game.driver?.body.GetID().GetIndexAndSequenceNumber() ? game.car : game.trafficBodies.carForBody(id);
+    if (car) recordScrape(car, kind, scrapeLevel(speed), x, y, z);
   };
   game.propertyHits = new Set();
   game.lastPropertyHit = -Infinity;

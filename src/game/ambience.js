@@ -114,7 +114,17 @@ export class AmbienceVoice {
 // Zvuky s místem ve světě z nahrávek: řeka, jez, vrtulník, kovárna a oheň vraku (balík `niceni`, E142).
 // `druh` vrstvy odpovídá druhu zvuku ve hře (water, weir, rotor, forge, fire); kovárna může mít víc
 // vrstev (buchar a vodní kolo).
-export const PLACE_KINDS = { water: 'reka', weir: 'jez', rotor: 'vrtulnik', forge: 'kovarna', fire: 'ohen' };
+export const PLACE_KINDS = {
+  water: 'reka',
+  weir: 'jez',
+  rotor: 'vrtulnik',
+  forge: 'kovarna',
+  fire: 'ohen',
+  scrape: 'skripani',
+  grind: 'drhnuti',
+};
+// Jak rychle smyčka sleduje změnu hlasitosti (s). Dření plechu začíná a končí rychle (E143).
+const PLACE_SMOOTH = { scrape: 0.04, grind: 0.05 };
 
 export function placeLayers(index, kind) {
   const druh = PLACE_KINDS[kind];
@@ -124,11 +134,14 @@ export function placeLayers(index, kind) {
 }
 
 // Hlasitost a výška smyček místa. Vrtulník podle výkonu rotoru, ostatní podle síly zdroje.
+// Skřípění a drhnutí plechu se rychlejším dřením zvýší (E143).
 export function placeMix(kind, layers, power = 1, pitch = 1) {
   const p = clamp01(power);
   return layers.map(() => {
     if (kind === 'rotor') return { gain: 0.3 + 0.7 * p, rate: (0.85 + 0.2 * p) * pitch };
     if (kind === 'water') return { gain: 0.35 + 0.65 * p, rate: pitch };
+    if (kind === 'scrape') return { gain: p, rate: (0.8 + 0.4 * p) * pitch };
+    if (kind === 'grind') return { gain: p, rate: (0.85 + 0.3 * p) * pitch };
     return { gain: p, rate: pitch };
   });
 }
@@ -147,7 +160,7 @@ export class SampleLoopVoice {
     this.channel.apply(field, t, true);
     this.mix = placeMix(this.kind, this.layers, state.power, state.pitch ?? 1);
     this.mix.forEach((entry, i) => {
-      this.voices[i].gain.gain.setTargetAtTime(0.5 * entry.gain, t, 0.2);
+      this.voices[i].gain.gain.setTargetAtTime(0.5 * entry.gain, t, PLACE_SMOOTH[this.kind] ?? 0.2);
       this.voices[i].source.playbackRate.setTargetAtTime(entry.rate, t, 0.15);
     });
   }

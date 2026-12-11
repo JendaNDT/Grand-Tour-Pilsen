@@ -23,6 +23,9 @@ export const RECORDED_KINDS = new Set([
 // Hlasitost těchto zvuků roste se silou.
 const SCALED_KINDS = new Set(['crash', 'metal', 'glass', 'stone', 'okno', 'praskani', 'dil', 'plech']);
 
+// Smyčky s místem v balíku `niceni`: oheň vraku (E142), skřípění a drhnutí plechu (E143).
+export const DESTRUCTION_LOOPS = new Set(['fire', 'scrape', 'grind']);
+
 /** Balík, ve kterém je jednorázový zvuk daného druhu. */
 export function effectPack(kind) {
   return TRANSIT_KINDS.has(kind) ? 'mhd' : DESTRUCTION_KINDS.has(kind) ? 'niceni' : 'efekty';

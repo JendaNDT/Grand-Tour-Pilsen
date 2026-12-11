@@ -26,10 +26,17 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
   zdí, zábradlím, autem a MHD. Rychlost bodu počítá i otáčení tělesa. Jolt, 30 kroků, kvádr 1,8 ×
   1,4 × 4,4 m: podél zdi 29× skřípění 6,8–7,9 m/s; stání u zdi, jízda po zemi na kolech a čelní
   náraz nic; na střeše a na boku po zemi 29× drhnutí 6,9–8,0 m/s.
+- Krok 4: `src/game/scrape-sound.js` (hlasitost dření, drhnutí náboje, obálka s náběhem 0,04 s
+  a dozněním 0,25 s, zápis hlášení do `car.scrapeSound`). Fyzika hlásí do 90 m od hráče, zvuk
+  `update()` přidá smyčky `scrape` a `grind` (balík `niceni`, skupina Efekty, dosah 70 a 60 m,
+  rychlejší dření zní výš). Promáčknutí MHD hraje `plech` se silou `transitDentStrength`.
+  Cena hlášení ve fyzice (Node, 8 kvádrů dře současně, 3000 kroků, 6 opakování): 0,055–0,088 ms
+  na krok bez hlášení, 0,065–0,090 ms s hlášením, rozdíl do 0,02 ms v rozptylu měření.
 
 ## Zbývá
 
-- Kroky 4 až 6 podle zadání.
+- Krok 5: zkušebna (hotová, necommitnutá), prohlížečové zkoušky `scrape.spec.js` a E143 ve
+  `sound-lab.spec.js`, záznam ukázky. Krok 6: uzavření.
 
 ## Otevřené otázky
 
@@ -37,5 +44,7 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
 
 ## Poslední testy
 
+- Krok 4: `npm test` 974/974, lint, format:check, build OK. Prohlížečové zkoušky otisku, zvuku,
+  zkušebny a ničení běží.
 - Krok 3: `npm test` 969/969, lint a format:check OK.
 - Krok 2: `npm test` 966/966, `test:python` 101 OK (7 přeskočeno), lint, format:check, build OK.

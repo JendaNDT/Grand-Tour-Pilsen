@@ -99,8 +99,18 @@ function looseGeometry(geom, vertices) {
  * Náraz do článku MHD v bodě point (souřadnice článku) rychlostí speed; push je směr promáčknutí
  * dovnitř vozu. spawn(mesh, center) dostane odpadlý kus. Vrátí true, když se článek poškodil.
  */
+/** Hloubka promáčknutí článku MHD v metrech po nárazu rychlostí speed (m/s). */
+export function transitDentDepth(speed) {
+  return Math.min(TRANSIT_DENT.max, crushDepth(speed) * TRANSIT_DENT.share);
+}
+
+/** Síla zvuku promáčknutí 0–1 (E143): podíl největší hloubky. Slabé pod 0,3, silné od 0,65. */
+export function transitDentStrength(speed) {
+  return transitDentDepth(speed) / TRANSIT_DENT.max;
+}
+
 export function dentTransit(group, speed, point, push, spawn) {
-  const depth = Math.min(TRANSIT_DENT.max, crushDepth(speed) * TRANSIT_DENT.share);
+  const depth = transitDentDepth(speed);
   const shell = transitShell(group);
   if (!depth || !shell) return false;
   // Poškozený článek zůstane v plné úrovni podrobnosti (v nízké předvolbě v lehké).

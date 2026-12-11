@@ -22,8 +22,10 @@ export const effectRange = {
   dil: 65,
   vzplanuti: 90,
   fire: 75,
-  // Skřípění plechu (E143): promáčknutí MHD jako náraz.
+  // Skřípění plechu (E143): promáčknutí MHD jako náraz, dření o zeď a drhnutí po zemi o něco blíž.
   plech: 83,
+  scrape: 70,
+  grind: 60,
 };
 
 export function soundChannel(ctx, target) {
