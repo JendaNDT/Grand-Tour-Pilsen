@@ -34,9 +34,24 @@ Zadání: [E141](E141.md). Větev: `claude/pensive-mccarthy-s9gyvl`.
   zčerná do sazí s rezavými skvrnami a zmatní (stejně v nízké předvolbě). Ohořelost se ukládá s díly
   (`damage.burn`), uložený vrak znovu nevzplane, auto pod vodou nehoří. Kouř i oheň vypne volba „Částice“.
 
+- **Krok 6:** poškození MHD (`src/entities/transit-damage.js`). Nárazem auta se plech vozu MHD promáčkne
+  do poloviny hloubky auta (nejvýš 25 cm), sklo v okolí popraská (zmatní), zrcátko odpadne asi od 30 km/h,
+  plastový kryt nárazníku po nárazu kolem 85 km/h nebo po dvou nárazech v 50 km/h. Vůz dál jede. V `mhd.py` nové díly
+  `zrcatka` a `kryt-narazniku` (autobusy a trolejbusy dostaly přední i zadní kryt, zadní jen v plném
+  modelu kvůli rozpočtu lehkého modelu; tramvajím se odděluje kryt spřáhla). `mhd.glb` 1 364 888 B.
+  Rozbitý vůz přejde na plný model a zůstane v něm. Vozy kreslené kódem (Tatra) se jen promáčknou.
+  Upraven `test_mhd.py`: vnější díly jsou teď 0, 1, 2, 6 a 7 (nové díly jsou vnější), nový test polohy
+  zrcátek a krytů. Při přepnutí do pohledu cestujícího se poškození vozu ztratí (známá odchylka).
+  Zrcátko visí na rameni u rohového sloupku, proto se u něj měří jen vodorovná vzdálenost: náraz auta
+  do rohu pod zrcátkem ho ulomí, náraz doprostřed čela ne (nový test).
+  Zkušební scéna v prohlížeči: autobus po čelním nárazu a nárazu do rohu promáčknutý, levé zrcátko
+  pryč, sklo popraskané; tramvaj ztratila zrcátko při čelním nárazu.
+  Vzhled vraku zpřesněn: plameny po celé délce auta, kouř, prach a plameny jsou průsvitné kulaté obláčky
+  (dřív ostré kosočtverce), dým a plameny nejdřív narostou a pak zmizí, lak černá rychleji (odmocnina
+  z ohořelosti), tmavší a nepravidelná rez, oheň zničí i světla.
+
 ## Zbývá
 
-6. Poškození MHD.
 7. Zkoušky, rozpočet, snímky, protokol, zveřejnění.
 
 ## Otevřené otázky

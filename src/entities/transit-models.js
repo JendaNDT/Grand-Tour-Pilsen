@@ -1141,6 +1141,7 @@ function modelBuffer(part, surface = true) {
   buffer.setAttribute('color', new THREE.BufferAttribute(part.color, 3));
   if (surface) buffer.setAttribute('aSurface', new THREE.BufferAttribute(part.surface, 2, true));
   buffer.setIndex(new THREE.BufferAttribute(part.index, 1));
+  buffer.userData = { parts: part.part, glass: part.glass };
   buffer.computeBoundingSphere();
   return buffer;
 }
@@ -1184,7 +1185,8 @@ function modelSection(name, interior, sign, doors, width, leaves) {
  */
 export function setTransitLevel(group, level) {
   const state = group.userData.transitModel;
-  if (!state || state.interior || state.level === level || !transitModel) return false;
+  // Poškozený článek (E141) drží svou kopii geometrie.
+  if (!state || state.interior || state.level === level || !transitModel || group.userData.transitDamage) return false;
   const g = transitModelGeometry(state.name, level);
   state.shell.geometry = g.shell;
   if (state.lamps && g.lamps) state.lamps.geometry = g.lamps;

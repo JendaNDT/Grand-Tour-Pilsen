@@ -41,6 +41,7 @@ import { TrafficRhythm } from './traffic-rhythm.js';
 import { CAR_TYPES, installCarModel, installCharacterModel } from '../entities/models.js';
 import { installTransitModel } from '../entities/transit-models.js';
 import { onGlassBreak, restorePanels } from '../entities/damage.js';
+import { dentTransit } from '../entities/transit-damage.js';
 import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
@@ -82,6 +83,21 @@ export function initScene(game, renderer, physics) {
   game.skidMarks = skidMarksAllowed(PARAMS) ? new SkidMarks(game.scene) : null;
   game.fragments = new CarFragments(physics, game.scene);
   physics.onCarFragment = game.fragments.queue.bind(game.fragments);
+  // E141: náraz auta promáčkne článek MHD, odpadlá zrcátka a kryty padají jako úlomky.
+  const still = { vx: 0, vy: 0, vz: 0 };
+  physics.onTransitHit = (body, point, push, speed) => {
+    const section = game.transitBodies?.sectionForBody(body);
+    if (!section) return;
+    section.updateMatrixWorld();
+    const local = section.worldToLocal(point.clone());
+    const inverse = section.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const direction = push.clone().applyQuaternion(inverse);
+    const pose = {
+      position: section.getWorldPosition(new THREE.Vector3()),
+      rotation: section.getWorldQuaternion(new THREE.Quaternion()),
+    };
+    dentTransit(section, speed, local, direction, (mesh, center) => game.fragments.queue(still, mesh, center, pose, 0));
+  };
   // E141: střepy rozbitého skla a světel jako částice skla v místě tabule.
   const shard = new THREE.Vector3();
   onGlassBreak((car, center, count) => {

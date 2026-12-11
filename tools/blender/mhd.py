@@ -68,7 +68,8 @@ SKUPINA = {nazev: i for i, nazev in enumerate(SKUPINY)}
 
 # Díly sítě (souřadnice v). Karoserie je společná vnějšku i interiéru. Vnější díl (sklo oken a zadní
 # stěna nástupních prostorů) hra kreslí jen zvenku, interiér a okna jen při svezení uvnitř.
-DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla']
+# Zrcátka a kryty nárazníků (E141) jsou na konci, aby staré číslování zůstalo; po nárazu odpadnou.
+DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla', 'zrcatka', 'kryt-narazniku']
 DIL = {nazev: i for i, nazev in enumerate(DILY)}
 
 VOZY = ['tram-predni', 'tram-stredni', 'tram-zadni', 'tatra', 'bus', 'trolejbus']
@@ -984,8 +985,8 @@ def celo_svetla(st, s, plna):
     st.nalepka(s, kruh(0.86, 0.88, 0.035, 8 if plna else 5), 'svetlo' if predek else 'koncove', 'svetla', odsazeni=st.odsazeni * 2, zrcadlit=True)
     if not plna:
         return
-    # Kryt spřáhla, číslo vozu (bez textu) a stěrače.
-    st.nalepka(s, zaobleny(-0.34, 0.33, 0.34, 0.56, 0.08, 2), 'cerna', odsazeni=0.008)
+    # Kryt spřáhla (odpadne po silném nárazu), číslo vozu (bez textu) a stěrače.
+    st.nalepka(s, zaobleny(-0.34, 0.33, 0.34, 0.56, 0.08, 2), 'cerna', 'kryt-narazniku', odsazeni=0.008)
     st.nalepka(s, zaobleny(-0.22, 0.72, 0.22, 0.84, 0.03, 2), 'bila', odsazeni=0.006)
     if predek:
         for x in (-0.52, 0.18):
@@ -1067,7 +1068,7 @@ def _rameno(k, x, ya, za, yb, zb, barva, t=0.045):
 
 def zrcatka_tram(st, X, polovina, plna, konec=1):
     """Zpětná zrcátka u kabiny na konci konec (+1 vpředu, −1 vzadu): ramínko a pouzdro."""
-    k = st.k()
+    k = st.k('zrcatka')
     for s in (-1, 1):
         z = konec * (polovina - 0.78)
         k.kvadr((s * (X + 0.1), 2.42, z), (0.22, 0.05, 0.06), 'cerna')
@@ -1246,8 +1247,9 @@ def svetla_silnicni(st, nazev, plna):
         st.nalepka(1, [(0.69, 0.945), (1.06, 1.01), (1.05, 0.96), (0.76, 0.9)], 'svetlo', 'svetla', odsazeni=o * 3.5, zrcadlit=True)
         st.nalepka(1, kruh(0.93, 0.865, 0.05, 10 if plna else 6), 'svetlo', 'svetla', odsazeni=o * 3.5, zrcadlit=True)
         st.nalepka(1, zaobleny(1.06, 0.82, 1.12, 0.92, 0.02, n), 'obrysove', 'svetla', odsazeni=o * 3.5, zrcadlit=True)
-    st.nalepka(1, zaobleny(-0.27, 0.41, 0.27, 0.55, 0.02, n), 'cerna', odsazeni=o * 1.5)
-    st.nalepka(1, zaobleny(-0.24, 0.43, 0.24, 0.53, 0.01, n), 'bila', odsazeni=o * 2.5)
+    # Tmavý kryt nárazníku přes celou šířku čela s místem pro značku (E141, odpadne po silném nárazu).
+    st.nalepka(1, zaobleny(-1.18, 0.3, 1.18, 0.58, 0.06, n), 'cerna', 'kryt-narazniku', odsazeni=o * 1.2)
+    st.nalepka(1, zaobleny(-0.24, 0.38, 0.24, 0.5, 0.01, n), 'bila', 'kryt-narazniku', odsazeni=o * 2.5)
     if plna:
         for x in (-0.62, 0.12):
             st.pruh(1, [(x, 1.24), (x + 0.42, 1.95)], 0.022, 'cerna', odsazeni=0.01)
@@ -1256,6 +1258,9 @@ def svetla_silnicni(st, nazev, plna):
     st.nalepka(-1, zaobleny(0.9, 1.04, 1.13, 1.27, 0.03, n), 'koncove', 'svetla', odsazeni=o * 3, zrcadlit=True)
     st.nalepka(-1, zaobleny(0.9, 0.8, 1.13, 1.0, 0.03, n), 'obrysove', 'svetla', odsazeni=o * 3, zrcadlit=True)
     st.nalepka(-1, zaobleny(0.9, 0.56, 1.13, 0.76, 0.03, n), 'koncove' if plna else 'cerna', 'svetla', odsazeni=o * 3, zrcadlit=True)
+    # Zadní kryt nárazníku jen v plném modelu: lehký model musí zůstat pod počtem trojúhelníků vozu z kódu.
+    if plna:
+        st.nalepka(-1, zaobleny(-1.18, 0.3, 1.18, 0.48, 0.05, n), 'cerna', 'kryt-narazniku', odsazeni=o * 1.2)
     st.nalepka(-1, zaobleny(-0.27, 0.52, 0.27, 0.66, 0.02, n), 'cerna', odsazeni=o * 1.5)
     st.nalepka(-1, zaobleny(-0.24, 0.54, 0.24, 0.64, 0.01, n), 'bila', odsazeni=o * 2.5)
     if plna:
@@ -1267,7 +1272,7 @@ def svetla_silnicni(st, nazev, plna):
 
 def zrcatka_bus(st, X, polovina, plna):
     """Zrcátka „králičí uši“ před čelním sklem."""
-    k = st.k()
+    k = st.k('zrcatka')
     for s in (-1, 1):
         if plna:
             body = [(s * (X - 0.06), 2.66, polovina - 0.42), (s * (X + 0.06), 2.66, polovina - 0.05), (s * (X + 0.1), 2.56, polovina + 0.12)]
@@ -2029,7 +2034,8 @@ def stav_kridlo(styl, plna=True):
 def site():
     """Všechny sítě GLB: (jméno, [(kus, číslo dílu)])."""
     vysledek = []
-    vnejsi, vnitrni = DILY[:3], DILY[3:]
+    # Zrcátka a kryty nárazníků (E141, konec seznamu dílů) patří k vnějšku.
+    vnejsi, vnitrni = DILY[:3] + DILY[6:], DILY[3:6]
     for vuz in VOZY:
         for uroven in UROVNE:
             st = stav(vuz, uroven == 'plna')
@@ -2090,7 +2096,7 @@ def kridla_nahledu(vuz, dx, dz, plna):
 def ukazkove_vozy(uroven='plna', vnitrek=False):
     """Vozy do náhledů. S vnitřkem jako při svezení ve hře: karoserie, světla a interiér bez vnějších skel."""
     plna = uroven == 'plna' or vnitrek
-    dily_nahledu = ('karoserie', 'svetla', 'interier', 'stropni-svetla') if vnitrek else ('karoserie', 'vnejsi', 'svetla')
+    dily_nahledu = ('karoserie', 'svetla', 'interier', 'stropni-svetla', 'zrcatka', 'kryt-narazniku') if vnitrek else ('karoserie', 'vnejsi', 'svetla', 'zrcatka', 'kryt-narazniku')
     for vuz, dx, dz in rozmisteni():
         st = stav(vuz, plna)
         if vnitrek:

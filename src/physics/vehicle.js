@@ -180,6 +180,8 @@ export class PlayerVehicle {
     this.rotation = new Quaternion();
     this.impactPoint = new Vector3();
     this.impactNormal = new Vector3();
+    this.worldPoint = new Vector3();
+    this.worldPush = new Vector3();
     this.surface = 1;
     this.surfaceTimer = 0;
     this.teleport();
@@ -308,6 +310,15 @@ export class PlayerVehicle {
     if (this.hasImpactPoint)
       dentCar(this.car, speed, this.impactPoint, this.impactNormal, this.physics.onCarFragment && this.spawnFragment);
     this.syncWheels();
+    // Náraz do MHD (E141): bod nárazu ve světě a směr promáčknutí do druhého tělesa.
+    if (this.hasImpactPoint && this.physics.onTransitHit) {
+      const { position, rotation } = this.pose;
+      this.worldPoint.copy(this.impactPoint);
+      this.worldPoint.y -= this.spec.height;
+      this.worldPoint.applyQuaternion(rotation).add(position);
+      this.worldPush.copy(this.impactNormal).applyQuaternion(rotation).negate();
+      this.physics.onTransitHit(this.impactBody, this.worldPoint, this.worldPush, speed);
+    }
     this.car.health = Math.max(0, this.car.health - crashHealthLoss(speed));
     this.impactSpeed = 0;
     this.impactBody = null;

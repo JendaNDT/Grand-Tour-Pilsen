@@ -489,6 +489,7 @@ test('vrak nejdřív kouří, po 8 s hoří a rozbije okna, zčerná a nakonec v
     assert.equal(ignitions, 1, 'hoří od osmé sekundy');
     assert.equal(carWreckPhase(car), 'fire');
     assert.ok(car.brokenGlass.size >= 4 && shards.length === car.brokenGlass.size, 'oheň rozbil všechna okna');
+    assert.ok(car.brokenLamps.size >= 4 && car.headlightsOut, 'oheň zničil i světla');
     for (let t = 0; t < WRECK.fire; t += 1) ignitions += advanceWreck(car, 1);
     assert.equal(ignitions, 1, 'auto začne hořet jen jednou');
     assert.equal(car.damage.burn, 1, 'karoserie úplně ohořela');

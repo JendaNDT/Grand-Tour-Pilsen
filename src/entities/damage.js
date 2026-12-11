@@ -315,29 +315,38 @@ function shatter(car, shock) {
     else if (peak > (group.laminated ? GLASS.laminated : GLASS.tempered)) breakPane(car, n, group, positions);
   });
   if (crack) crack.needsUpdate = true;
-  const colors = geom.attributes.color,
-    lens = geom.attributes.aLens;
   lampGroups(original).forEach((group, n) => {
     if (car.brokenLamps.has(n)) return;
     let peak = 0;
     for (const i of group.vertices) peak = Math.max(peak, moved(i));
     if (peak <= GLASS.lamp) return;
-    car.brokenLamps.add(n);
-    for (const i of group.vertices) {
-      lens.setX(i, 0);
-      if (colors) colors.setXYZ(i, colors.getX(i) * 0.35, colors.getY(i) * 0.35, colors.getZ(i) * 0.35);
-    }
-    lens.needsUpdate = true;
-    if (colors) colors.needsUpdate = true;
+    breakLamp(car, n, group, geom);
     if (peak < Infinity && !quiet) glassBreak(car, group.center, 5);
   });
+  checkHeadlights(car, original);
+}
+
+/** Rozbité světlo zhasne a ztmavne. */
+function breakLamp(car, n, group, geom) {
+  const colors = geom.attributes.color,
+    lens = geom.attributes.aLens;
+  car.brokenLamps.add(n);
+  for (const i of group.vertices) {
+    lens.setX(i, 0);
+    if (colors) colors.setXYZ(i, colors.getX(i) * 0.35, colors.getY(i) * 0.35, colors.getZ(i) * 0.35);
+  }
+  lens.needsUpdate = true;
+  if (colors) colors.needsUpdate = true;
+}
+
+function checkHeadlights(car, original) {
   const headlights = lampGroups(original)
     .map((group, n) => [group, n])
     .filter(([group]) => group.lens === 1 && group.front);
   car.headlightsOut = headlights.length > 0 && headlights.every(([, n]) => car.brokenLamps.has(n));
 }
 
-/** Oheň vraku (E141) rozbije všechna okna, která ještě drží. */
+/** Oheň vraku (E141) rozbije všechna okna, která ještě drží, a zničí světla. */
 export function breakAllGlass(car) {
   if (!car.mesh?.userData.batches?.detail) return;
   prepareDamage(car.mesh);
@@ -349,6 +358,12 @@ export function breakAllGlass(car) {
   glassGroups(original).forEach((group, n) => {
     if (!car.brokenGlass.has(n)) breakPane(car, n, group, positions);
   });
+  car.brokenLamps ??= new Set();
+  if (geom.attributes.aLens)
+    lampGroups(original).forEach((group, n) => {
+      if (!car.brokenLamps.has(n)) breakLamp(car, n, group, geom);
+    });
+  checkHeadlights(car, original);
 }
 
 // S utrženými dveřmi se rozsype i jejich okno, s víkem zadní sklo.

@@ -24,7 +24,7 @@ UROVNE = ['plna', 'lehka']
 STYLY = ['tram', 'tatra', 'bus', 'trolejbus']
 SKUPINY = ['zluta', 'cervena', 'zelena', 'bila', 'seda', 'strecha', 'sklo', 'cerna', 'guma', 'kov', 'vnitrek']
 SKUPINY += ['svetlo', 'koncove', 'obrysove', 'podlaha', 'sedadlo', 'sedadlo-bus', 'stena', 'stropni', 'disk']
-DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla']
+DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla', 'zrcatka', 'kryt-narazniku']
 LAK = {'tram-predni': 'zluta', 'tram-stredni': 'zluta', 'tram-zadni': 'zluta', 'tatra': 'zluta'}
 LAK |= {'bus': 'cervena', 'trolejbus': 'zelena'}
 
@@ -262,8 +262,9 @@ class TransitModelTest(unittest.TestCase):
         self.assertEqual(set(model), jmena)
         for jmeno, sit in model.items():
             self.assertEqual(sorted(k for k in sit if k != 'indexy'), ['NORMAL', 'POSITION', 'TEXCOORD_0'], jmeno)
-            # Vnějšek nese karoserii, vnější sklo a světla, interiér jen vnitřek, okna a stropní světla.
-            povolene = {0} if jmeno.startswith('kridlo-') else {3, 4, 5} if jmeno.endswith('-interier') else {0, 1, 2}
+            # Vnějšek nese karoserii, vnější sklo, světla, zrcátka a kryty nárazníků (E141), interiér jen
+            # vnitřek, okna a stropní světla.
+            povolene = {0} if jmeno.startswith('kridlo-') else {3, 4, 5} if jmeno.endswith('-interier') else {0, 1, 2, 6, 7}
             for skupina, dil in sit['TEXCOORD_0']:
                 self.assertTrue(0 <= skupina < len(SKUPINY), jmeno)
                 self.assertIn(dil, povolene, jmeno)
@@ -565,3 +566,26 @@ class TransitModelTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TransitDamagePartsTest(unittest.TestCase):
+    def test_mirrors_and_bumper_covers_are_separate_outside_parts(self):
+        """E141: zrcátka (po stranách nad pasem) a kryty nárazníků (dole na konci vozu) jsou samostatné díly."""
+        model = site()
+        # Tatra T3 nemá v modelu zrcátka ani kryt spřáhla, střední článek tramvaje nemá kabinu.
+        for vuz in VOZY:
+            if vuz in ('tatra', 'tram-stredni'):
+                continue
+            sit = model['%s-plna' % vuz]
+            dily = {}
+            for (skupina, dil), (x, y, z) in zip(sit['TEXCOORD_0'], sit['POSITION']):
+                dily.setdefault(DILY[dil], []).append((x, y, z))
+            zrcatka = dily.get('zrcatka', [])
+            self.assertTrue(zrcatka, vuz)
+            self.assertTrue(all(abs(x) > 1.0 and 1.9 < y < 2.75 for x, y, z in zrcatka), vuz)
+            self.assertTrue(any(x < 0 for x, _, _ in zrcatka) and any(x > 0 for x, _, _ in zrcatka), vuz)
+            kryt = dily.get('kryt-narazniku', [])
+            self.assertTrue(kryt, vuz)
+            self.assertTrue(all(y < 0.7 for _, y, _ in kryt), vuz)
+            zs = [z for _, _, z in sit['POSITION']]
+            self.assertTrue(all(abs(z) > max(zs) - 0.6 or abs(z) > -min(zs) - 0.6 for _, _, z in kryt), vuz)

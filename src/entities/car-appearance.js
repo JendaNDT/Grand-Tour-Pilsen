@@ -18,18 +18,23 @@ const neutral = new Vector4();
 const signals = uniform(neutral).onObjectUpdate(({ object }) => object.userData.carSignals ?? neutral);
 const dirt = uniform(0).onObjectUpdate(({ object }) => object.userData.dirt ?? 0);
 // Ohořelost vraku (E141, wreck.js): lak zčerná a zmatní, místy prosvitne rezavě hnědý plech.
-export const burnt = uniform(0).onObjectUpdate(({ object }) => object.userData.burn ?? 0);
+// Plameny začerní lak rychle, rezavé skvrny přibývají až později: odmocnina z ohořelosti.
+export const burnt = uniform(0).onObjectUpdate(({ object }) => Math.sqrt(object.userData.burn ?? 0));
 /** Barva ohořelého plechu v místě p: saze s rezavými skvrnami. */
 export function charColor(p) {
-  const rust = smoothstep(
-    0.55,
-    0.95,
-    p.x
-      .mul(5.3)
-      .sin()
-      .mul(p.z.mul(3.1).add(p.y.mul(7)).sin()),
-  );
-  return mix(vec3(0.028, 0.026, 0.024), vec3(0.17, 0.075, 0.035), rust);
+  // Dvě soustavy vln různé hustoty: nepravidelné skvrny místo pravidelných teček.
+  const a = p.x
+    .mul(7.3)
+    .add(p.y.mul(3.1))
+    .sin()
+    .mul(p.z.mul(5.7).sub(p.y.mul(9.2)).sin());
+  const b = p.x
+    .mul(17.9)
+    .sub(p.z.mul(13.3))
+    .sin()
+    .mul(p.y.mul(21.1).add(p.z.mul(4.3)).sin());
+  const rust = smoothstep(0.35, 0.9, a.mul(0.75).add(b.mul(0.35)));
+  return mix(vec3(0.024, 0.022, 0.021), vec3(0.085, 0.042, 0.022), rust);
 }
 const paint = new Map();
 let lamps;
