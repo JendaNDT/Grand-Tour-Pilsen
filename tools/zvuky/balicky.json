@@ -1965,6 +1965,76 @@
           "smycka": false,
           "druh": "vzplanuti",
           "spicka": -2
+        },
+        {
+          "nazev": "skripani",
+          "zdroj": 254064,
+          "vyrez": [
+            0.3,
+            2.7
+          ],
+          "prolnuti": 0.3,
+          "druh": "skripani",
+          "uroven": -20
+        },
+        {
+          "nazev": "drhnuti",
+          "zdroj": 164673,
+          "vyrez": [
+            7.5,
+            14.75
+          ],
+          "prolnuti": 0.5,
+          "druh": "drhnuti",
+          "uroven": -20
+        },
+        {
+          "nazev": "plech-slaby-1",
+          "zdroj": 508272,
+          "vyrez": [
+            0.1,
+            1.3
+          ],
+          "smycka": false,
+          "druh": "plech",
+          "spicka": -8,
+          "sila": "slaby"
+        },
+        {
+          "nazev": "plech-stredni-1",
+          "zdroj": 119491,
+          "vyrez": [
+            0.25,
+            1.6
+          ],
+          "smycka": false,
+          "druh": "plech",
+          "spicka": -6,
+          "sila": "stredni"
+        },
+        {
+          "nazev": "plech-silny-1",
+          "zdroj": 121623,
+          "vyrez": [
+            0.08,
+            1.12
+          ],
+          "smycka": false,
+          "druh": "plech",
+          "spicka": -3,
+          "sila": "silny"
+        },
+        {
+          "nazev": "plech-silny-2",
+          "zdroj": 121623,
+          "vyrez": [
+            1.8,
+            3.1
+          ],
+          "smycka": false,
+          "druh": "plech",
+          "spicka": -3,
+          "sila": "silny"
         }
       ]
     }

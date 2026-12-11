@@ -2548,6 +2548,76 @@
       "vzorkovani": 48000,
       "delka": 18.13,
       "nahled": "https://cdn.freesound.org/previews/563/563765_6253486-hq.mp3"
+    },
+    {
+      "id": 254064,
+      "ucel": "niceni-skripani",
+      "popis": "kovová bedna dřená po zábradlí",
+      "nazev": "Metal Scraping.wav",
+      "autor": "Doctor_Jekyll",
+      "odkaz": "https://freesound.org/people/Doctor_Jekyll/sounds/254064/",
+      "licence": "CC BY 4.0",
+      "licenceOdkaz": "https://creativecommons.org/licenses/by/4.0/",
+      "atribuce": true,
+      "vzorkovani": 44100,
+      "delka": 3.22,
+      "nahled": "https://cdn.freesound.org/previews/254/254064_2953000-hq.mp3"
+    },
+    {
+      "id": 164673,
+      "ucel": "niceni-drhnuti",
+      "popis": "kovová trubka tažená po betonu",
+      "nazev": "Metal pipe along concrete 2.wav",
+      "autor": "deleted_user_2104797",
+      "odkaz": "https://freesound.org/people/deleted_user_2104797/sounds/164673/",
+      "licence": "CC0 1.0",
+      "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "atribuce": false,
+      "vzorkovani": 48000,
+      "delka": 17.9,
+      "nahled": "https://cdn.freesound.org/previews/164/164673_2104797-hq.mp3"
+    },
+    {
+      "id": 508272,
+      "ucel": "niceni-plech",
+      "popis": "dutý náraz a vrzání karoserie starého nákladního auta",
+      "nazev": "Old_Truck_Metal_Squeaks-Creaks-Rattle-Impact_Hollow_Impact_Stress.wav",
+      "autor": "dilsun",
+      "odkaz": "https://freesound.org/people/dilsun/sounds/508272/",
+      "licence": "CC0 1.0",
+      "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "atribuce": false,
+      "vzorkovani": 48000,
+      "delka": 1.36,
+      "nahled": "https://cdn.freesound.org/previews/508/508272_4810511-hq.mp3"
+    },
+    {
+      "id": 119491,
+      "ucel": "niceni-plech",
+      "popis": "prohnutí plechové tabule",
+      "nazev": "Sheet Metal 7.wav",
+      "autor": "ingudios",
+      "odkaz": "https://freesound.org/people/ingudios/sounds/119491/",
+      "licence": "CC0 1.0",
+      "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "atribuce": false,
+      "vzorkovani": 48000,
+      "delka": 1.97,
+      "nahled": "https://cdn.freesound.org/previews/119/119491_1819253-hq.mp3"
+    },
+    {
+      "id": 121623,
+      "ucel": "niceni-plech",
+      "popis": "silný náraz do boku plechu s dřením",
+      "nazev": "big metal side impact 3 scraping.wav",
+      "autor": "Halleck",
+      "odkaz": "https://freesound.org/people/Halleck/sounds/121623/",
+      "licence": "CC BY 4.0",
+      "licenceOdkaz": "https://creativecommons.org/licenses/by/4.0/",
+      "atribuce": true,
+      "vzorkovani": 48000,
+      "delka": 4.06,
+      "nahled": "https://cdn.freesound.org/previews/121/121623_6281-hq.mp3"
     }
   ]
 }
