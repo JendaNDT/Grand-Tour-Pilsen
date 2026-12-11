@@ -111,9 +111,10 @@ export class AmbienceVoice {
   }
 }
 
-// Zvuky s místem ve světě z nahrávek: řeka, jez, vrtulník, kovárna. `druh` vrstvy odpovídá druhu
-// zvuku ve hře (water, weir, rotor, forge); kovárna může mít víc vrstev (buchar a vodní kolo).
-export const PLACE_KINDS = { water: 'reka', weir: 'jez', rotor: 'vrtulnik', forge: 'kovarna' };
+// Zvuky s místem ve světě z nahrávek: řeka, jez, vrtulník, kovárna a oheň vraku (balík `niceni`, E142).
+// `druh` vrstvy odpovídá druhu zvuku ve hře (water, weir, rotor, forge, fire); kovárna může mít víc
+// vrstev (buchar a vodní kolo).
+export const PLACE_KINDS = { water: 'reka', weir: 'jez', rotor: 'vrtulnik', forge: 'kovarna', fire: 'ohen' };
 
 export function placeLayers(index, kind) {
   const druh = PLACE_KINDS[kind];

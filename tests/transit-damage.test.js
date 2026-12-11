@@ -78,7 +78,10 @@ test('náraz auta do autobusu promáčkne skříň nejvýš o 25 cm, ulomí zrc�
     dentTransit(bus, 25, front, inward, spawn);
     assert.ok(peakDent(bus) <= TRANSIT_DENT.max + 1e-6, 'promáčknutí ' + peakDent(bus));
     assert.ok(peakDent(bus) > 0.15);
+    // E142: nově popraskané sklo hra ozvučí, stejný náraz podruhé sklo nepopraská
+    assert.ok(damage.cracked > 0.05, 'čelní sklo nově popraskalo ' + damage.cracked);
     dentTransit(bus, 25, front, inward, spawn);
+    assert.equal(damage.cracked, 0, 'stejný náraz znovu nic nepopraskal');
     assert.equal(damage.levels['kryt-narazniku'], 1, 'kryt nárazníku odpadl');
     assert.ok(!damage.torn.has('kryt-narazniku-zad'));
     assert.ok(peakDent(bus) <= TRANSIT_DENT.max + 1e-6);

@@ -42,6 +42,7 @@ import { CAR_TYPES, installCarModel, installCharacterModel } from '../entities/m
 import { installTransitModel } from '../entities/transit-models.js';
 import { onGlassBreak, restorePanels } from '../entities/damage.js';
 import { dentTransit } from '../entities/transit-damage.js';
+import { landingStrength } from './destruction-sound.js';
 import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
@@ -83,6 +84,9 @@ export function initScene(game, renderer, physics) {
   game.skidMarks = skidMarksAllowed(PARAMS) ? new SkidMarks(game.scene) : null;
   game.fragments = new CarFragments(physics, game.scene);
   physics.onCarFragment = game.fragments.queue.bind(game.fragments);
+  // E142: odpadlý díl je slyšet, když dopadne na zem; malý díl slabě, velký silně.
+  game.fragments.onLanding = (mesh, speed, size) =>
+    game.audio?.effect('dil', mesh.position, landingStrength(speed, size));
   // E141: náraz auta promáčkne článek MHD, odpadlá zrcátka a kryty padají jako úlomky.
   const still = { vx: 0, vy: 0, vz: 0 };
   physics.onTransitHit = (body, point, push, speed) => {
@@ -97,12 +101,17 @@ export function initScene(game, renderer, physics) {
       rotation: section.getWorldQuaternion(new THREE.Quaternion()),
     };
     dentTransit(section, speed, local, direction, (mesh, center) => game.fragments.queue(still, mesh, center, pose, 0));
+    // E142: nově popraskané čelní sklo praskne (vrstvené sklo se nerozsype).
+    const cracked = section.userData.transitDamage?.cracked ?? 0;
+    if (cracked > 0.05)
+      game.audio?.effect('praskani', { x: point.x, y: point.y, z: point.z }, Math.min(1, cracked * 1.5));
   };
-  // E141: střepy rozbitého skla a světel jako částice skla v místě tabule.
+  // E141: střepy rozbitého skla a světel jako částice skla v místě tabule, E142: zvuk skla.
   const shard = new THREE.Vector3();
-  onGlassBreak((car, center, count) => {
+  onGlassBreak((car, center, count, lamp) => {
     car.mesh.localToWorld(shard.copy(center));
     game.particles.emit('glass', shard.x, shard.y, shard.z, count);
+    game.audio?.glassBreak(car, count, lamp);
   });
   game.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, QUALITY.view * 1.35);
   attachDamageEvents(game, physics);

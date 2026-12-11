@@ -1,195 +1,311 @@
 <!doctype html>
 <html lang="cs">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Zvuková zkušebna · Grand Tour Pilsen</title>
-  <meta name="robots" content="noindex" />
-  <style>
-    :root { color-scheme: dark; --bg: #101820; --panel: #18232d; --line: #33424f; --text: #f5f1e6; --muted: #a9b4bd; --accent: #f2b632; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
-    main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
-    h1 { margin: 0.5rem 0; font-size: 1.6rem; }
-    h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
-    p { color: var(--muted); margin: 0.4rem 0; }
-    section { background: var(--panel); border: 1px solid var(--line); border-radius: 0.8rem; padding: 1rem; margin: 1rem 0; }
-    label { display: block; margin: 0.6rem 0 0.2rem; }
-    input[type='range'] { width: 100%; }
-    select, button { font: inherit; color: var(--text); background: #22303c; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.45rem 0.8rem; }
-    button { cursor: pointer; margin: 0.25rem 0.25rem 0.25rem 0; }
-    button[aria-pressed='true'] { background: var(--accent); color: #101820; border-color: var(--accent); }
-    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    .value { color: var(--accent); font-variant-numeric: tabular-nums; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    td, th { padding: 0.35rem 0.3rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-    td a { color: var(--accent); }
-    .choice button { padding: 0.25rem 0.55rem; }
-    #status { color: var(--accent); min-height: 1.5em; }
-    textarea { width: 100%; min-height: 6rem; font: 0.85rem/1.4 ui-monospace, monospace; background: #0c1218; color: var(--text); border: 1px solid var(--line); border-radius: 0.5rem; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Zvuková zkušebna</h1>
-    <p>Poslechni si nahrávky použité ve hře a vyber další kandidáty. Nejlépe se sluchátky.
-      Na konci stránky vyber, které nahrávky se ti líbí, a výběr zkopíruj do chatu pro AI.</p>
-    <p><a href="./" style="color: var(--accent)">Zpět do hry</a></p>
-    <p id="status" role="status">Klepni na „Zapnout zvuk“.</p>
-    <button id="unlock" type="button">Zapnout zvuk</button>
-
-    <section id="engine" hidden>
-      <h2>Motor a jízda</h2>
-      <div class="row">
-        <button type="button" data-voice="on">Nahrávka</button>
-        <button type="button" data-voice="off">Ticho</button>
-      </div>
-      <label>Typ auta
-        <select id="car-type">
-          <option value="hatch">Škoda Fabia, sedan, kombi, taxi, policie</option>
-          <option value="suv">SUV</option>
-          <option value="van">Dodávka a pick-up (diesel)</option>
-          <option value="sport">Sporťák</option>
-        </select>
-      </label>
-      <label>Kde stojíš
-        <select id="view">
-          <option value="zvenku">Za autem (jako kamera ve hře)</option>
-          <option value="zevnitr">V kabině</option>
-        </select>
-      </label>
-      <label>Otáčky <span class="value" id="rpm-value"></span></label>
-      <input id="rpm" type="range" min="700" max="7200" step="10" value="900" />
-      <label>Plyn <span class="value" id="load-value"></span></label>
-      <input id="load" type="range" min="0" max="1" step="0.01" value="0" />
-      <label>Rychlost <span class="value" id="speed-value"></span></label>
-      <input id="speed" type="range" min="0" max="45" step="0.5" value="0" />
-      <label>Povrch
-        <select id="surface">
-          <option value="asfalt">Asfalt</option>
-          <option value="dlazba">Dlažba</option>
-          <option value="sterk">Štěrk</option>
-          <option value="trava">Tráva</option>
-        </select>
-      </label>
-      <label>Smyk <span class="value" id="skid-value"></span></label>
-      <input id="skid" type="range" min="0" max="1" step="0.01" value="0" />
-      <div class="row">
-        <button id="drive" type="button">Ukázková jízda (20 s)</button>
-        <button id="start-clip" type="button">Nastartovat</button>
-        <button id="stop-clip" type="button">Vypnout motor</button>
-      </div>
-    </section>
-
-    <section id="effects" hidden>
-      <h2>Nárazy a efekty</h2>
-      <p>Každé klepnutí vybere jinou variantu, stejně jako ve hře.</p>
-      <label>Síla nárazu <span class="value" id="strength-value"></span></label>
-      <input id="strength" type="range" min="0" max="1" step="0.05" value="0.6" />
-      <div class="row" id="effect-buttons">
-        <button type="button" data-effect="crash">Náraz auta</button>
-        <button type="button" data-effect="metal">Kov (lampa, značka)</button>
-        <button type="button" data-effect="glass">Sklo</button>
-        <button type="button" data-effect="stone">Kámen</button>
-        <button type="button" data-effect="body">Srážka s chodcem</button>
-        <button type="button" data-effect="fall">Pád postavy</button>
-        <button type="button" data-effect="splash">Šplouchnutí</button>
-        <button type="button" data-effect="horn">Klakson</button>
-        <button type="button" data-effect="door">Dveře auta</button>
-      </div>
-      <div class="row"><button id="siren" type="button" aria-pressed="false">Siréna policie</button></div>
-    </section>
-
-    <section id="transit" hidden>
-      <h2>Tramvaje, trolejbusy a autobusy</h2>
-      <div class="row">
-        <button type="button" data-transit-mode="on">MHD z nahrávek</button>
-        <button type="button" data-transit-mode="off" aria-pressed="true">Ticho</button>
-      </div>
-      <label>Vůz
-        <select id="transit-type">
-          <option value="tram:tatra">Tramvaj Tatra T3</option>
-          <option value="tram:forcity">Tramvaj ForCity (nízkopodlažní)</option>
-          <option value="trolleybus">Trolejbus</option>
-          <option value="bus">Autobus</option>
-        </select>
-      </label>
-      <label>Rychlost <span class="value" id="transit-speed-value"></span></label>
-      <input id="transit-speed" type="range" min="0" max="18" step="0.5" value="0" />
-      <label>Rozjezd <span class="value" id="transit-push-value"></span></label>
-      <input id="transit-push" type="range" min="0" max="1" step="0.05" value="0" />
-      <div class="row">
-        <button type="button" data-transit-effect="open">Otevřít dveře</button>
-        <button type="button" data-transit-effect="close">Zavřít dveře</button>
-        <button type="button" data-transit-effect="bell">Zvonek tramvaje</button>
-        <button type="button" data-transit-effect="horn-mhd">Klakson autobusu</button>
-        <button type="button" data-transit-effect="hiss">Syčení brzd</button>
-      </div>
-    </section>
-
-    <section id="ambience" hidden>
-      <h2>Prostředí, ozvěna a změna tónu</h2>
-      <div class="row">
-        <button type="button" data-env-mode="on">Prostředí z nahrávek</button>
-        <button type="button" data-env-mode="off" aria-pressed="true">Ticho</button>
-      </div>
-      <label>Místo
-        <select id="env-place">
-          <option value="mesto">Město (den, noc, déšť)</option>
-          <option value="water">Řeka</option>
-          <option value="weir">Jez</option>
-          <option value="rotor">Vrtulník</option>
-          <option value="forge">Hamr (buchar a vodní kolo)</option>
-        </select>
-      </label>
-      <label>Noc <span class="value" id="env-night-value"></span></label>
-      <input id="env-night" type="range" min="0" max="1" step="0.05" value="0" />
-      <label>Déšť <span class="value" id="env-rain-value"></span></label>
-      <input id="env-rain" type="range" min="0" max="1" step="0.05" value="0" />
-      <label>Výkon rotoru vrtulníku <span class="value" id="env-power-value"></span></label>
-      <input id="env-power" type="range" min="0" max="1" step="0.05" value="1" />
-      <div class="row">
-        <button id="echo" type="button" aria-pressed="false">Ozvěna tunelu</button>
-        <button type="button" data-pass="doppler">Průjezd auta se změnou tónu</button>
-        <button type="button" data-pass="flat">Průjezd auta bez změny tónu</button>
-      </div>
-    </section>
-
-    <section id="mix" hidden>
-      <h2>Rozhraní a hlasitost skupin</h2>
-      <div class="row">
-        <button type="button" data-ui="coin">Odměna</button>
-        <button type="button" data-ui="fail">Neúspěch</button>
-        <button type="button" data-ui="discover">Objevení místa</button>
-      </div>
-      <p>Posuvníky fungují jako v nastavení hry a platí pro všechny oddíly zkušebny.</p>
-      <label>Vozidla <span class="value" id="lab-volume-vozidla-value"></span></label>
-      <input id="lab-volume-vozidla" type="range" min="0" max="100" step="5" value="100" />
-      <label>Nárazy, klakson, siréna a dveře <span class="value" id="lab-volume-efekty-value"></span></label>
-      <input id="lab-volume-efekty" type="range" min="0" max="100" step="5" value="100" />
-      <label>Město, déšť a voda <span class="value" id="lab-volume-prostredi-value"></span></label>
-      <input id="lab-volume-prostredi" type="range" min="0" max="100" step="5" value="100" />
-      <label>Hlášení zastávek <span class="value" id="lab-volume-hlaseni-value"></span></label>
-      <input id="lab-volume-hlaseni" type="range" min="0" max="100" step="5" value="100" />
-      <label>Odměny a nabídky <span class="value" id="lab-volume-rozhrani-value"></span></label>
-      <input id="lab-volume-rozhrani" type="range" min="0" max="100" step="5" value="100" />
-    </section>
-
-    <section id="candidates" hidden>
-      <h2>Nahrávky a výběr</h2>
-      <p>Každou nahrávku si můžeš pustit samotnou. Označ „ponechat“ nebo „vyřadit“.</p>
-      <p id="candidates-missing" hidden>
-        Nahrávky navíc (kandidáti) v nasazené hře nejsou, protože zabírají 3,8 MB. Najdeš je ve vývojové verzi
-        zkušebny. Výběr níže se týká jen nahrávek, které ve hře jsou.
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zvuková zkušebna · Grand Tour Pilsen</title>
+    <meta name="robots" content="noindex" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101820;
+        --panel: #18232d;
+        --line: #33424f;
+        --text: #f5f1e6;
+        --muted: #a9b4bd;
+        --accent: #f2b632;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      h1 {
+        margin: 0.5rem 0;
+        font-size: 1.6rem;
+      }
+      h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.2rem;
+      }
+      p {
+        color: var(--muted);
+        margin: 0.4rem 0;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 0.8rem;
+        padding: 1rem;
+        margin: 1rem 0;
+      }
+      label {
+        display: block;
+        margin: 0.6rem 0 0.2rem;
+      }
+      input[type='range'] {
+        width: 100%;
+      }
+      select,
+      button {
+        font: inherit;
+        color: var(--text);
+        background: #22303c;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        padding: 0.45rem 0.8rem;
+      }
+      button {
+        cursor: pointer;
+        margin: 0.25rem 0.25rem 0.25rem 0;
+      }
+      button[aria-pressed='true'] {
+        background: var(--accent);
+        color: #101820;
+        border-color: var(--accent);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .value {
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+      td,
+      th {
+        padding: 0.35rem 0.3rem;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+      td a {
+        color: var(--accent);
+      }
+      .choice button {
+        padding: 0.25rem 0.55rem;
+      }
+      #status {
+        color: var(--accent);
+        min-height: 1.5em;
+      }
+      textarea {
+        width: 100%;
+        min-height: 6rem;
+        font:
+          0.85rem/1.4 ui-monospace,
+          monospace;
+        background: #0c1218;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Zvuková zkušebna</h1>
+      <p>
+        Poslechni si nahrávky použité ve hře a vyber další kandidáty. Nejlépe se sluchátky. Na konci stránky vyber,
+        které nahrávky se ti líbí, a výběr zkopíruj do chatu pro AI.
       </p>
-      <table>
-        <thead><tr><th>Nahrávka</th><th>Původ</th><th>Výběr</th></tr></thead>
-        <tbody id="candidate-rows"></tbody>
-      </table>
-      <div class="row"><button id="copy" type="button">Zkopírovat výběr</button></div>
-      <textarea id="summary" readonly aria-label="Výběr pro AI"></textarea>
-    </section>
-  </main>
-  <script type="module" src="./src/sound-lab.js"></script>
-</body>
+      <p><a href="./" style="color: var(--accent)">Zpět do hry</a></p>
+      <p id="status" role="status">Klepni na „Zapnout zvuk“.</p>
+      <button id="unlock" type="button">Zapnout zvuk</button>
+
+      <section id="engine" hidden>
+        <h2>Motor a jízda</h2>
+        <div class="row">
+          <button type="button" data-voice="on">Nahrávka</button>
+          <button type="button" data-voice="off">Ticho</button>
+        </div>
+        <label
+          >Typ auta
+          <select id="car-type">
+            <option value="hatch">Škoda Fabia, sedan, kombi, taxi, policie</option>
+            <option value="suv">SUV</option>
+            <option value="van">Dodávka a pick-up (diesel)</option>
+            <option value="sport">Sporťák</option>
+          </select>
+        </label>
+        <label
+          >Kde stojíš
+          <select id="view">
+            <option value="zvenku">Za autem (jako kamera ve hře)</option>
+            <option value="zevnitr">V kabině</option>
+          </select>
+        </label>
+        <label>Otáčky <span class="value" id="rpm-value"></span></label>
+        <input id="rpm" type="range" min="700" max="7200" step="10" value="900" />
+        <label>Plyn <span class="value" id="load-value"></span></label>
+        <input id="load" type="range" min="0" max="1" step="0.01" value="0" />
+        <label>Rychlost <span class="value" id="speed-value"></span></label>
+        <input id="speed" type="range" min="0" max="45" step="0.5" value="0" />
+        <label
+          >Povrch
+          <select id="surface">
+            <option value="asfalt">Asfalt</option>
+            <option value="dlazba">Dlažba</option>
+            <option value="sterk">Štěrk</option>
+            <option value="trava">Tráva</option>
+          </select>
+        </label>
+        <label>Smyk <span class="value" id="skid-value"></span></label>
+        <input id="skid" type="range" min="0" max="1" step="0.01" value="0" />
+        <div class="row">
+          <button id="drive" type="button">Ukázková jízda (20 s)</button>
+          <button id="start-clip" type="button">Nastartovat</button>
+          <button id="stop-clip" type="button">Vypnout motor</button>
+        </div>
+      </section>
+
+      <section id="effects" hidden>
+        <h2>Nárazy a efekty</h2>
+        <p>Každé klepnutí vybere jinou variantu, stejně jako ve hře.</p>
+        <label>Síla nárazu <span class="value" id="strength-value"></span></label>
+        <input id="strength" type="range" min="0" max="1" step="0.05" value="0.6" />
+        <div class="row" id="effect-buttons">
+          <button type="button" data-effect="crash">Náraz auta</button>
+          <button type="button" data-effect="metal">Kov (lampa, značka)</button>
+          <button type="button" data-effect="glass">Sklo</button>
+          <button type="button" data-effect="stone">Kámen</button>
+          <button type="button" data-effect="body">Srážka s chodcem</button>
+          <button type="button" data-effect="fall">Pád postavy</button>
+          <button type="button" data-effect="splash">Šplouchnutí</button>
+          <button type="button" data-effect="horn">Klakson</button>
+          <button type="button" data-effect="door">Dveře auta</button>
+        </div>
+        <p>
+          Ničení aut a MHD (E142): síla řídí hlasitost okna, praskání a dopadu dílu; slabý dopad je malý díl (zrcátko),
+          silný velký (nárazník, dveře, kolo).
+        </p>
+        <div class="row" id="destruction-buttons">
+          <button type="button" data-effect="okno">Rozbité okno auta</button>
+          <button type="button" data-effect="svetlo">Rozbité světlo</button>
+          <button type="button" data-effect="praskani">Prasklé sklo MHD</button>
+          <button type="button" data-effect="dil">Dopad odpadlého dílu</button>
+          <button type="button" data-effect="vzplanuti">Vzplanutí vraku</button>
+        </div>
+        <div class="row"><button id="siren" type="button" aria-pressed="false">Siréna policie</button></div>
+      </section>
+
+      <section id="transit" hidden>
+        <h2>Tramvaje, trolejbusy a autobusy</h2>
+        <div class="row">
+          <button type="button" data-transit-mode="on">MHD z nahrávek</button>
+          <button type="button" data-transit-mode="off" aria-pressed="true">Ticho</button>
+        </div>
+        <label
+          >Vůz
+          <select id="transit-type">
+            <option value="tram:tatra">Tramvaj Tatra T3</option>
+            <option value="tram:forcity">Tramvaj ForCity (nízkopodlažní)</option>
+            <option value="trolleybus">Trolejbus</option>
+            <option value="bus">Autobus</option>
+          </select>
+        </label>
+        <label>Rychlost <span class="value" id="transit-speed-value"></span></label>
+        <input id="transit-speed" type="range" min="0" max="18" step="0.5" value="0" />
+        <label>Rozjezd <span class="value" id="transit-push-value"></span></label>
+        <input id="transit-push" type="range" min="0" max="1" step="0.05" value="0" />
+        <div class="row">
+          <button type="button" data-transit-effect="open">Otevřít dveře</button>
+          <button type="button" data-transit-effect="close">Zavřít dveře</button>
+          <button type="button" data-transit-effect="bell">Zvonek tramvaje</button>
+          <button type="button" data-transit-effect="horn-mhd">Klakson autobusu</button>
+          <button type="button" data-transit-effect="hiss">Syčení brzd</button>
+        </div>
+      </section>
+
+      <section id="ambience" hidden>
+        <h2>Prostředí, ozvěna a změna tónu</h2>
+        <div class="row">
+          <button type="button" data-env-mode="on">Prostředí z nahrávek</button>
+          <button type="button" data-env-mode="off" aria-pressed="true">Ticho</button>
+        </div>
+        <label
+          >Místo
+          <select id="env-place">
+            <option value="mesto">Město (den, noc, déšť)</option>
+            <option value="water">Řeka</option>
+            <option value="weir">Jez</option>
+            <option value="rotor">Vrtulník</option>
+            <option value="forge">Hamr (buchar a vodní kolo)</option>
+            <option value="fire">Hořící auto (síla = hlasitost ohně)</option>
+          </select>
+        </label>
+        <label>Noc <span class="value" id="env-night-value"></span></label>
+        <input id="env-night" type="range" min="0" max="1" step="0.05" value="0" />
+        <label>Déšť <span class="value" id="env-rain-value"></span></label>
+        <input id="env-rain" type="range" min="0" max="1" step="0.05" value="0" />
+        <label>Výkon rotoru vrtulníku, síla ohně <span class="value" id="env-power-value"></span></label>
+        <input id="env-power" type="range" min="0" max="1" step="0.05" value="1" />
+        <div class="row">
+          <button id="echo" type="button" aria-pressed="false">Ozvěna tunelu</button>
+          <button type="button" data-pass="doppler">Průjezd auta se změnou tónu</button>
+          <button type="button" data-pass="flat">Průjezd auta bez změny tónu</button>
+        </div>
+      </section>
+
+      <section id="mix" hidden>
+        <h2>Rozhraní a hlasitost skupin</h2>
+        <div class="row">
+          <button type="button" data-ui="coin">Odměna</button>
+          <button type="button" data-ui="fail">Neúspěch</button>
+          <button type="button" data-ui="discover">Objevení místa</button>
+        </div>
+        <p>Posuvníky fungují jako v nastavení hry a platí pro všechny oddíly zkušebny.</p>
+        <label>Vozidla <span class="value" id="lab-volume-vozidla-value"></span></label>
+        <input id="lab-volume-vozidla" type="range" min="0" max="100" step="5" value="100" />
+        <label>Nárazy, klakson, siréna a dveře <span class="value" id="lab-volume-efekty-value"></span></label>
+        <input id="lab-volume-efekty" type="range" min="0" max="100" step="5" value="100" />
+        <label>Město, déšť a voda <span class="value" id="lab-volume-prostredi-value"></span></label>
+        <input id="lab-volume-prostredi" type="range" min="0" max="100" step="5" value="100" />
+        <label>Hlášení zastávek <span class="value" id="lab-volume-hlaseni-value"></span></label>
+        <input id="lab-volume-hlaseni" type="range" min="0" max="100" step="5" value="100" />
+        <label>Odměny a nabídky <span class="value" id="lab-volume-rozhrani-value"></span></label>
+        <input id="lab-volume-rozhrani" type="range" min="0" max="100" step="5" value="100" />
+      </section>
+
+      <section id="candidates" hidden>
+        <h2>Nahrávky a výběr</h2>
+        <p>Každou nahrávku si můžeš pustit samotnou. Označ „ponechat“ nebo „vyřadit“.</p>
+        <p id="candidates-missing" hidden>
+          Nahrávky navíc (kandidáti) v nasazené hře nejsou, protože zabírají 3,8 MB. Najdeš je ve vývojové verzi
+          zkušebny. Výběr níže se týká jen nahrávek, které ve hře jsou.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Nahrávka</th>
+              <th>Původ</th>
+              <th>Výběr</th>
+            </tr>
+          </thead>
+          <tbody id="candidate-rows"></tbody>
+        </table>
+        <div class="row"><button id="copy" type="button">Zkopírovat výběr</button></div>
+        <textarea id="summary" readonly aria-label="Výběr pro AI"></textarea>
+      </section>
+    </main>
+    <script type="module" src="./src/sound-lab.js"></script>
+  </body>
 </html>

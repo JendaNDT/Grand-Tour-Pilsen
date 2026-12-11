@@ -141,7 +141,8 @@ export function dentTransit(group, speed, point, push, spawn) {
     positions.setXYZ(i, vertex.x + moved.x, vertex.y + moved.y, vertex.z + moved.z);
   }
   positions.needsUpdate = true;
-  crack(geom, original, point, reach, gain, damage);
+  // O kolik nejvíc tento náraz sklo nově popraskal (0–1); hra podle toho zahraje praskání (E142).
+  damage.cracked = crack(geom, original, point, reach, gain, damage);
   for (const piece of pieces(original)) {
     if (damage.torn.has(piece.key)) continue;
     const share = 1 - boxDistance(piece, point) / reach;
@@ -155,17 +156,21 @@ export function dentTransit(group, speed, point, push, spawn) {
 }
 
 // Čelní sklo v dosahu nárazu zbělá sítí prasklin; každý vrchol si pamatuje nejsilnější prasknutí.
+// Vrátí největší přírůstek popraskání jednoho vrcholu.
 function crack(geom, original, point, reach, gain, damage) {
   const glass = original.userData.glass,
     colors = geom.attributes.color;
-  if (!glass || !colors) return;
+  if (!glass || !colors) return 0;
+  let added = 0;
   const source = original.attributes.color,
     before = original.attributes.position;
   damage.crack ??= new Float32Array(glass.length);
   for (let i = 0; i < glass.length; i++) {
     if (!glass[i]) continue;
     const level = Math.min(1, gain * (1 - vertex.fromBufferAttribute(before, i).distanceTo(point) / (1.6 * reach)));
-    if (level <= damage.crack[i]) continue;
+    // Uložené prasknutí je ve float32: stejný náraz podruhé nesmí kvůli zaokrouhlení „popraskat“ znovu.
+    if (level <= damage.crack[i] + 1e-6) continue;
+    added = Math.max(added, level - damage.crack[i]);
     damage.crack[i] = level;
     const mix = level * 0.8;
     colors.setXYZ(
@@ -176,6 +181,7 @@ function crack(geom, original, point, reach, gain, damage) {
     );
   }
   colors.needsUpdate = true;
+  return added;
 }
 
 function tear(geom, piece, damage, spawn, material) {

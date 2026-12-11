@@ -1764,8 +1764,11 @@ export class VehicleManager {
       if (c.mode !== 'parked') trackCarDirt(c, this.world);
       refreshTraffic(this.cars, c);
       c.mesh.userData.batches.body.userData.dirt = c.dirt;
-      // Vrak (E141) kouří, hoří a černá; hráče v hořícím autě hra vyzve, ať vystoupí.
-      if (advanceWreck(c, dt) && c === this.game.car) this.game.hud?.toast('Auto hoří! Rychle vystup.', 'bad');
+      // Vrak (E141) kouří, hoří a černá; hráče v hořícím autě hra vyzve, ať vystoupí. Vzplanutí je slyšet (E142).
+      if (advanceWreck(c, dt)) {
+        this.game.audio?.ignite(c);
+        if (c === this.game.car) this.game.hud?.toast('Auto hoří! Rychle vystup.', 'bad');
+      }
       c.mesh.userData.batches.body.userData.burn = c.damage?.burn ?? 0;
       // Auta z Blenderu (E138): zblízka plný model, dál od kamery lehký.
       const model = c.mesh.userData.carModel;

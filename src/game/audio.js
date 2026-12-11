@@ -24,7 +24,9 @@ import {
   normalizeVolumes,
   VOICE_TRIM,
 } from './sound-mix.js';
-import { pickEffect, RECORDED_KINDS, TRANSIT_KINDS } from './effect-sound.js';
+import { effectPack, pickEffect, RECORDED_KINDS } from './effect-sound.js';
+import { fireLevel, glassAllowed, glassStrength } from './destruction-sound.js';
+import { carWreckPhase } from '../entities/wreck.js';
 import { SampleTransitVoice, transitModel } from './transit-sound.js';
 import { soundField, soundListener, WaterSound } from './sound-field.js';
 import { effectRange, soundChannel } from './sound-design.js';
@@ -124,7 +126,10 @@ export class GameAudio {
     this.transitSamples = new CarSamples(ctx, undefined, 'mhd');
     this.ambienceSamples = new CarSamples(ctx, undefined, 'prostredi');
     this.uiSamples = new CarSamples(ctx, undefined, 'rozhrani');
+    // Zvuky ničení aut a MHD (E142): sklo, dopad dílu, vzplanutí a smyčka ohně.
+    this.destructionSamples = new CarSamples(ctx, undefined, 'niceni');
     this.effectCount = 0;
+    this.glassTimes = new WeakMap();
 
     this.retryTimer = RETRY_SECONDS;
     for (const samples of this.packs) samples.load();
@@ -148,7 +153,14 @@ export class GameAudio {
   }
 
   get packs() {
-    return [this.carSamples, this.effectSamples, this.transitSamples, this.ambienceSamples, this.uiSamples];
+    return [
+      this.carSamples,
+      this.effectSamples,
+      this.transitSamples,
+      this.ambienceSamples,
+      this.uiSamples,
+      this.destructionSamples,
+    ];
   }
 
   // Balík, který se kvůli výpadku sítě nestáhl, se zkusí stáhnout znovu: při zapnutí zvuku, po návratu
@@ -178,6 +190,22 @@ export class GameAudio {
     return Boolean(this.ambienceSamples?.data);
   }
 
+  get destructionReady() {
+    return Boolean(this.destructionSamples?.data);
+  }
+
+  // Balík se zvuky daného druhu (jednorázové zvuky i smyčky s místem).
+  samplesFor(kind) {
+    const pack = kind === 'fire' ? 'niceni' : effectPack(kind);
+    return pack === 'mhd'
+      ? this.transitSamples
+      : pack === 'niceni'
+        ? this.destructionSamples
+        : PLACE_KINDS[kind]
+          ? this.ambienceSamples
+          : this.effectSamples;
+  }
+
   setSpatial(spatial) {
     this.spatial = spatial;
     if (this.ctx && !spatial) this.echo.update(0, this.ctx.currentTime);
@@ -203,9 +231,8 @@ export class GameAudio {
 
   // Jednorázové zvuky bereme z příslušného načteného balíku.
   recordedEffect(kind, strength, source) {
-    const transit = TRANSIT_KINDS.has(kind);
-    if (!(transit ? this.transitReady : this.effectsReady) || !RECORDED_KINDS.has(kind)) return null;
-    const samples = transit ? this.transitSamples : this.effectSamples;
+    const samples = this.samplesFor(kind);
+    if (!samples?.data || !RECORDED_KINDS.has(kind)) return null;
     const pick = pickEffect(samples.data.index, kind, strength, this.effectCount++, source?.route?.type);
     if (!pick) return null;
     const { buffer, offset } = samples.data;
@@ -349,6 +376,16 @@ export class GameAudio {
         const engine = v.route.type === 'bus' || v.v > 0.15 || this.transitReady;
         if (engine) add(v, v.route.type, 120, vehicleState(v, v.v, engine, false), 0.1);
       }
+    for (const car of g.vehicles.cars) {
+      // Hořící a doutnající vrak (E142); pod vodou nehoří.
+      const level = car.floodTime || !carWreckPhase(car) ? 0 : fireLevel(car.burn);
+      if (level < 0.01) continue;
+      const fire = (car.fireSound ??= { x: 0, y: 0, z: 0 });
+      fire.x = car.x;
+      fire.y = car.y + (car.type?.h ?? 1.4) * 0.5;
+      fire.z = car.z;
+      add(fire, 'fire', effectRange.fire, { power: level }, 0.2);
+    }
     for (const h of g.helis) if (h.rotor > 0.4) add(h, 'rotor', 260, { power: h.rotor / 30 }, 0.34);
     this.water.nearby(listener, add);
     if (g.chunks.heritage.forgeWorking) add(this.forge, 'forge', 102, { power: 1 }, 0.22);
@@ -362,12 +399,13 @@ export class GameAudio {
       let voice = this.loops.get(source);
       const transit = kind === 'tram' || kind === 'trolleybus' || kind === 'bus';
       const place = kind in PLACE_KINDS;
+      const placeSamples = place ? this.samplesFor(kind) : null;
       const ready =
         kind === 'car'
           ? this.samplesReady
           : transit
             ? this.transitReady
-            : place && this.ambienceReady && placeLayers(this.ambienceSamples.data.index, kind).length > 0;
+            : place && Boolean(placeSamples.data) && placeLayers(placeSamples.data.index, kind).length > 0;
       const own = source === g.car;
       if (!ready) continue;
       if (voice && kind === 'car' && voice.own !== own) {
@@ -379,7 +417,7 @@ export class GameAudio {
         voice = transit
           ? new SampleTransitVoice(this.ctx, this.groups.vozidla, this.transitSamples, kind, transitModel(source))
           : place
-            ? new SampleLoopVoice(this.ctx, this.groups[loopGroup(kind)], this.ambienceSamples, kind)
+            ? new SampleLoopVoice(this.ctx, this.groups[loopGroup(kind)], placeSamples, kind)
             : new SampleCarVoice(this.ctx, this.groups.vozidla, this.carSamples, {
                 trim: own ? 1 : VOICE_TRIM.ciziAuto,
                 typeId: source.type?.id,
@@ -521,6 +559,23 @@ export class GameAudio {
   }
   splash(source) {
     this.effect('splash', source);
+  }
+
+  // Rozbité okno nebo světlo auta (E142). Víc tabulí naráz zahraje jeden zvuk.
+  glassBreak(car, count, lamp) {
+    if (!this.available || !car) return;
+    const kind = lamp ? 'svetlo' : 'okno';
+    const times = this.glassTimes.get(car) ?? {};
+    const now = this.ctx.currentTime;
+    if (!glassAllowed(times[kind] ?? -Infinity, now)) return;
+    times[kind] = now;
+    this.glassTimes.set(car, times);
+    this.effect(kind, car, glassStrength(count));
+  }
+
+  // Vrak začal hořet (E142).
+  ignite(car) {
+    this.effect('vzplanuti', car);
   }
 
   uiClip(kind) {

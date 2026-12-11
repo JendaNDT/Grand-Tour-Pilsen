@@ -61,7 +61,7 @@ export function stepSimulation(game, dt) {
   const roadBudget = game.colliders.roadFurniture.step(game.clock.now, budget);
   const remaining = game.trafficFurniture.step(game.clock.now, roadBudget);
   const panelBudget = game.lampBodies.step(game.clock.now, remaining);
-  game.fragments.step(panelBudget, game.focus);
+  game.fragments.step(panelBudget, game.focus, game.time);
   game.driver?.read();
   game.driver?.keepInside(travelBounds(game.world, 'car'));
   game.trafficBodies.read(game);

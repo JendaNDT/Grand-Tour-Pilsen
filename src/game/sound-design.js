@@ -15,6 +15,13 @@ export const effectRange = {
   engine: 60,
   'horn-mhd': 150,
   hiss: 60,
+  // Ničení (E142): sklo a dopad dílu slyšet jako náraz, oheň a vzplanutí dál.
+  okno: 70,
+  svetlo: 50,
+  praskani: 60,
+  dil: 65,
+  vzplanuti: 90,
+  fire: 75,
 };
 
 export function soundChannel(ctx, target) {

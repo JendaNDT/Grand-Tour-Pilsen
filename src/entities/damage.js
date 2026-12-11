@@ -57,7 +57,8 @@ let prepareDamage = () => {};
 export function onCarDamage(prepare) {
   prepareDamage = prepare;
 }
-// Střepy rozbitého skla a světel: hra je vykreslí částicemi (glass), poškození na hře nezávisí.
+// Střepy rozbitého skla a světel: hra je vykreslí částicemi (glass) a zahraje zvuk, poškození na hře
+// nezávisí. emit(car, střed v souřadnicích auta, počet střepů, světlo?).
 let glassBreak = () => {};
 let quiet = false;
 export function onGlassBreak(emit) {
@@ -323,7 +324,7 @@ function shatter(car, shock) {
     for (const i of group.vertices) peak = Math.max(peak, moved(i));
     if (peak <= GLASS.lamp) return;
     breakLamp(car, n, group, geom);
-    if (peak < Infinity && !quiet) glassBreak(car, group.center, 5);
+    if (peak < Infinity && !quiet) glassBreak(car, group.center, 5, true);
   });
   checkHeadlights(car, original);
 }

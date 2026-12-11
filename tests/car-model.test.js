@@ -392,7 +392,7 @@ test('odklizený díl auta uvolní geometrii plechu i vnořeného vybavení', as
 test('čelní náraz popraská čelní sklo, rozbije a zhasne přední světla; střepy padají jen při nárazu', () => {
   assert.equal(installCarModel(model), true);
   const shards = [];
-  onGlassBreak((car, center, count) => shards.push({ center, count }));
+  onGlassBreak((car, center, count, lamp) => shards.push({ center, count, lamp }));
   try {
     const car = { mesh: makeCarMesh('sedan', 0x335577), damage: {}, type: CAR_TYPES.sedan };
     const { detail } = car.mesh.userData.batches;
@@ -412,6 +412,9 @@ test('čelní náraz popraská čelní sklo, rozbije a zhasne přední světla; 
       'praskliny',
     );
     assert.ok(shards.length >= 2 && shards.every(({ count }) => count > 0));
+    // E142: rozbité světlo se hlásí zvlášť, aby znělo jinak než okno
+    assert.ok(shards.some(({ lamp }) => lamp === true));
+    assert.ok(shards.filter(({ lamp }) => lamp).every(({ count }) => count === 5));
     const glass = detail.userData.undamaged.userData.glass;
     const position = detail.geometry.attributes.position;
     let windscreen = 0;
