@@ -15,10 +15,16 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
   - Vyřazeno: 131037, 131038, 147069, 453365, 453366 (přebuzené), 392054, 392055, 52199 (příliš
     vysoké a tiché), 108271, 383794, 543625 (jednotlivé tahy s mezerami).
   - Licence ověřil `stahni_freesound.mjs --jen=254064,164673,508272,119491,121623`.
+- Krok 2: balík `niceni` sestaven do `data-raw/kandidat/zvuky/` (51,5 s, 604 kB, dříve 416 kB).
+  Dosavadní úseky beze změny polohy, přibyly smyčky `skripani` (2,4 s) a `drhnuti` (7,25 s)
+  a čtyři úseky `plech`. Šev smyček bez skoku (0,018 a 0,001 proti okolí 0,009 a 0,002). Převzato,
+  `zdroje.txt`, README a „O hře“ doplněny. Druh `plech` přidán mezi zvuky ničení (dosah 83 m,
+  hlasitost podle síly). Test balíku ničení nově připouští CC BY 4.0 s autorem a odkazem (E142
+  měla jen CC0) a ověřuje smyčky a tři síly promáčknutí.
 
 ## Zbývá
 
-- Kroky 2 až 6 podle zadání.
+- Kroky 3 až 6 podle zadání.
 
 ## Otevřené otázky
 
@@ -26,4 +32,4 @@ Zadání: [docs/codex/E143.md](E143.md). Větev `claude/pensive-mccarthy-s9gyvl`
 
 ## Poslední testy
 
-- Zatím žádné (bez změny kódu).
+- Krok 2: `npm test` 966/966, `test:python` 101 OK (7 přeskočeno), lint, format:check, build OK.

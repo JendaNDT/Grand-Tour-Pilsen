@@ -45,8 +45,30 @@ test('zvuky ničení: balík niceni má všechny druhy, smyčku ohně a ověřen
   assert.equal(PLACE_KINDS.fire, 'ohen');
   assert.equal(placeLayers(pack, 'fire').length, 1);
   assert.equal(loopGroup('fire'), 'efekty');
-  for (const clip of [...Object.values(pack.jednorazove), ...Object.values(pack.vrstvy)])
-    assert.ok(index.zdroje[clip.zdroj]?.licence === 'CC0 1.0', `zdroj ${clip.zdroj}`);
+  // E143 přidala nahrávky CC BY 4.0. Ty musí mít autora a odkaz pro uvedení původu.
+  for (const clip of [...Object.values(pack.jednorazove), ...Object.values(pack.vrstvy)]) {
+    const source = index.zdroje[clip.zdroj];
+    assert.ok(['CC0 1.0', 'CC BY 4.0'].includes(source?.licence), `zdroj ${clip.zdroj}`);
+    if (source.licence !== 'CC0 1.0') assert.ok(source.autor && source.odkaz, `zdroj ${clip.zdroj}`);
+  }
+});
+
+test('skřípění plechu: balík niceni má smyčky skřípění a drhnutí a promáčknutí ve třech silách', () => {
+  const pack = index.niceni;
+  const loops = Object.values(pack.vrstvy).map((layer) => layer.druh);
+  assert.deepEqual(loops.sort(), ['drhnuti', 'ohen', 'skripani']);
+  for (const layer of Object.values(pack.vrstvy)) assert.ok(layer.konec - layer.zacatek >= 2, layer.druh);
+  const sily = Object.values(pack.jednorazove)
+    .filter((c) => c.druh === 'plech')
+    .map((c) => c.sila);
+  assert.deepEqual([...new Set(sily)].sort(), ['silny', 'slaby', 'stredni']);
+  assert.equal(effectPack('plech'), 'niceni');
+  // Slabé promáčknutí vybere slabou nahrávku, silné silnou, a silné zní hlasitěji.
+  const weak = pickEffect(pack, 'plech', 0.1, 0),
+    strong = pickEffect(pack, 'plech', 0.9, 0);
+  assert.match(weak.name, /^plech-slaby/);
+  assert.match(strong.name, /^plech-silny/);
+  assert.ok(strong.gain > weak.gain);
 });
 
 test('zvuky ničení: rozbití všech oken najednou zahraje jeden zvuk, síla roste s počtem střepů', () => {

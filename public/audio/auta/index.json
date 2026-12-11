@@ -42,6 +42,20 @@
    "licence": "CC BY 4.0",
    "licenceOdkaz": "https://creativecommons.org/licenses/by/4.0/"
   },
+  "119491": {
+   "autor": "ingudios",
+   "nazev": "Sheet Metal 7.wav",
+   "odkaz": "https://freesound.org/people/ingudios/sounds/119491/",
+   "licence": "CC0 1.0",
+   "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "121623": {
+   "autor": "Halleck",
+   "nazev": "big metal side impact 3 scraping.wav",
+   "odkaz": "https://freesound.org/people/Halleck/sounds/121623/",
+   "licence": "CC BY 4.0",
+   "licenceOdkaz": "https://creativecommons.org/licenses/by/4.0/"
+  },
   "133050": {
    "autor": "temawas",
    "nazev": "OLD Trolleybus doors.wav",
@@ -60,6 +74,13 @@
    "autor": "deleted_user_2104797",
    "nazev": "Car_horn_short.wav",
    "odkaz": "https://freesound.org/people/deleted_user_2104797/sounds/164625/",
+   "licence": "CC0 1.0",
+   "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "164673": {
+   "autor": "deleted_user_2104797",
+   "nazev": "Metal pipe along concrete 2.wav",
+   "odkaz": "https://freesound.org/people/deleted_user_2104797/sounds/164673/",
    "licence": "CC0 1.0",
    "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
@@ -151,6 +172,13 @@
    "autor": "rucisko",
    "nazev": "busy city 01",
    "odkaz": "https://freesound.org/people/rucisko/sounds/250357/",
+   "licence": "CC BY 4.0",
+   "licenceOdkaz": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "254064": {
+   "autor": "Doctor_Jekyll",
+   "nazev": "Metal Scraping.wav",
+   "odkaz": "https://freesound.org/people/Doctor_Jekyll/sounds/254064/",
    "licence": "CC BY 4.0",
    "licenceOdkaz": "https://creativecommons.org/licenses/by/4.0/"
   },
@@ -536,6 +564,13 @@
    "autor": "leonelmail",
    "nazev": "BODY FALL - V HVY - DIRT",
    "odkaz": "https://freesound.org/people/leonelmail/sounds/504626/",
+   "licence": "CC0 1.0",
+   "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "508272": {
+   "autor": "dilsun",
+   "nazev": "Old_Truck_Metal_Squeaks-Creaks-Rattle-Impact_Hollow_Impact_Stress.wav",
+   "odkaz": "https://freesound.org/people/dilsun/sounds/508272/",
    "licence": "CC0 1.0",
    "licenceOdkaz": "https://creativecommons.org/publicdomain/zero/1.0/"
   },
@@ -2230,6 +2265,18 @@
     "konec": 8.44998,
     "zdroj": 563765,
     "druh": "ohen"
+   },
+   "skripani": {
+    "zacatek": 35.4198,
+    "konec": 37.8198,
+    "zdroj": 254064,
+    "druh": "skripani"
+   },
+   "drhnuti": {
+    "zacatek": 38.0698,
+    "konec": 45.3198,
+    "zdroj": 164673,
+    "druh": "drhnuti"
    }
   },
   "jednorazove": {
@@ -2347,6 +2394,34 @@
     "konec": 35.1698,
     "zdroj": 828434,
     "druh": "vzplanuti"
+   },
+   "plech-slaby-1": {
+    "zacatek": 45.5698,
+    "konec": 46.7698,
+    "zdroj": 508272,
+    "druh": "plech",
+    "sila": "slaby"
+   },
+   "plech-stredni-1": {
+    "zacatek": 47.0198,
+    "konec": 48.3698,
+    "zdroj": 119491,
+    "druh": "plech",
+    "sila": "stredni"
+   },
+   "plech-silny-1": {
+    "zacatek": 48.6198,
+    "konec": 49.6598,
+    "zdroj": 121623,
+    "druh": "plech",
+    "sila": "silny"
+   },
+   "plech-silny-2": {
+    "zacatek": 49.9098,
+    "konec": 51.2098,
+    "zdroj": 121623,
+    "druh": "plech",
+    "sila": "silny"
    }
   }
  }

@@ -5,8 +5,8 @@
 // Zvuky MHD jsou v balíku `mhd`, zvuky ničení aut a MHD (E142) v balíku `niceni`, ostatní v balíku `efekty`.
 export const TRANSIT_KINDS = new Set(['open', 'close', 'bell', 'horn-mhd', 'hiss']);
 // okno: rozbité okno auta, svetlo: rozbité světlo, praskani: prasklé sklo MHD, dil: dopad odpadlého
-// dílu (slabý a silný), vzplanuti: vrak začne hořet.
-export const DESTRUCTION_KINDS = new Set(['okno', 'svetlo', 'praskani', 'dil', 'vzplanuti']);
+// dílu (slabý a silný), vzplanuti: vrak začne hořet, plech: promáčknutí článku MHD (E143, tři síly).
+export const DESTRUCTION_KINDS = new Set(['okno', 'svetlo', 'praskani', 'dil', 'vzplanuti', 'plech']);
 export const RECORDED_KINDS = new Set([
   'crash',
   'metal',
@@ -21,7 +21,7 @@ export const RECORDED_KINDS = new Set([
   ...DESTRUCTION_KINDS,
 ]);
 // Hlasitost těchto zvuků roste se silou.
-const SCALED_KINDS = new Set(['crash', 'metal', 'glass', 'stone', 'okno', 'praskani', 'dil']);
+const SCALED_KINDS = new Set(['crash', 'metal', 'glass', 'stone', 'okno', 'praskani', 'dil', 'plech']);
 
 /** Balík, ve kterém je jednorázový zvuk daného druhu. */
 export function effectPack(kind) {
