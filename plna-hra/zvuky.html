@@ -6,8 +6,8 @@
   <title>Zvuková zkušebna · Grand Tour Pilsen</title>
   <meta name="robots" content="noindex" />
   <style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;--bg:#101820;--panel:#18232d;--line:#33424f;--text:#f5f1e6;--muted:#a9b4bd;--accent:#f2b632}*{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font:16px/1.5 system-ui,sans-serif}main{max-width:52rem;margin:0 auto;padding:1rem}h1{margin:.5rem 0;font-size:1.6rem}h2{margin:0 0 .5rem;font-size:1.2rem}p{color:var(--muted);margin:.4rem 0}section{background:var(--panel);border:1px solid var(--line);border-radius:.8rem;margin:1rem 0;padding:1rem}label{margin:.6rem 0 .2rem;display:block}input[type=range]{width:100%}select,button{font:inherit;color:var(--text);border:1px solid var(--line);background:#22303c;border-radius:.5rem;padding:.45rem .8rem}button{cursor:pointer;margin:.25rem .25rem .25rem 0}button[aria-pressed=true]{background:var(--accent);color:#101820;border-color:var(--accent)}.row{flex-wrap:wrap;align-items:center;gap:.5rem;display:flex}.value{color:var(--accent);font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:.35rem .3rem}td a{color:var(--accent)}.choice button{padding:.25rem .55rem}#status{color:var(--accent);min-height:1.5em}textarea{width:100%;min-height:6rem;color:var(--text);border:1px solid var(--line);background:#0c1218;border-radius:.5rem;font:.85rem/1.4 ui-monospace,monospace}</style>
-  <script type="module" crossorigin src="./assets/zvuky-Pr4gGVHU.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/transit-sound-Dcw2PXDY.js">
+  <script type="module" crossorigin src="./assets/zvuky-BrN_77XM.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/transit-sound-BemXboW5.js">
 </head>
 <body>
   <main>
@@ -78,13 +78,14 @@
         <button type="button" data-effect="door">Dveře auta</button>
       </div>
       <p>Ničení aut a MHD (E142): síla řídí hlasitost okna, praskání a dopadu dílu; slabý dopad je malý díl (zrcátko),
-        silný velký (nárazník, dveře, kolo).</p>
+        silný velký (nárazník, dveře, kolo). Promáčknutí MHD (E143) má tři síly podle hloubky.</p>
       <div class="row" id="destruction-buttons">
         <button type="button" data-effect="okno">Rozbité okno auta</button>
         <button type="button" data-effect="svetlo">Rozbité světlo</button>
         <button type="button" data-effect="praskani">Prasklé sklo MHD</button>
         <button type="button" data-effect="dil">Dopad odpadlého dílu</button>
         <button type="button" data-effect="vzplanuti">Vzplanutí vraku</button>
+        <button type="button" data-effect="plech">Promáčknutí MHD</button>
       </div>
       <div class="row"><button id="siren" type="button" aria-pressed="false">Siréna policie</button></div>
     </section>
@@ -130,13 +131,15 @@
           <option value="rotor">Vrtulník</option>
           <option value="forge">Hamr (buchar a vodní kolo)</option>
           <option value="fire">Hořící auto (síla = hlasitost ohně)</option>
+          <option value="scrape">Skřípění plechu o zeď nebo auto (síla = rychlost dření)</option>
+          <option value="grind">Drhnutí vraku nebo náboje po silnici (síla = rychlost)</option>
         </select>
       </label>
       <label>Noc <span class="value" id="env-night-value"></span></label>
       <input id="env-night" type="range" min="0" max="1" step="0.05" value="0" />
       <label>Déšť <span class="value" id="env-rain-value"></span></label>
       <input id="env-rain" type="range" min="0" max="1" step="0.05" value="0" />
-      <label>Výkon rotoru vrtulníku, síla ohně <span class="value" id="env-power-value"></span></label>
+      <label>Výkon rotoru vrtulníku, síla ohně a dření <span class="value" id="env-power-value"></span></label>
       <input id="env-power" type="range" min="0" max="1" step="0.05" value="1" />
       <div class="row">
         <button id="echo" type="button" aria-pressed="false">Ozvěna tunelu</button>

@@ -1,6 +1,6 @@
 {
   "__vite-browser-external": {
-    "file": "assets/__vite-browser-external-B4k_xAyg.js",
+    "file": "assets/__vite-browser-external-BoGDOGt2.js",
     "name": "__vite-browser-external",
     "src": "__vite-browser-external",
     "isDynamicEntry": true,
@@ -12,17 +12,17 @@
     "file": "assets/three-BnMkpfnE.js",
     "name": "three"
   },
-  "_transit-sound-Dcw2PXDY.js": {
-    "file": "assets/transit-sound-Dcw2PXDY.js",
+  "_transit-sound-BemXboW5.js": {
+    "file": "assets/transit-sound-BemXboW5.js",
     "name": "transit-sound"
   },
   "index.html": {
-    "file": "assets/main-BcVeHTig.js",
+    "file": "assets/main-bo7WiRSj.js",
     "name": "main",
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_transit-sound-Dcw2PXDY.js",
+      "_transit-sound-BemXboW5.js",
       "_three-BnMkpfnE.js"
     ],
     "dynamicImports": [
@@ -49,7 +49,7 @@
     ]
   },
   "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js": {
-    "file": "assets/jolt-physics.wasm-compat-CZm1xLP0.js",
+    "file": "assets/jolt-physics.wasm-compat-DApSqUEA.js",
     "name": "jolt-physics.wasm-compat",
     "src": "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js",
     "isDynamicEntry": true,
@@ -121,12 +121,12 @@
     "src": "src/world/town-hall.svg"
   },
   "zvuky.html": {
-    "file": "assets/zvuky-Pr4gGVHU.js",
+    "file": "assets/zvuky-BrN_77XM.js",
     "name": "zvuky",
     "src": "zvuky.html",
     "isEntry": true,
     "imports": [
-      "_transit-sound-Dcw2PXDY.js"
+      "_transit-sound-BemXboW5.js"
     ]
   }
 }
