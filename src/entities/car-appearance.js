@@ -1,6 +1,17 @@
 // Společné materiály čtou stav právě vykreslovaného vozu.
 import { MeshPhysicalNodeMaterial, Vector4 } from 'three/webgpu';
-import { attribute, dot, max, materialColor, mix, positionLocal, smoothstep, uniform, vec3, vertexColor } from 'three/tsl';
+import {
+  attribute,
+  dot,
+  max,
+  materialColor,
+  mix,
+  positionLocal,
+  smoothstep,
+  uniform,
+  vec3,
+  vertexColor,
+} from 'three/tsl';
 import { makeBatchedSurfaceMaterial } from '../world/materials.js';
 
 const neutral = new Vector4();
@@ -31,7 +42,15 @@ export function carPaint(hex) {
 
 // Síť prasklin: tři soustavy úzkých čar v různých směrech. Atribut aCrack (E141) ji zesiluje.
 function crackLines(p) {
-  const line = (x, y, z, freq) => smoothstep(0.1, 0, dot(p, vec3(x, y, z)).mul(freq).sin().abs());
+  const line = (x, y, z, freq) =>
+    smoothstep(
+      0.1,
+      0,
+      dot(p, vec3(x, y, z))
+        .mul(freq)
+        .sin()
+        .abs(),
+    );
   return max(max(line(0.8, 0.6, 0.1, 37), line(-0.5, 0.85, 0.2, 29)), line(0.3, -0.2, 0.93, 43));
 }
 
