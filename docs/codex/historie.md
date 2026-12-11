@@ -1,3 +1,18 @@
+# E142 · Zvuky ničení
+
+Ničení z E141 je slyšet. Nový balík `niceni.mp3` (14 nahrávek CC0 z Freesoundu, 35,4 s, 426 kB): rozbité
+okno a světlo auta, prasklé vrstvené sklo MHD, dopad malého a velkého dílu, vzplanutí a smyčka hořícího
+auta. `sestav_zvuky.py --jen=niceni` staví jen nový balík a ostatní převezme beze změny. Okno a světlo
+hrají z `onGlassBreak` nejvýš jednou za 0,25 s na auto, síla podle počtu střepů; dopad úlomku pozná
+`CarFragments.land` podle prudké změny svislé rychlosti (pád nad 1,5 m/s, nejvýš 3 odskoky); vzplanutí
+z `advanceWreck`, oheň jako zvuk s místem (`fire`, skupina efektů) se rozhoří, slábne a při doutnání
+utichne; prasklé sklo MHD podle `damage.cracked`. Obnovená hra nehraje sklo ani vzplanutí. Zkušebna má
+řadu tlačítek ničení a hořící auto. Limity smyček a efektů beze změny, vykreslování beze změny. Node
+965/965, Python 101 (7 přeskočeno bez Blenderu), 83 prohlížečových zkoušek v cloudu. Vzor otisku
+simulace obnoven: zastaral už v E140 (trolejbus o 0,2 m delší) a E141 (silnější poškození mění jízdu
+auta ve zkoušce), E142 ho nemění. Ukázka `docs/E142/zvuky-niceni.mp3`; autor zvuky ještě neslyšel.
+[Protokol](../E142.md)
+
 # E141 · Ničení aut a MHD
 
 Ničení „jako Carmageddon, ale uvěřitelně“ (z Carmageddonu jen způsob ničení). Karoserie se mačká 3 cm na
