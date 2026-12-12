@@ -301,5 +301,11 @@ hlavička glb.py a [zadání E144](codex/E144.md). Stejné vstupy dají bajtově
 
 `prevzit --prevzit` (tools/postavy_mh/prevezmi.py) zkopíruje kandidáta do `public/models/postavy-mh.glb`,
 `public/textures/postavy/atlas.webp` a `atlas-pul.webp` a spustí `node tools/freeze_graphics.mjs`, který
-obnoví otisky v `public/graphics-manifest.json`. Hra nové soubory zatím nenačítá. Kontroluje
-`tests/test_postavy_mh_atlas.py`: syntetické testy běží v CI bez dat, testy kandidáta se bez něj přeskočí.
+obnoví otisky v `public/graphics-manifest.json`. Kontroluje `tests/test_postavy_mh_atlas.py`: syntetické
+testy běží v CI bez dat, testy kandidáta se bez něj přeskočí.
+
+Hra model zatím načítá jen s `?postava=realisticka` (do kroku 10 etapy E144 na zkoušku; výchozí hra ho
+nestahuje). Čte ho `src/entities/character-mh.js` (podoby chodců, kontrola souboru a skládání sítí); když
+chybí nebo neprojde kontrolou otisku a obsahu, nastoupí model E137. Zlaté vzorky pro test skládání v Node
+(`tests/fixtures/postavy-mh-vzorky.json`, pár vrcholů z každé sítě, CC0) zapíše po změně modelu
+`python3 -I tools/postavy_mh/vzorky_hry.py`; volba `--kontrola` jen ověří, že k modelu patří.

@@ -184,7 +184,7 @@ export function initPopulation(game, data, physics) {
   game.atmosphereFxEnabled = true;
   game.fullscreenEnabled = true;
   // Model postav z Blenderu (E136) musí být nastavený dřív, než vznikne hráč a chodci.
-  installCharacterModel(data.characterModel ?? null);
+  installCharacterModel(data.characterModel ?? null, data.characterModelMh ?? null);
   game.player = new Player(game.scene, game.world, physics, game.colliders);
   // vrtulníky: heliporty z mapy (FN Lochotín, pivovar, Bory) a jeden na náměstí Republiky
   game.helis = HELI_SITES.map((site, i) => {
