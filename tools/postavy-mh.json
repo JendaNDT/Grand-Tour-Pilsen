@@ -204,7 +204,7 @@
     "casualsuit03": {
       "boty": "shoes05",
       "cile": {
-        "L0": 1200,
+        "L0": 1100,
         "L1": 750
       },
       "druh": "obleceni",
@@ -231,7 +231,7 @@
     "casualsuit04": {
       "boty": "shoes05",
       "cile": {
-        "L0": 1200,
+        "L0": 1100,
         "L1": 750
       },
       "druh": "obleceni",
@@ -253,7 +253,7 @@
     "casualsuit05": {
       "boty": "shoes05",
       "cile": {
-        "L0": 1200,
+        "L0": 1100,
         "L1": 750
       },
       "druh": "obleceni",
@@ -290,7 +290,7 @@
     "casualsuit06": {
       "boty": "shoes05",
       "cile": {
-        "L0": 1200,
+        "L0": 1100,
         "L1": 750
       },
       "druh": "obleceni",
@@ -312,7 +312,7 @@
     "elegantsuit01": {
       "boty": "shoes04",
       "cile": {
-        "L0": 1200,
+        "L0": 1100,
         "L1": 750
       },
       "druh": "obleceni",
@@ -351,7 +351,7 @@
     "female_casualsuit01": {
       "boty": "shoes06",
       "cile": {
-        "L0": 1200,
+        "L0": 1100,
         "L1": 750
       },
       "druh": "obleceni",
@@ -373,7 +373,7 @@
     "female_casualsuit02": {
       "boty": "shoes06",
       "cile": {
-        "L0": 1050,
+        "L0": 950,
         "L1": 750
       },
       "druh": "obleceni",
@@ -398,7 +398,7 @@
     "female_elegantsuit01": {
       "boty": "shoes06",
       "cile": {
-        "L0": 1150,
+        "L0": 1020,
         "L1": 750
       },
       "druh": "obleceni",
@@ -424,7 +424,7 @@
     "female_sportsuit01": {
       "boty": "shoes06",
       "cile": {
-        "L0": 1050,
+        "L0": 950,
         "L1": 750
       },
       "druh": "obleceni",
@@ -609,7 +609,7 @@
     },
     "shoes04": {
       "cile": {
-        "L0": 300,
+        "L0": 250,
         "L1": 160
       },
       "druh": "boty",
@@ -629,7 +629,7 @@
     },
     "shoes05": {
       "cile": {
-        "L0": 300,
+        "L0": 250,
         "L1": 160
       },
       "druh": "boty",
@@ -651,7 +651,7 @@
     },
     "shoes06": {
       "cile": {
-        "L0": 300,
+        "L0": 250,
         "L1": 160
       },
       "druh": "boty",

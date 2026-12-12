@@ -9,8 +9,8 @@ Spouští se interpretem Pythonu s modulem bpy 5.3.0 (pip install bpy==5.3.0), v
 Skript dělá jen to, co bez Blenderu nejde. Archivy MakeHuman ani ara3d nečte: dostává čísla ze souborů
 .npz, které zapsal tools/postavy_mh/kusy.py (první fáze, `sestav.py kusy`), a výsledky ukládá zpět
 do .npz (deterministicky přes tools/postavy_mh/npz.py). Plán práce je v `kusy-plan.json`. Každý bpy-*.npz
-nese v poli `vstup` otisk svých vstupů (zdroj-*.npz a cíle), podle kterého druhá fáze pozná zastaralý
-výsledek.
+nese v poli `vstup` otisk svých vstupů (zdroj-*.npz, text tohoto skriptu, cíle a parametry Blenderu
+z pole `parametry`), podle kterého druhá fáze pozná zastaralý výsledek.
 
 - Oblečení, boty, oči a karty vlasů L0: Decimate COLLAPSE (zachová švy UV) na cíl z plánu.
 - Oblečení, boty a oči L1: totéž s nižším cílem.
@@ -48,6 +48,15 @@ OBALKA_TLOUSTKA = 0.016
 OBALKA_VOXEL = 0.010
 MAX_POKUSU = 24
 MAX_TEXTURA = 16 * 1024 * 1024
+
+
+SKRIPT = Path(__file__).resolve()
+
+
+def parametry():
+    """Parametry, které určují výsledek Blenderu, jako text JSON (pole `parametry` a otisk vstupů)."""
+    return json.dumps({'bpy': list(bpy.app.version[:3]), 'skorapka': SKORAPKA, 'obalka_tloustka': OBALKA_TLOUSTKA,
+                       'obalka_voxel': OBALKA_VOXEL, 'max_pokusu': MAX_POKUSU}, sort_keys=True)
 
 
 def over_verzi():
@@ -290,8 +299,9 @@ def urovne(mezi):
     for kus in plan['kusy']:
         prazdna_scena()
         z = npz.nacti_npz(mezi / f'zdroj-{kus["jmeno"]}.npz')
-        pole = {'vstup': np.array(npz.otisk_vstupu([mezi / f'zdroj-{kus["jmeno"]}.npz'],
-                                                   json.dumps(kus['cile'], sort_keys=True)))}
+        pole = {'vstup': np.array(npz.otisk_blenderu([mezi / f'zdroj-{kus["jmeno"]}.npz'], SKRIPT,
+                                                     json.dumps(kus['cile'], sort_keys=True), parametry())),
+                'parametry': np.array(parametry())}
         for uroven, cil in sorted(kus['cile'].items()):
             if kus['druh'] == 'vlasy' and uroven != 'L0':
                 tloustka, voxel = SKORAPKA[uroven]
@@ -310,9 +320,10 @@ def urovne(mezi):
         bot = npz.nacti_npz(mezi / f'zdroj-{o["boty"]}.npz')
         vysledek = obalka(o['jmeno'], tela[o['pohlavi']], obl, bot, o['cil'])
         pole = pole_site('L2_', vysledek)
-        pole['vstup'] = np.array(npz.otisk_vstupu(
+        pole['vstup'] = np.array(npz.otisk_blenderu(
             [mezi / f'obalka-telo-{o["pohlavi"]}.npz', mezi / f'zdroj-{o["obleceni"]}.npz',
-             mezi / f'zdroj-{o["boty"]}.npz'], json.dumps({'cil': o['cil']}, sort_keys=True)))
+             mezi / f'zdroj-{o["boty"]}.npz'], SKRIPT, json.dumps({'cil': o['cil']}, sort_keys=True), parametry()))
+        pole['parametry'] = np.array(parametry())
         npz.uloz_npz(mezi / f'bpy-{o["jmeno"]}.npz', pole)
         print(f'{o["jmeno"]} L2: {len(vysledek[1])} trojúhelníků (cíl {o["cil"]})')
 

@@ -81,3 +81,10 @@ def otisk_vstupu(cesty, popis=''):
         h.update(hashlib.sha256(Path(cesta).read_bytes()).hexdigest().encode('ascii'))
     h.update(popis.encode('utf-8'))
     return h.hexdigest()
+
+
+def otisk_blenderu(cesty, skript, popis, parametry):
+    """Otisk výsledku Blenderu: vstupní soubory, text skriptu Blenderu, popis (cíle z plánu) a parametry
+    Blenderu (verze bpy, tloušťky a voxely skořápek a obálek) jako text JSON. Změna kteréhokoli z nich
+    udělá z uloženého bpy-*.npz zastaralý výsledek."""
+    return otisk_vstupu(list(cesty) + [skript], popis + '\n' + parametry)

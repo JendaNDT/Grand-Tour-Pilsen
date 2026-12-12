@@ -18,7 +18,11 @@ Postup pro jeden kus (tabulka „polozky“ v manifestu):
    všechny tři vrcholy mají převažující ref ve skrytých) doplněné paprskovým testem. Trojúhelník, ze kterého
    všechny paprsky polokoule kolem jeho normály (64 ze 128 směrů na kouli) narazí na kus, je skrytý také.
    Pixelový test těsnou látku (rukáv 1–2 mm nad kůží) nerozliší, proto se trojúhelníky, nad kterými kus
-   leží podél normály, ještě ověří přesnými paprsky (směry do 75° od normály).
+   leží podél normály, ještě ověří přesnými paprsky (směry do 75° od normály). Kandidáti z referenčního
+   těla se potom ověří zvenku na všech typech pohlaví (over_masky): trojúhelník, po jehož skrytí by byla
+   z některého pohledu vidět díra, rub látky nebo látka víc než 2 cm za ním, se vrátí do kreslení; skrytý
+   zůstane jen bod prostrčený látkou. Oblečení nese i masku svých bot (maska_bot): lem vysoké ponožky pod
+   nohavicí se nekreslí. Kontrolu dělá diry_po_masce jinými pohledy a jinou mřížkou.
 5. Trojúhelníky oblečení, bot a očí se otočí lícem ven (podle toho, ze které strany je vidět) a normály
    vrcholů se počítají až z otočených. Zdrojové sítě mají místy rub navenek; L1 je jednostranná.
 
@@ -575,8 +579,11 @@ def id_mapa(x, y, h, troj, x0, y0, pixel, sirka, vyska):
     return mapa.reshape(vyska, sirka)
 
 
-def _vzorky_rastru(x, y, h, troj, x0, y0, pixel, sirka, vyska):
-    """Středy pixelů pokryté trojúhelníky: (index pixelu, výška v něm, index trojúhelníku)."""
+def _vzorky_rastru(x, y, h, troj, x0, y0, pixel, sirka, vyska, bary=False):
+    """Středy pixelů pokryté trojúhelníky: (index pixelu, výška v něm, index trojúhelníku).
+
+    S bary=True vrátí navíc barycentrické souřadnice (l1, l2) středu pixelu v trojúhelníku.
+    """
     px = (x - x0) / pixel - 0.5
     py = (y - y0) / pixel - 0.5
     tx, ty, th = px[troj], py[troj], h[troj]
@@ -589,7 +596,8 @@ def _vzorky_rastru(x, y, h, troj, x0, y0, pixel, sirka, vyska):
     pocet = sir * vys
     celkem = int(pocet.sum())
     if not celkem:
-        return np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0, dtype=np.int64)
+        prazdne = (np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0, dtype=np.int64))
+        return prazdne + (np.zeros(0), np.zeros(0)) if bary else prazdne
     kt = np.repeat(np.arange(len(troj)), pocet)
     k = np.arange(celkem) - np.repeat(np.cumsum(pocet) - pocet, pocet)
     ii = i0[kt] + k % sir[kt]
@@ -606,7 +614,26 @@ def _vzorky_rastru(x, y, h, troj, x0, y0, pixel, sirka, vyska):
     l0 = 1.0 - l1 - l2
     uvnitr = platny & (l0 >= -1e-9) & (l1 >= -1e-9) & (l2 >= -1e-9)
     hodnota = l0 * th[kt, 0] + l1 * th[kt, 1] + l2 * th[kt, 2]
-    return (jj * sirka + ii)[uvnitr], hodnota[uvnitr], kt[uvnitr]
+    vysledek = (jj * sirka + ii)[uvnitr], hodnota[uvnitr], kt[uvnitr]
+    return vysledek + (l1[uvnitr], l2[uvnitr]) if bary else vysledek
+
+
+def nejblizsi_mapa(P, troj, d, x0, y0, pixel, sirka, vyska):
+    """Pravoúhlý pohled ve směru d: v každém pixelu blízkost k pozorovateli (−P·d, prázdný −∞), index
+    nejbližšího trojúhelníku (−1) a barycentrické souřadnice (l1, l2) středu pixelu v něm. Pole (pixelů,)."""
+    e1, e2 = baze_kolma(d)
+    pix, hodnota, kt, l1, l2 = _vzorky_rastru(P @ e1, P @ e2, -(P @ d), troj, x0, y0, pixel, sirka, vyska, True)
+    H = np.full(sirka * vyska, -np.inf)
+    idm = np.full(sirka * vyska, -1, dtype=np.int64)
+    L1 = np.zeros(sirka * vyska)
+    L2 = np.zeros(sirka * vyska)
+    if len(pix):
+        poradi = np.lexsort((-kt, hodnota, pix))
+        p = pix[poradi]
+        posledni = poradi[np.r_[np.nonzero(p[1:] != p[:-1])[0], len(p) - 1]]
+        cil = pix[posledni]
+        H[cil], idm[cil], L1[cil], L2[cil] = hodnota[posledni], kt[posledni], l1[posledni], l2[posledni]
+    return H, idm, L1, L2
 
 
 def zakryte_paprsky(body, normaly_bodu, P, troj, smeru=SMERU_MASKY, pixel=0.003, zvednuti=0.001, sklon=0.05):
@@ -801,6 +828,165 @@ def maska_skryti(proxy, skryte_hm08, P_telo, troj_telo, P_kus, troj_kus, smeru=S
         zbyva = np.nonzero(~podle_dv & ~podle_paprsku)[0]
         podle_paprsku[zbyva] = zakryte_presne(teziste[zbyva], n[zbyva], P_kus, troj_kus, smeru=smeru)
     return podle_dv | podle_paprsku, podle_dv, podle_paprsku
+
+
+TESNE_POD = 0.003  # bod do 3 mm pod látkou na prostrčeném trojúhelníku patří k průniku (okraj prostrčeného místa)
+PRUNIK_HLOUBKA = 0.015  # látka do 1,5 cm pod kůží: tělo je jí prostrčené (stejná mez jako tělo skrz oblečení)
+REZERVA_MASKY = 0.02  # tělo nejvýš 2 cm před kusem kus ještě zakrývá (stejná mez jako metrika děr po masce)
+# L1 se kreslí od 12 m, kde má pixel obrazovky 1080p se svislým zorným úhlem 60° asi 13 mm: menší proužek
+# těla na L1 vidět není. L0 je vidět i z 2–3 m (pixel asi 3 mm).
+PIXEL_OVERENI = {'L0': 0.004, 'L1': 0.012}
+NAHORU_OVERENI = 0.17  # ověřují se pohledy shora a z boku, zdola nejvýš asi 10°
+SMERU_DER = 48  # směrů metriky děr po masce (jiné než SMERU_MASKY ověření, aby ho kontrolovala nezávisle)
+SMERU_DER_ZDOLA = 16  # z nich pohledy zdola (d_y > NAHORU_OVERENI), které ověření masek vynechává; jen do zprávy
+ZAPUSTENI_BOT = 0.005  # body bot se pro test zakrytí nohavicí zapustí 5 mm pod povrch (lem ponožky)
+
+
+def latka_pod(P_povrch, troj_povrchu, vyber, P_kus, troj_kus, hloubka=PRUNIK_HLOUBKA):
+    """Které trojúhelníky povrchu (indexy vyber) mají pod sebou kus: paprsek z některého vrcholu nebo
+    z těžiště dovnitř (proti normále povrchu) narazí do hloubky na líc kusu, kus tedy tělem prochází
+    (tělo prostrčené látkou). Pod lemem rukávu nebo u otvoru látka pod kůží není. Pole bool (len(vyber),)."""
+    vyber = np.asarray(vyber, dtype=np.int64)
+    if not len(vyber) or not len(troj_kus):
+        return np.zeros(len(vyber), dtype=bool)
+    N = normaly_vrcholu(P_povrch, troj_povrchu)
+    tt = troj_povrchu[vyber]
+    a, e1, e2, _, _, n = ramec(P_povrch, tt)
+    body = np.concatenate([P_povrch[tt[:, 0]], P_povrch[tt[:, 1]], P_povrch[tt[:, 2]], a + (e1 + e2) / 3.0])
+    smery = -np.concatenate([N[tt[:, 0]], N[tt[:, 1]], N[tt[:, 2]], n])
+    t, _ = vrhni_paprsky(body, smery, P_kus[troj_kus[:, 0]], P_kus[troj_kus[:, 1]], P_kus[troj_kus[:, 2]],
+                         oboustranne=np.zeros(len(troj_kus), dtype=bool), davka=64)
+    return (t < hloubka).reshape(4, len(vyber)).any(axis=0)
+
+
+def viditelne_kandidaty(sceny, troj_povrchu, troj_kusu, kandidati, pixel, smeru=SMERU_MASKY,
+                        rezerva=REZERVA_MASKY, nahoru=NAHORU_OVERENI):
+    """Které kandidátní trojúhelníky povrchu (tělo nebo boty) jsou zvenku vidět aspoň na jednom typu.
+
+    sceny: [(P povrchu, [P kusů])] pro každý typ; troj_povrchu a troj_kusu jsou společné všem typům,
+    kandidati: [pole bool (T povrchu,)] pro každý kus. Pro každý směr d z smery_koule (kromě pohledů zdola
+    strmějších než asi 10°, d_y > nahoru) se povrch i kus pravoúhle promítnou. Trojúhelník je vidět, když
+    v některém jeho pixelu po skrytí (zakryti_po_skryti) zůstane díra, rub látky (vnitřek rukávu) nebo líc
+    látky víc než rezerva za ním. Výjimkou je bod prostrčený látkou: leží vně kusu nebo nejvýš TESNE_POD pod
+    ním na trojúhelníku, kterým kus prochází (latka_pod). Po jeho skrytí je vidět látka těsně u něj a obrys
+    se nejvýš ztenčí o hloubku průniku; jinak by se vrátil celý trojúhelník a jeho prostrčená část by byla
+    vidět skrz látku. Vrací [pole bool (T,)].
+    """
+    videt = [np.zeros(len(troj_povrchu), dtype=bool) for _ in kandidati]
+    for P_povrch, P_kusy in sceny:
+        normaly_kusu = [ramec(P, troj)[5] for P, troj in zip(P_kusy, troj_kusu)]
+        pod = []
+        for P, troj, k in zip(P_kusy, troj_kusu, kandidati):
+            m = np.zeros(len(troj_povrchu), dtype=bool)
+            m[np.nonzero(k)[0]] = latka_pod(P_povrch, troj_povrchu, np.nonzero(k)[0], P, troj)
+            pod.append(m)
+        for d in smery_koule(smeru):
+            if d[1] > nahoru:
+                continue
+            e1, e2 = baze_kolma(d)
+            xs = [P_povrch @ e1] + [P @ e1 for P in P_kusy]
+            ys = [P_povrch @ e2] + [P @ e2 for P in P_kusy]
+            x0 = min(v.min() for v in xs) - pixel
+            y0 = min(v.min() for v in ys) - pixel
+            sirka = int(math.ceil((max(v.max() for v in xs) - x0) / pixel)) + 2
+            vyska = int(math.ceil((max(v.max() for v in ys) - y0) / pixel)) + 2
+            H, idm, L1, L2 = nejblizsi_mapa(P_povrch, troj_povrchu, d, x0, y0, pixel, sirka, vyska)
+            for i, (P, troj) in enumerate(zip(P_kusy, troj_kusu)):
+                Hk, idk, _, _ = nejblizsi_mapa(P, troj, d, x0, y0, pixel, sirka, vyska)
+                rub = (idk >= 0) & (normaly_kusu[i][np.maximum(idk, 0)] @ d > 0)
+                hned, daleko = zakryti_po_skryti(H, Hk, rub, rezerva)
+                pix = np.nonzero((idm >= 0) & (hned | daleko))[0]
+                pix = pix[kandidati[i][idm[pix]] & ~videt[i][idm[pix]]]
+                if not len(pix):
+                    continue
+                tt = troj_povrchu[idm[pix]]
+                l1, l2 = L1[pix][:, None], L2[pix][:, None]
+                body = (1 - l1 - l2) * P_povrch[tt[:, 0]] + l1 * P_povrch[tt[:, 1]] + l2 * P_povrch[tt[:, 2]]
+                prostrceny = pod[i][idm[pix]] & (znamenkova_vzdalenost(body, P, troj) > -TESNE_POD)
+                videt[i][idm[pix[~prostrceny]]] = True
+    return [v & k for v, k in zip(videt, kandidati)]
+
+
+def zakryti_po_skryti(H, Hk, rub, rezerva=REZERVA_MASKY):
+    """Co je v pixelech vidět po skrytí povrchu s blízkostí H (kus má blízkost Hk, −∞ chybí; rub = kus
+    ukazuje rub). Vrací (hned, daleko): hned = díra (kus chybí nebo je jen před povrchem) nebo rub kusu
+    za povrchem; daleko = líc kusu víc než rezerva za povrchem."""
+    za = H > Hk
+    hned = za & (np.isneginf(Hk) | rub)
+    daleko = za & ~hned & (H > Hk + rezerva)
+    return hned, daleko
+
+
+def over_masky(urovne, tela_typu, topologie, pohlavi, uroven, smeru=SMERU_MASKY):
+    """Ověří masky skrytí těla kusů jedné úrovně na všech typech pohlaví (viditelne_kandidaty).
+
+    Kandidáti z referenčního těla (deleteVerts a paprskový test těžiště) se na jiném typu mohou ukázat
+    nad límcem nebo za okrajem rukávu; takové trojúhelníky se vrátí do kreslení. urovne: [Uroven]
+    s maskou skryti. Doplní u.skryti_vraceno (počet vrácených) a přepočítá u.skryti_dv.
+    """
+    urovne = [u for u in urovne if u.skryti is not None]
+    if not urovne:
+        return
+    topo0, topo = topologie[pohlavi, 'L0'], topologie[pohlavi, uroven]
+    sceny = [(t.L0 if uroven == 'L0' else t.L1, [umisti(u.vazba, t.L0, topo0.troj)[0] for u in urovne])
+             for t in tela_typu]
+    videt = viditelne_kandidaty(sceny, topo.troj, [u.troj for u in urovne], [u.skryti for u in urovne],
+                                PIXEL_OVERENI[uroven], smeru=smeru)
+    for u, v in zip(urovne, videt):
+        u.skryti = u.skryti & ~v
+        u.skryti_vraceno = int(v.sum())
+        if u.skryti_podle_dv is not None:
+            u.skryti_dv = int((u.skryti_podle_dv & u.skryti).sum())
+
+
+SMERU_NOHAVICE = 16  # vodorovných směrů testu „uvnitř nohavice“
+DOSAH_NOHAVICE = 0.25  # přes celou šířku nohavice
+K_VRCHOLU_BOT = 0.6  # váha vrcholu v bodech testu „uvnitř nohavice“ (těžiště má 1/3)
+
+
+def kandidati_bot(P_boty, troj_boty, P_kus, troj_kus, zapusteni=ZAPUSTENI_BOT, smeru=SMERU_NOHAVICE,
+                  dosah=DOSAH_NOHAVICE, k_vrcholu=K_VRCHOLU_BOT):
+    """Trojúhelníky bot uvnitř nohavice: těžiště a tři body mezi těžištěm a vrcholy (váha vrcholu
+    `k_vrcholu`), zapuštěné o `zapusteni` pod povrch bot, mají kus ve všech `smeru` vodorovných směrech
+    do vzdálenosti `dosah` (z kterékoli strany látky).
+
+    Lem vysoké ponožky, který nohavicí prostupuje o pár milimetrů, tak leží uvnitř; kraj boty pod lemem
+    nohavice ne (ve výšce bodu nohavice není) a kraj boty víc než `zapusteni` vně nohavice také ne.
+    Samotné vrcholy se nezkoušejí: dlouhý úzký trojúhelník L1 sahá od lemu ponožky až k lemu nohavice a jeho
+    dolní vrchol leží právě na okraji látky. Zda z trojúhelníku něco vykukuje pod lemem, rozhodne ověření
+    paprsky (viditelne_kandidaty). Svislé směry se nezkoušejí: nahoru by paprsek mezi nohou a látkou vyšel
+    pasem, kde ho ve skutečnosti zastaví tělo. Vrací pole bool (T bot,).
+    """
+    if not len(troj_kus) or not len(troj_boty):
+        return np.zeros(len(troj_boty), dtype=bool)
+    A, B, C = P_kus[troj_kus[:, 0]], P_kus[troj_kus[:, 1]], P_kus[troj_kus[:, 2]]
+    uhly = 2 * math.pi * (np.arange(smeru) + 0.5) / smeru
+    smery = np.stack([np.cos(uhly), np.zeros(smeru), np.sin(uhly)], axis=1)
+    a, e1, e2, _, _, n = ramec(P_boty, troj_boty)
+    j = (1.0 - k_vrcholu) / 2.0
+    bary = [(1 / 3, 1 / 3), (j, j), (k_vrcholu, j), (j, k_vrcholu)]  # (váha b, váha c)
+    body = np.concatenate([a + u * e1 + v * e2 for u, v in bary]) - zapusteni * np.tile(n, (len(bary), 1))
+    t, _ = vrhni_paprsky(np.repeat(body, smeru, axis=0), np.tile(smery, (len(body), 1)), A, B, C, davka=256)
+    uvnitr = (t < dosah).reshape(len(body), smeru).all(axis=1)
+    return uvnitr.reshape(len(bary), len(troj_boty)).all(axis=0)
+
+
+def maska_bot(u_obl, u_bot, telo_ref, tela_typu, topo0, uroven, smeru=SMERU_MASKY):
+    """Maska trojúhelníků bot stejné úrovně, které oblečení zakrývá (lem vysoké ponožky pod nohavicí).
+
+    Kandidáti z referenčního těla (kandidati_bot), ověření na všech typech jako u těla
+    (viditelne_kandidaty). Maska patří oblečení: tytéž boty se nosí i ke kraťasům a sukni, kde ponožka
+    vidět je.
+    """
+    P_bot = umisti(u_bot.vazba, telo_ref.L0, topo0.troj)[0]
+    P_obl = umisti(u_obl.vazba, telo_ref.L0, topo0.troj)[0]
+    kandidati = kandidati_bot(P_bot, u_bot.troj, P_obl, u_obl.troj)
+    if not kandidati.any():
+        return kandidati
+    sceny = [(umisti(u_bot.vazba, t.L0, topo0.troj)[0], [umisti(u_obl.vazba, t.L0, topo0.troj)[0]])
+             for t in tela_typu]
+    videt = viditelne_kandidaty(sceny, u_bot.troj, [u_obl.troj], [kandidati], PIXEL_OVERENI[uroven], smeru=smeru)
+    return kandidati & ~videt[0]
 
 
 # ------------------------------------------------------------------------ těla a podklady ---
@@ -1362,6 +1548,7 @@ SKORAPKA_ODSTUP = 0.002
 # Nohavice a lem oblečení nejméně 5 mm nad botami včetně vysokých ponožek (shoes06): s 3 mm
 # ponožky u silnějších typů žen místy prosvítaly džíny a legínami.
 ODSTUP_OD_BOT = 0.005
+NAD_LEMEM = 0.04  # kraj boty smí přes nohavici sahat až 4 cm nad nejnižší bod nohavice (zdroj: do 3,2 cm)
 # Oblečení a boty L1 nejméně 3 mm nad tělem L1 (proxy741) každého typu: hrubší proxy vystupuje v bocích,
 # lýtkách a kotnících z látky napasované na L0 a na L1 by tělo prosvítalo (legíny, kraťasy, boty).
 # Hlouběji než 25 mm se neodsouvá (vnitřní vrstvy a záhyby, které vidět nejsou).
@@ -1396,6 +1583,10 @@ class Uroven:
     ostrov: np.ndarray  # (T,) ostrov UV zdroje (−1 bez textury)
     skryti: np.ndarray = None  # (T těla,) bool, maska skrytých trojúhelníků těla stejné úrovně
     skryti_dv: int = 0  # z toho podle deleteVerts
+    skryti_podle_dv: np.ndarray = None  # (T těla,) kandidáti podle deleteVerts (jen v paměti)
+    skryti_kandidati: np.ndarray = None  # (T těla,) kandidáti masky před ověřením na typech (jen v paměti)
+    skryti_vraceno: int = 0  # kandidátů vrácených ověřením na všech typech (over_masky)
+    skryti_bot: np.ndarray = None  # (T bot,) u oblečení: trojúhelníky jeho bot stejné úrovně pod nohavicí
     cast: np.ndarray = None  # (T,) část doplňku
     otoceno: np.ndarray = None  # (T,) bool, trojúhelník otočený lícem ven proti Blenderu (jen v paměti)
 
@@ -1544,6 +1735,34 @@ def odsun_od(polohy, normaly, P_prekazka, troj_prekazka, odstup=ODSTUP_OD_BOT, d
     return polohy + posun[:, None] * normaly, posun
 
 
+def odsun_nad_body(polohy, normaly, troj, puvodni, body, odstup=ODSTUP_OD_BOT, dosah=0.03, nad=NAD_LEMEM,
+                   kol=2):
+    """Zvedne kus nad body překážky, které jím prostupují mezi jeho vrcholy (lem vysoké ponožky v nohavici).
+
+    odsun_od hlídá jen vrcholy kusu; ostrý vrchol lemu ponožky ale může látkou projít uprostřed jejího
+    trojúhelníku. Pro body výš než `nad` nad nejnižším bodem kusu (lem nohavice zůstane), které leží vně
+    kusu nebo méně než `odstup` pod ním (do vzdálenosti `dosah`), posune vrcholy nejbližšího trojúhelníku
+    kusu po jejich normále tak, aby bod ležel `odstup` pod povrchem. Vrcholy se stejným původním vrcholem
+    (`puvodni`, švy UV) dostanou stejný posun. Vrací (nové polohy, celkový posun vrcholů).
+    """
+    celkem = np.zeros(len(polohy))
+    body = body[body[:, 1] > polohy[:, 1].min() + nad]
+    if not len(body):
+        return polohy, celkem
+    for _ in range(kol):
+        t_idx = nejblizsi_trojuhelniky(body, polohy, troj)[0]
+        d = znamenkova_vzdalenost(body, polohy, troj)
+        potreba = np.where((d > -odstup) & (d < dosah), d + odstup, 0.0)
+        if potreba.max() <= 1e-5:
+            break
+        posun_p = np.zeros(puvodni.max() + 1)
+        np.maximum.at(posun_p, puvodni[troj[t_idx]].ravel(), np.repeat(potreba, 3))
+        posun = posun_p[puvodni]
+        polohy = polohy + posun[:, None] * normaly
+        celkem += posun
+    return polohy, celkem
+
+
 def odsun_vazby(u, posun, telo_ref, topo0):
     """Posune vrcholy úrovně o posun (m) podél normály trojúhelníku vazby (kladný ven od těla) a přepočítá
     jejich polohy na referenčním těle. Na každém typu se vrchol posune podél normály jeho trojúhelníku."""
@@ -1564,6 +1783,107 @@ def odsun_od_tel_l1(u, tela_typu, telo_ref, topo0, topo1, odstup=ODSTUP_L1, dosa
             break
         odsun_vazby(u, potreba, telo_ref, topo0)
         celkem += potreba
+    return float(celkem.max())
+
+
+def skupiny_poloh(polohy):
+    """Index skupiny vrcholů se stejnou polohou (vrcholy rozdělené na švech UV) pro každý vrchol."""
+    _, skupina = np.unique(np.round(polohy, 7), axis=0, return_inverse=True)
+    return skupina.reshape(-1)
+
+
+# Vrcholy, středy hran a těžiště trojúhelníku.
+VAHY_BODU_TROJ = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.5, 0.5, 0.0], [0.0, 0.5, 0.5],
+                           [0.5, 0.0, 0.5], [1 / 3, 1 / 3, 1 / 3]])
+
+
+def vahy_mrizky(n):
+    """Barycentrické váhy bodů mřížky (i/n, j/n, k/n), i + j + k = n: (n + 1)(n + 2)/2 bodů."""
+    return np.array([[i / n, j / n, (n - i - j) / n] for i in range(n + 1) for j in range(n + 1 - i)])
+
+
+# Body těla, nad kterými se látka zvedá (odsun_nad_telo): mřížka po šestinách hran (28 bodů). Trojúhelníky
+# proxy L0 mají u kolen hrany přes 10 cm a hřeben těla mezi vrcholy a středy hran prostrčil údolí látky.
+VAHY_ODSUNU = vahy_mrizky(6)
+# Látka nejméně 1 mm nad skrytým tělem každého typu (jako odsun_od_rukou). Větší odstup by odsouval i látku,
+# kterou tělo neprostupuje, a pod lemy by vznikaly škvíry, kterými je kůže vidět (víc vráceného těla).
+ODSTUP_NAD_TELEM = 0.001
+# Látka se na L0 odsune nejvýš o 20 mm: paže silného typu M5 prostupuje rukávem v podpaží až o 15 mm. Na L1 stačí
+# 6 mm (zářez kůže L1 skrz legíny na boku zmizí); větší odsun hrubé látky L1 vystrkuje obrys nad L0
+# (neshoda úrovní) a pod lemy otvírá škvíry, kterými je vidět víc těla.
+MAX_NAD_TELEM = {'L0': 0.02, 'L1': 0.006}
+MAX_NAD_TELEM_BOT = 0.012  # větší odsun bot otvírá škvíru u kotníku a vrací do kreslení víc těla
+KOL_NAD_TELEM = 4
+# U bot se neberou body s normálou těla dolů: chodidlo a spodek boků nohy leží v podrážce a zvenku nejsou
+# vidět; jejich odsun jen rozšiřoval obrys bot L0 proti L1 (neshoda úrovní).
+CHODIDLO_DOLU = 0.0
+
+
+def odsun_nad_telo(u, kandidati, tela_typu, telo_ref, topo0, troj_tela, uroven, odstup=ODSTUP_NAD_TELEM,
+                   dosah=PRUNIK_HLOUBKA, strop=None, dolu=None, kol=KOL_NAD_TELEM, jen_lic=False):
+    """Odsune látku z kandidátů masky těla na všech typech pohlaví, aby jí tělo nikde neprostupovalo.
+
+    Kandidáti (trojúhelníky těla úrovně, které kus na referenčním těle zakrývá) mají na jiném typu vrchol
+    nebo hranu nad látkou (kolena v legínách, boky, podpaží). Ověření masky by takový trojúhelník vrátilo
+    do kreslení a jeho prostrčená část by byla vidět skrz látku. Z bodu `odstup` nad každým bodem
+    VAHY_ODSUNU kandidáta se vrhne paprsek proti normále těla n; když do `odstup` + `dosah` narazí na látku
+    (z kterékoli strany, normála m), látka leží níž než `odstup` nad bodem a chybí jí výška
+    h = odstup·(1 − c) + t·c kolmo k látce, c = |n·m|. Vrcholy zasaženého trojúhelníku se posunou o h ve směru
+    n (posun vazby ve vlastní soustavě trojúhelníku typu). Směr bere normálu těla, ne normálu vazby: látka
+    pod paží navázaná na trup by se po normále trupu zanořila do paže ještě víc. Každý vrchol (a vrcholy se
+    stejnou polohou) dostane posun s největším h přes body a typy, celkem nejvýš `strop` (výchozí
+    MAX_NAD_TELEM úrovně). Bod za lemem
+    rukávu nebo nohavice látku pod sebou nemá a nic neposune. Body s normálou těla y < `dolu` se neberou.
+    S `jen_lic` (boty) se počítá jen zásah líce: oboustranný paprsek z prstů v otvoru boty trefil
+    podrážku zevnitř a odsun ji zvedal do chodidla.
+    Vrací největší posun (m).
+    """
+    if kandidati is None or not kandidati.any():
+        return 0.0
+    if strop is None:
+        strop = MAX_NAD_TELEM[uroven]
+    tt = troj_tela[kandidati]
+    skupina = skupiny_poloh(u.polohy)
+    # uzavřené boty jen zvenku: paprsek, který zasáhne rub (podrážku zevnitř), vychází z bodu uvnitř boty
+    strany = np.zeros(len(u.troj), dtype=bool) if jen_lic else None
+    celkem = np.zeros(len(u.polohy))
+    for _ in range(kol):
+        nej_h = np.zeros(skupina.max() + 1)
+        nej_posun = np.zeros((skupina.max() + 1, 3))
+        for telo in tela_typu:
+            P_t = telo.L0 if uroven == 'L0' else telo.L1
+            N_t = normaly_vrcholu(P_t, troj_tela)
+            body = np.einsum('sk,tkd->tsd', VAHY_ODSUNU, P_t[tt]).reshape(-1, 3)
+            n = np.einsum('sk,tkd->tsd', VAHY_ODSUNU, N_t[tt]).reshape(-1, 3)
+            n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
+            if dolu is not None:
+                body, n = body[n[:, 1] >= dolu], n[n[:, 1] >= dolu]
+            P, _ = umisti(u.vazba, telo.L0, topo0.troj)
+            t, i = vrhni_paprsky(body + odstup * n, -n, P[u.troj[:, 0]], P[u.troj[:, 1]], P[u.troj[:, 2]],
+                                 oboustranne=strany, davka=64)
+            ber = np.nonzero(np.isfinite(t) & (t < odstup + dosah))[0]
+            if not len(ber):
+                continue
+            c = np.abs((n[ber] * ramec(P, u.troj[i[ber]])[5]).sum(axis=1))
+            h = odstup * (1.0 - c) + t[ber] * c
+            # řádky (vrchol látky, h, směr n v soustavě trojúhelníku vazby vrcholu na tomto typu)
+            v = u.troj[i[ber]].ravel()
+            h3, n3 = np.repeat(h, 3), np.repeat(n[ber], 3, axis=0)
+            _, _, _, tv, bv, nv = ramec(telo.L0, topo0.troj[u.vazba.troj[v]])
+            mistni = np.stack([(n3 * tv).sum(axis=1), (n3 * bv).sum(axis=1), (n3 * nv).sum(axis=1)], axis=1)
+            g = skupina[v]
+            poradi = np.lexsort((h3, g))
+            posledni = poradi[np.r_[np.nonzero(g[poradi][1:] != g[poradi][:-1])[0], len(poradi) - 1]]
+            lepsi = h3[posledni] > nej_h[g[posledni]]
+            nej_h[g[posledni[lepsi]]] = h3[posledni[lepsi]]
+            nej_posun[g[posledni[lepsi]]] = h3[posledni[lepsi], None] * mistni[posledni[lepsi]]
+        h = np.minimum(nej_h[skupina], strop - celkem)
+        if h.max() <= 1e-5:
+            break
+        posun = nej_posun[skupina] * (h / np.maximum(nej_h[skupina], 1e-300))[:, None]
+        u.vazba.posun = u.vazba.posun + posun
+        u.polohy, _ = umisti(u.vazba, telo_ref.L0, topo0.troj)
+        celkem += h
     return float(celkem.max())
 
 
@@ -1619,10 +1939,10 @@ def uroven_kusu(z, polozka, uroven, bpy_pole, telo_ref, topo, jmena, presne=None
     Souřadnice UV zůstanou z interpolace Blenderu (průmět na nejbližší bod zdroje převrací trojúhelníky
     v UV řádově častěji); několik převrácených opraví oprav_uv. Trojúhelníky oblečení, bot a očí se nejdřív
     otočí lícem ven (otocit_ven, příznak u.otoceno). presne = [(P_typu, přesné polohy zdroje na typu)]
-    pro výběr trojúhelníku vazby (svaz). prekazka = (P, troj) bot, se kterými se oblečení nosí: nohavice
-    se od nich odsunou (odsun_od), aby jimi neprosvítaly vysoké ponožky. tela_typu (těla typů pohlaví)
-    a topo1 (topologie L1) zapnou u oblečení a bot odsun od těla L1 (odsun_od_tel_l1) a u oblečení odsun
-    od rukou na L0 (odsun_od_rukou).
+    pro výběr trojúhelníku vazby (svaz). prekazka = (P, troj) bot stejné úrovně, se kterými se oblečení nosí:
+    nohavice se od nich odsunou (odsun_od a odsun_nad_body), aby jimi neprosvítaly vysoké ponožky.
+    tela_typu (těla typů pohlaví) a topo1 (topologie L1) zapnou u oblečení a bot odsun od těla L1
+    (odsun_od_tel_l1) a u oblečení odsun od rukou na L0 (odsun_od_rukou).
 
     Skořápka vlasů (L1 a L2) nemá texturu: UV z nejbližších bodů karet přeskakovaly mezi ostrovy a vzorkovaly
     průhledné mezery mezi prameny. Barvu dá paleta jako obálce L2 (ostrov −1, UV 0).
@@ -1647,6 +1967,7 @@ def uroven_kusu(z, polozka, uroven, bpy_pole, telo_ref, topo, jmena, presne=None
     else:
         # skořápka vlasů: jedna skupina bez textury; na L1 se přitáhne ke kartám
         troj_g = troj
+        puvodni = np.arange(len(P))
         t, s, w, d = nejblizsi_trojuhelniky(P, z.polohy, z.troj)
         bary = np.stack([s, w], axis=1)
         if uroven == 'L1':
@@ -1660,6 +1981,7 @@ def uroven_kusu(z, polozka, uroven, bpy_pole, telo_ref, topo, jmena, presne=None
     bary = np.stack([s, w], axis=1)
     if prekazka is not None:
         polohy, _ = odsun_od(polohy, normaly, *prekazka)
+        polohy, _ = odsun_nad_body(polohy, normaly, troj_g, puvodni, prekazka[0])
     W53 = interpoluj(z.W53, z.troj, t, bary)
     cile = None
     if presne is not None:
@@ -1708,10 +2030,29 @@ def uroven_doplnku(jmeno, P, troj, skupina, cast, telo_ref, topo, rig_jmena, tel
     return u
 
 
+# Body trojúhelníku obálky pro hlasování o skupině: VAHY_BODU_TROJ a tři body mezi těžištěm a vrcholy.
+VAHY_HLASU_OBALKY = np.vstack([VAHY_BODU_TROJ, [[2 / 3, 1 / 6, 1 / 6], [1 / 6, 2 / 3, 1 / 6], [1 / 6, 1 / 6, 2 / 3]]])
+
+
+def skupina_obalky(P, troj, P_z, troj_z, skupina_z, vahy=VAHY_HLASU_OBALKY):
+    """Skupina trojúhelníků obálky L2 hlasováním bodů `vahy`: každý bod dá hlas skupině nejbližšího
+    trojúhelníku zdrojů, hlas kůže platí napůl. Vyhraje skupina s nejvíc hlasy. Dlouhý trojúhelník u okraje
+    látky (pas, lem trička) dostane látku, i když na kůži leží jeho těžiště a většina bodů: hrubá obálka
+    stojí u pasu i 5 cm od těla a nejbližší zdroj je tam nejistý. Klíny kůže na látce byly vidět i ze 40 m,
+    o kousek delší látka na hrubé obálce nevadí."""
+    body = np.einsum('sk,tkd->tsd', vahy, P[troj]).reshape(-1, 3)
+    t_g, _, _, _ = nejblizsi_trojuhelniky(body, P_z, troj_z)
+    hlasy = np.zeros((len(troj), len(SKUPINY)))
+    np.add.at(hlasy, (np.repeat(np.arange(len(troj)), len(vahy)), skupina_z[t_g]), 1.0)
+    hlasy[:, SKUPINA['kuze']] *= 0.5
+    return np.argmax(hlasy, axis=1).astype(np.int64)
+
+
 def uroven_obalky(bpy_pole, telo_ref, topo, zdroje_a, jmena):
     """Obálka L2: váhy a skupiny z nejbližšího zdroje v A-póze, přepózování a vazba.
 
-    zdroje_a: [(P_a, troj, W53, skupina trojúhelníků)] (tělo, oblečení, boty) v A-póze.
+    zdroje_a: [(P_a, troj, W53, skupina trojúhelníků)] (tělo, oblečení, boty) v A-póze. Skupinu trojúhelníku
+    určí skupina_obalky.
     """
     P_a = bpy_pole['L2_polohy']
     troj = bpy_pole['L2_troj'].astype(np.int64)
@@ -1723,22 +2064,24 @@ def uroven_obalky(bpy_pole, telo_ref, topo, zdroje_a, jmena):
     t, s, u, _ = nejblizsi_trojuhelniky(P_a, P_z, troj_z)
     bary = np.stack([s, u], axis=1)
     W53 = interpoluj(W_z, troj_z, t, bary)
-    teziste = P_a[troj].mean(axis=1)
-    t_g, _, _, _ = nejblizsi_trojuhelniky(teziste, P_z, troj_z)
     polohy = telo_ref.klid(P_a, W53)
-    return _dokonci(polohy, normaly_vrcholu(polohy, troj), np.zeros((len(polohy), 2)), troj, skupina_z[t_g], W53,
+    return _dokonci(polohy, normaly_vrcholu(polohy, troj), np.zeros((len(polohy), 2)), troj,
+                    skupina_obalky(P_a, troj, P_z, troj_z, skupina_z), W53,
                     np.full(len(polohy), -1, dtype=np.int64), np.zeros((len(polohy), 2)),
                     np.full(len(troj), -1, dtype=np.int64), telo_ref, topo, jmena)
 
 
 def masky_urovne(u, druh, uroven, skryte_hm08, telo_ref, topologie, pohlavi):
-    """Doplní masku skrytých trojúhelníků těla stejné úrovně (jen kusy, které tělo zakrývají)."""
+    """Doplní kandidáty masky skrytých trojúhelníků těla stejné úrovně (jen kusy, které tělo zakrývají).
+
+    Kandidáty z referenčního těla potom ověří over_masky na všech typech pohlaví.
+    """
     if uroven not in MASKY.get(druh, ()):
         return
     topo = topologie[pohlavi, uroven]
     P_telo = telo_ref.L0 if uroven == 'L0' else telo_ref.L1
     maska, dv, _ = maska_skryti(topo.proxy, skryte_hm08, P_telo, topo.troj, u.polohy, u.troj)
-    u.skryti, u.skryti_dv = maska, int(dv.sum())
+    u.skryti, u.skryti_dv, u.skryti_podle_dv, u.skryti_kandidati = maska, int(dv.sum()), dv, maska.copy()
 
 
 def kvantizovane_vahy(W53, jmena):
@@ -1748,7 +2091,8 @@ def kvantizovane_vahy(W53, jmena):
 
 
 def pole_kusu(urovne, jmena, meta):
-    """Pole souboru kus-<jméno>.npz: pro každou úroveň geometrie, váhy, skupiny, vazba a maska."""
+    """Pole souboru kus-<jméno>.npz: pro každou úroveň geometrie, váhy, skupiny, vazba a masky (tělo,
+    u oblečení i jeho boty)."""
     pole = {k: np.array(v) for k, v in meta.items()}
     for uroven, u in sorted(urovne.items()):
         p = f'{uroven}_'
@@ -1762,6 +2106,9 @@ def pole_kusu(urovne, jmena, meta):
         if u.skryti is not None:
             pole[f'{p}skryti'] = bitova_maska(u.skryti)
             pole[f'{p}skryti_pocet'] = np.array(len(u.skryti), dtype=np.int64)
+        if u.skryti_bot is not None:
+            pole[f'{p}skryti_bot'] = bitova_maska(u.skryti_bot)
+            pole[f'{p}skryti_bot_pocet'] = np.array(len(u.skryti_bot), dtype=np.int64)
         if u.cast is not None:
             pole[f'{p}cast'] = u.cast.astype(np.uint8)
     return pole
@@ -1774,14 +2121,16 @@ def kus_z_npz(d):
         p = f'{uroven}_'
         if f'{p}troj' not in d:
             continue
-        skryti = None
+        skryti = skryti_bot = None
         if f'{p}skryti' in d:
             skryti = z_bitove_masky(d[f'{p}skryti'], int(d[f'{p}skryti_pocet']))
+        if f'{p}skryti_bot' in d:
+            skryti_bot = z_bitove_masky(d[f'{p}skryti_bot'], int(d[f'{p}skryti_bot_pocet']))
         urovne[uroven] = Uroven(polohy=d[f'{p}polohy'], normaly=d[f'{p}normaly'], uv=d[f'{p}uv'],
                                 troj=d[f'{p}troj'].astype(np.int64), skupina=d[f'{p}skupina'].astype(np.int64),
                                 W53=None, vazba=vazba_z_npz(d, p), zdroj_troj=d[f'{p}zdroj_troj'].astype(np.int64),
                                 zdroj_bary=d[f'{p}zdroj_bary'], ostrov=d[f'{p}ostrov'].astype(np.int64),
-                                skryti=skryti, cast=d.get(f'{p}cast'))
+                                skryti=skryti, skryti_bot=skryti_bot, cast=d.get(f'{p}cast'))
     return urovne
 
 
@@ -1854,13 +2203,24 @@ def skryte_telo(podoba, uroven, kusy, pocet):
     return skryte
 
 
+def skryte_boty(podoba, uroven, kusy):
+    """Maska trojúhelníků bot podoby, které zakrývá její oblečení (pole bool, bez masky samé False)."""
+    pocet = len(kusy[podoba.boty][uroven].troj)
+    u = kusy[podoba.obleceni].get(uroven)
+    maska = getattr(u, 'skryti_bot', None)  # kus bez masky bot (i sestavený mimo sestav_urovne)
+    if maska is None:
+        return np.zeros(pocet, dtype=bool)
+    return maska
+
+
 def pocty_podoby(podoba, kusy, topologie):
     """Trojúhelníky složené podoby po úrovních včetně telefonu: {úroveň: (celkem, viditelné tělo)}."""
     vysledek = {}
     for uroven in ('L0', 'L1'):
         troj = topologie[podoba.pohlavi, uroven].troj
         telo = int((~skryte_telo(podoba, uroven, kusy, len(troj))).sum())
-        celkem = telo + sum(len(kusy[k][uroven].troj) for k in kusy_podoby(podoba)) + TELEFON_TROJUHELNIKU
+        celkem = (telo + sum(len(kusy[k][uroven].troj) for k in kusy_podoby(podoba)) + TELEFON_TROJUHELNIKU
+                  - int(skryte_boty(podoba, uroven, kusy).sum()))
         vysledek[uroven] = (celkem, telo)
     l2 = [f'obalka-{podoba.obleceni}', podoba.vlasy] + ([podoba.doplnek] if podoba.doplnek else [])
     vysledek['L2'] = (sum(len(kusy[k]['L2'].troj) for k in l2) + TELEFON_TROJUHELNIKU, 0)
@@ -1871,11 +2231,11 @@ def vrstva_kusu(jmeno, druhy):
     return VRSTVA[druhy[jmeno]]
 
 
-def sloz(podoba, uroven, telo, topologie, kusy, druhy):
+def sloz(podoba, uroven, telo, topologie, kusy, druhy, masky=True):
     """Složená postava pro paprskový test: [(P, troj, vrstva, oboustranné)].
 
     Jako materiál ve hře: tělo je jednostranné, kusy na L0 oboustranné (oblečení je jedna vrstva látky
-    a karty vlasů), na L1 a L2 vše jednostranné.
+    a karty vlasů), na L1 a L2 vše jednostranné. S masky=False celé tělo a celé boty (pro metriku děr).
     """
     topo0 = topologie[podoba.pohlavi, 'L0']
     casti = []
@@ -1884,18 +2244,22 @@ def sloz(podoba, uroven, telo, topologie, kusy, druhy):
     else:
         topo = topologie[podoba.pohlavi, uroven]
         P_telo = telo.L0 if uroven == 'L0' else telo.L1
-        skryte = skryte_telo(podoba, uroven, kusy, len(topo.troj))
+        skryte = skryte_telo(podoba, uroven, kusy, len(topo.troj)) if masky else np.zeros(len(topo.troj), bool)
         casti.append((P_telo, topo.troj[~skryte], VRSTVA['telo'], False))
         jmena = kusy_podoby(podoba)
     for k in jmena:
         u = kusy[k][uroven]
         P, _ = umisti(u.vazba, telo.L0, topo0.troj)
-        casti.append((P, u.troj, vrstva_kusu(k, druhy), uroven == 'L0'))
+        troj = u.troj
+        if masky and k == podoba.boty and uroven != 'L2':
+            troj = troj[~skryte_boty(podoba, uroven, kusy)]
+        casti.append((P, troj, vrstva_kusu(k, druhy), uroven == 'L0'))
     return casti
 
 
-def obraz_paprsku(casti, pocatky, smery, vzdalenost=False):
-    """Vrstva prvního zásahu každého paprsku (0 = nic); s vzdalenost=True i vzdálenost zásahu (∞ = nic)."""
+def obraz_paprsku(casti, pocatky, smery, vzdalenost=False, zasahy=False):
+    """Vrstva prvního zásahu každého paprsku (0 = nic); s vzdalenost=True i vzdálenost zásahu (∞ = nic),
+    se zasahy=True navíc index části a trojúhelníku v ní (−1 bez zásahu)."""
     A = np.concatenate([P[t[:, 0]] for P, t, _, _ in casti])
     B = np.concatenate([P[t[:, 1]] for P, t, _, _ in casti])
     C = np.concatenate([P[t[:, 2]] for P, t, _, _ in casti])
@@ -1903,7 +2267,12 @@ def obraz_paprsku(casti, pocatky, smery, vzdalenost=False):
     obe = np.concatenate([np.full(len(t), o) for _, t, _, o in casti])
     t, idx = vrhni_paprsky(pocatky, smery, A, B, C, oboustranne=obe)
     obraz = np.where(idx >= 0, vrstva[np.maximum(idx, 0)], 0)
-    return (obraz, t) if vzdalenost else obraz
+    if not zasahy:
+        return (obraz, t) if vzdalenost else obraz
+    zacatky = np.cumsum([0] + [len(c[1]) for c in casti])
+    cast = np.where(idx >= 0, np.searchsorted(zacatky, idx, side='right') - 1, -1)
+    troj = np.where(idx >= 0, idx - zacatky[np.maximum(cast, 0)], -1)
+    return obraz, t, cast, troj
 
 
 VNEJSI = (VRSTVA['obleceni'], VRSTVA['boty'], VRSTVA['vlasy'], VRSTVA['doplnek'])
@@ -1952,6 +2321,197 @@ def porovnej_urovne(podoba, telo, topologie, kusy, druhy):
         'L2_silueta': float((((l0 > 0) != (l2 > 0)) & zasah02).sum() / max(zasah02.sum(), 1)),
         'L1_neshoda_holeho_tela': float(((hole[0] != hole[1]) & zasah_hole).sum() / max(zasah_hole.sum(), 1)),
     }
+
+
+def _prvni_zasahy(casti, d, x0, y0, pixel, sirka, vyska):
+    """Pravoúhlý pohled ve směru d na složenou postavu: v každém pixelu blízkost prvního zásahu (−∞ nic),
+    index části (−1), trojúhelník a barycentrické souřadnice zásahu a zda kus ukazuje rub (normála
+    trojúhelníku po směru pohledu; tělo nikdy)."""
+    n = sirka * vyska
+    H, cast, troj_z = np.full(n, -np.inf), np.full(n, -1, dtype=np.int64), np.full(n, -1, dtype=np.int64)
+    L1, L2, rub = np.zeros(n), np.zeros(n), np.zeros(n, dtype=bool)
+    for i, (P, troj, v, _) in enumerate(casti):
+        if not len(troj):
+            continue
+        Hc, idc, l1, l2 = nejblizsi_mapa(P, troj, d, x0, y0, pixel, sirka, vyska)
+        blize = Hc > H
+        H[blize], cast[blize], troj_z[blize], L1[blize], L2[blize] = Hc[blize], i, idc[blize], l1[blize], l2[blize]
+        rub[blize] = False if v == VRSTVA['telo'] else (ramec(P, troj[idc[blize]])[5] @ d > 0)
+    return H, cast, troj_z, L1, L2, rub
+
+
+def diry_po_masce(podoba, telo, topologie, kusy, druhy, prah=REZERVA_MASKY, smeru=SMERU_DER, nahoru=NAHORU_OVERENI,
+                  zdola=SMERU_DER_ZDOLA):
+    """Pravoúhlé pohledy na L0 a L1 (smery_koule(smeru) bez strmých pohledů zdola, pixel jako ověření masek,
+    ale jiné směry a jiná mřížka): složení s maskami proti složení bez masek (celé tělo a celé boty).
+
+    Díra: pixel, kde je bez masek první zásah tělo (nebo boty) a s maskami nic, rub kusu (vnitřek rukávu
+    za skrytou kůží; na L0 se rub kreslí a byl by vidět jako tmavý zub, na L1 je to průhled) nebo líc kusu
+    víc než prah (2 cm, rezerva ověření masek) dál. Nepočítá se bod prostrčený kusem, jehož maska ho skrývá
+    (vně kusu nebo nejvýš TESNE_POD pod ním na trojúhelníku, kterým kus prochází, latka_pod: tělo nebo lem
+    ponožky skrz látku, po skrytí je vidět látka u něj; průnik).
+    Pohledy zdola strmější než nahoru (smery_koule(zdola)) ověření masek vynechává (kamera bývá nad chodcem);
+    počítají se zvlášť do 'diry_zdola' a 'pixelu_zdola', aby díry viditelné jen zespodu nezůstaly skryté.
+    Vrací {úroveň: {'diry', 'diry_rub', 'pruniky', 'pixelu_na_telo', 'smeru', 'diry_zdola', 'pixelu_zdola'}}
+    (počty pixelů).
+    """
+    topo0 = topologie[podoba.pohlavi, 'L0']
+    vysledek = {}
+    for uroven in ('L0', 'L1'):
+        s_maskami = sloz(podoba, uroven, telo, topologie, kusy, druhy)
+        bez = sloz(podoba, uroven, telo, topologie, kusy, druhy, masky=False)
+        P_vse = np.concatenate([P[np.unique(t)] for P, t, _, _ in bez if len(t)])
+        pixel = PIXEL_OVERENI[uroven]
+        maskujici = []  # (P kusu, troj kusu, maska těla, maska bot)
+        for k in kusy_podoby(podoba):
+            u = kusy[k][uroven]
+            maska_bot = getattr(u, 'skryti_bot', None)
+            if u.skryti is not None or maska_bot is not None:
+                maskujici.append((umisti(u.vazba, telo.L0, topo0.troj)[0], u.troj, u.skryti, maska_bot))
+        diry = diry_rub = pruniky = na_telo = pouzito = diry_zdola = na_telo_zdola = 0
+        pohledy = ([(d, False) for d in smery_koule(smeru) if d[1] <= nahoru]
+                   + [(d, True) for d in smery_koule(zdola) if d[1] > nahoru])
+        for d, zespodu in pohledy:
+            e1, e2 = baze_kolma(d)
+            x, y = P_vse @ e1, P_vse @ e2
+            x0, y0 = x.min() - pixel, y.min() - pixel
+            sirka = int(math.ceil((x.max() - x0) / pixel)) + 2
+            vyska = int(math.ceil((y.max() - y0) / pixel)) + 2
+            Hb, cb, tb, l1_b, l2_b, _ = _prvni_zasahy(bez, d, x0, y0, pixel, sirka, vyska)
+            Hm, _, _, _, _, rub = _prvni_zasahy(s_maskami, d, x0, y0, pixel, sirka, vyska)
+            vrstva_b = np.array([v for _, _, v, _ in bez])[np.maximum(cb, 0)]
+            zakryvatelne = (cb >= 0) & np.isin(vrstva_b, (VRSTVA['telo'], VRSTVA['boty']))
+            hned, daleko = zakryti_po_skryti(Hb, Hm, rub, prah)
+            hned &= zakryvatelne
+            daleko &= zakryvatelne
+            prunik = np.zeros(len(Hb), dtype=bool)
+            radky = np.nonzero(hned | daleko)[0]
+            if len(radky):
+                na_tele = vrstva_b[radky] == VRSTVA['telo']
+                bod = np.zeros((len(radky), 3))
+                for c in np.unique(cb[radky]):
+                    k = np.nonzero(cb[radky] == c)[0]
+                    P_c, troj_c = bez[c][0], bez[c][1]
+                    tt = troj_c[tb[radky[k]]]
+                    l1, l2 = l1_b[radky[k]][:, None], l2_b[radky[k]][:, None]
+                    bod[k] = (1 - l1 - l2) * P_c[tt[:, 0]] + l1 * P_c[tt[:, 1]] + l2 * P_c[tt[:, 2]]
+                for P_k, troj_k, maska_tela, maska_bot in maskujici:
+                    ji_skryva = np.zeros(len(radky), dtype=bool)
+                    if maska_tela is not None:
+                        ji_skryva |= na_tele & maska_tela[np.where(na_tele, tb[radky], 0)]
+                    if maska_bot is not None:
+                        ji_skryva |= ~na_tele & maska_bot[np.where(~na_tele, tb[radky], 0)]
+                    k = np.nonzero(ji_skryva)[0]
+                    if not len(k):
+                        continue
+                    for c in np.unique(cb[radky[k]]):
+                        kc = k[cb[radky[k]] == c]
+                        troj_u, zpet = np.unique(tb[radky[kc]], return_inverse=True)
+                        pod = latka_pod(bez[c][0], bez[c][1], troj_u, P_k, troj_k)[zpet.ravel()]
+                        vne = znamenkova_vzdalenost(bod[kc], P_k, troj_k) > -TESNE_POD
+                        prunik[radky[kc[pod & vne]]] = True
+            dira = (hned | daleko) & ~prunik
+            if zespodu:
+                diry_zdola += int(dira.sum())
+                na_telo_zdola += int(zakryvatelne.sum())
+                continue
+            diry += int(dira.sum())
+            diry_rub += int((dira & rub).sum())
+            pruniky += int(prunik.sum())
+            na_telo += int(zakryvatelne.sum())
+            pouzito += 1
+        vysledek[uroven] = {'diry': diry, 'diry_rub': diry_rub, 'pruniky': pruniky, 'pixelu_na_telo': na_telo,
+                            'smeru': pouzito, 'diry_zdola': diry_zdola, 'pixelu_zdola': na_telo_zdola}
+    return vysledek
+
+
+ZA_BOTOU = 0.015  # látka do 15 mm za zásahem boty: bota prosvítá látkou
+
+
+def boty_skrz_nohavici(u_obl, u_bot, telo, topo0, uroven, nad=NAD_LEMEM, za=ZA_BOTOU):
+    """Paprsky 1 392 směrů, které nad lemem nohavice (nejnižší bod oblečení + nad) trefí nejdřív botu,
+    ačkoli do `za` za ní leží látka: ponožka nebo bota prosvítá nohavicí. Boty bez trojúhelníků, které
+    oblečení skrývá (skryti_bot). Vrací (počet paprsků, nejvyšší výška zásahu v m)."""
+    pocatky, smery = paprsky_zvenku(telo.vyska)
+    P_o, _ = umisti(u_obl.vazba, telo.L0, topo0.troj)
+    P_b, _ = umisti(u_bot.vazba, telo.L0, topo0.troj)
+    troj_b = u_bot.troj if u_obl.skryti_bot is None else u_bot.troj[~u_obl.skryti_bot]
+    obe = uroven == 'L0'
+    latka = [(P_o, u_obl.troj, VRSTVA['obleceni'], obe)]
+    a, ta = obraz_paprsku(latka + [(P_b, troj_b, VRSTVA['boty'], obe)], pocatky, smery, True)
+    b, tb = obraz_paprsku(latka, pocatky, smery, True)
+    with np.errstate(invalid='ignore'):
+        skrz = (a == VRSTVA['boty']) & (b == VRSTVA['obleceni']) & (tb - ta <= za)
+    vyska = pocatky[:, 1] + smery[:, 1] * np.where(np.isfinite(ta), ta, 0.0)
+    skrz &= vyska > P_o[:, 1].min() + nad
+    return int(skrz.sum()), float(vyska[skrz].max()) if skrz.any() else 0.0
+
+
+ZA_LATKOU = 0.015  # líc látky do 15 mm za tělem: tělo látkou prostupuje (stejná mez jako tělo skrz oblečení)
+PIXEL_PRUNIKU = 0.003
+
+
+def smery_pruniku():
+    """Směry pohledu metriky kůže skrz látku: 8 vodorovných a 4 shora pod 35° (pootočené od os těla)."""
+    smery = []
+    for k in range(8):
+        a = math.radians(22.5 + 45 * k + 7)
+        smery.append((math.sin(a), 0.0, math.cos(a)))
+    for k in range(4):
+        a = math.radians(45 + 90 * k + 7)
+        c, s = math.cos(math.radians(35)), math.sin(math.radians(35))
+        smery.append((c * math.sin(a), -s, c * math.cos(a)))
+    return np.array(smery)
+
+
+def kuze_skrz_latku(u, telo, topologie, pohlavi, uroven, kandidati, za=ZA_LATKOU, pixel=PIXEL_PRUNIKU):
+    """Pixely pravoúhlých pohledů (smery_pruniku), kde je první zásah trojúhelník těla vrácený ověřením
+    masky (kandidát kusu u, který se kreslí), do `za` za ním leží líc kusu a látka je i pod kůží v tom bodě
+    (paprsek z bodu proti normále těla narazí do `za` na líc kusu): kůže prostupuje látkou a je vidět skrz
+    ni (kolena v legínách). Vrácený trojúhelník smí být vidět jen škvírou u lemu, kde pod ním látka není
+    nebo je vidět její rub; tenké místo těla u obrysu (rameno před ramínkem) látku pod kůží nemá. Ostatní
+    kůže se nepočítá: paže visí u trupu blíž než 15 mm a lemy látky leží na kůži. kandidati: maska kusu
+    před ověřením na typech. Vrací (počet pixelů, nejvyšší výška zásahu v m).
+    """
+    topo, topo0 = topologie[pohlavi, uroven], topologie[pohlavi, 'L0']
+    P_t = telo.L0 if uroven == 'L0' else telo.L1
+    viditelne = np.nonzero(~u.skryti)[0]
+    pocitat = kandidati[viditelne]
+    if not pocitat.any():
+        return 0, 0.0
+    P_k, _ = umisti(u.vazba, telo.L0, topo0.troj)
+    N_t = normaly_vrcholu(P_t, topo.troj)
+    A = (P_k[u.troj[:, 0]], P_k[u.troj[:, 1]], P_k[u.troj[:, 2]])
+    jednostranne = np.zeros(len(u.troj), dtype=bool)
+    telo_c = [(P_t, topo.troj[viditelne], VRSTVA['telo'], False)]
+    kus_c = [(P_k, u.troj, VRSTVA['obleceni'], uroven == 'L0')]
+    P_vse = np.concatenate([P_t, P_k])
+    pocet, vyska = 0, 0.0
+    for d in smery_pruniku():
+        e1, e2 = baze_kolma(d)
+        x, y = P_vse @ e1, P_vse @ e2
+        x0, y0 = x.min() - pixel, y.min() - pixel
+        sirka = int(math.ceil((x.max() - x0) / pixel)) + 2
+        vys = int(math.ceil((y.max() - y0) / pixel)) + 2
+        H, cast, tz, l1, l2, _ = _prvni_zasahy(telo_c + kus_c, d, x0, y0, pixel, sirka, vys)
+        Hk, ck, _, _, _, rub = _prvni_zasahy(kus_c, d, x0, y0, pixel, sirka, vys)
+        with np.errstate(invalid='ignore'):
+            skrz = (cast == 0) & (ck == 0) & ~rub & (H - Hk <= za)
+        k = np.nonzero(skrz)[0]
+        k = k[pocitat[tz[k]]]
+        if not len(k):
+            continue
+        tt = topo.troj[viditelne[tz[k]]]
+        w = np.stack([1 - l1[k] - l2[k], l1[k], l2[k]], axis=1)
+        b = np.einsum('pk,pkd->pd', w, P_t[tt])
+        n = np.einsum('pk,pkd->pd', w, N_t[tt])
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
+        t, _ = vrhni_paprsky(b + 1e-4 * n, -n, *A, oboustranne=jednostranne, davka=64)
+        pod = t < za
+        pocet += int(pod.sum())
+        if pod.any():
+            vyska = max(vyska, float(b[pod, 1].max()))
+    return pocet, vyska
 
 
 def kontrola_vazby(z, pack, urovne, tela, topo0):

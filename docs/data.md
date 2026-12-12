@@ -238,16 +238,30 @@ python3 -I tools/postavy_mh/sestav.py urovne --bpy-python CESTA/K/PYTHONU/S/BPY 
 
 Spustí `tools/blender/postavy_mh_urovne.py`. Ten zjednoduší kusy na cíle úrovní, postaví neprůhledné
 skořápky vlasů L1 a L2 a pro každé oblečení s jeho botami vodotěsnou obálku L2 (nejvýš 700 trojúhelníků).
-Výsledky uloží do `bpy-<kus>.npz` s otiskem vstupů; dva běhy dají bajtově stejné soubory. Pak sestav.py
-ověří otisk (zastaralý výsledek Blenderu odmítne), otočí trojúhelníky oblečení, bot a očí lícem ven
-a každou úroveň naváže na trojúhelníky L0 proxy referenčního těla (`p = a + u·e1 + v·e2 + dt·t + db·b
-+ dn·n`). Kšiltovku L2 postaví znovu nad skořápkami vlasů L2. Oblečení a boty L1 odsune nad tělo L1
-všech typů, látku pod rukama stáhne pod ruce a popruhy batohu zvedne nad látku všech oblečení, se kterými
-se batoh nosí. Spočítá bitové masky skrytého těla a kontroly. Zapíše `kus-<kus>.npz` a `kusy-zprava.json`: počty trojúhelníků, převrácené UV, vazbu proti
-přesnému napasování na všech typech, paprsky L1 a L2 proti L0 (neshoda kusů, prosvítání kůže, obrys
-těla), nejhorší podobu, průniky doplňků s vlasy a s oblečením, ruce v kalhotách, tělo skrz oblečení
-a tuhost batohu. Dva běhy druhé fáze dají bajtově stejné soubory. Volba `--bez-blenderu` použije už
-uložené `bpy-*.npz`. Volba `--nahledy` vykreslí v Blenderu náhledy chodců `chodci-*.jpg`: muže a ženy
-zepředu, z boku a zezadu a srovnání L0, L1 a L2 ze 3, 12 a 40 m. Textury ara3d se před dekódováním
-ověří otiskem. Výsledky kontroluje `tests/test_postavy_mh_kusy.py`. Testy s daty a s bpy se bez
-podkladů přeskočí.
+Výsledky uloží do `bpy-<kus>.npz` s otiskem vstupů, textu skriptu a jeho parametrů (verze bpy, odstupy
+skořápek a obálky); dva běhy dají bajtově stejné soubory. Pak sestav.py ověří otisk (výsledek Blenderu ze
+starých vstupů, jiného skriptu nebo jiných parametrů odmítne), otočí trojúhelníky oblečení, bot a očí
+lícem ven a každou úroveň naváže na trojúhelníky L0 proxy referenčního těla
+(`p = a + u·e1 + v·e2 + dt·t + db·b + dn·n`). Kšiltovku L2 postaví znovu nad skořápkami vlasů L2. Nohavice odsune od bot stejné
+úrovně, oblečení a boty L1 nad tělo L1 všech typů, látku pod rukama stáhne pod ruce a popruhy batohu
+zvedne nad látku všech oblečení, se kterými se batoh nosí. Spočítá bitové masky skrytého těla: kandidáty
+určí na referenčním těle (DeleteVerts a těžiště trojúhelníku pod kusem). Látku nad kandidáty odsune
+nejméně 1 mm nad tělo stejné úrovně u všech typů (kolena v legínách, boky, podpaží; nejvýš o 12 mm na L0
+a 6 mm na L1), aby vrácené trojúhelníky neprostupovaly látkou. Kandidáty ověří paprsky ze 128 směrů
+na všech typech pohlaví (od pohledu shora po pohled mírně zespodu, pixel 4 mm na L0 a 12 mm na L1, kde je
+L1 vidět od 12 m). Trojúhelník se vrátí do kreslení (počet `vraceno_overenim` ve zprávě), když by po jeho
+skrytí byla odněkud vidět díra, rub látky (vnitřek rukávu) nebo látka víc než 2 cm za ním. Skrytý zůstane
+jen bod prostrčený látkou, pod kterým látka leží; tělo za okrajem látky (pod lemem rukávu) se za průnik
+nepočítá. Oblečení nese také masku svých bot (`L0_skryti_bot`, `L1_skryti_bot` v `kus-<kus>.npz`): lem
+vysoké ponožky uvnitř nohavice, ověřený stejně. Tytéž boty se nosí i ke kraťasům a sukni, proto maska
+patří oblečení a skládání chodce ji musí použít. Spočítá kontroly. Zapíše `kus-<kus>.npz` a
+`kusy-zprava.json`: počty trojúhelníků, převrácené UV, vazbu proti přesnému napasování na všech typech,
+paprsky L1 a L2 proti L0 (neshoda kusů, prosvítání kůže, obrys těla), nejhorší podobu, díry po maskách
+(pixely 28 pravoúhlých pohledů, kde je bez masek vidět tělo nebo boty a s maskami nic, rub látky nebo
+látka o víc než 2 cm dál; zvlášť 16 pohledů zespodu a počet pixelů uznaných za průnik), kůži skrz látku
+(pixely, kde je vidět vrácený trojúhelník těla a do 15 mm za ním líc látky), boty prosvítající nohavicí (paprsek nad lemem nohavice, který trefí botu a
+látku má do 15 mm za ní), průniky doplňků s vlasy a s oblečením, ruce v kalhotách, tělo skrz oblečení a
+tuhost batohu. Dva běhy druhé fáze dají bajtově stejné soubory. Volba `--bez-blenderu` použije už uložené
+`bpy-*.npz`. Volba `--nahledy` vykreslí v Blenderu náhledy chodců `chodci-*.jpg`: muže a ženy zepředu, z
+boku a zezadu a srovnání L0, L1 a L2 ze 3, 12 a 40 m. Textury ara3d se před dekódováním ověří otiskem.
+Výsledky kontroluje `tests/test_postavy_mh_kusy.py`. Testy s daty a s bpy se bez podkladů přeskočí.

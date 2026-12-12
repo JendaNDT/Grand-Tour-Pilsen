@@ -302,7 +302,7 @@ def _statistika(hodnoty):
 
 
 def zprava_urovne(z, u, uroven):
-    """Počty, převrácené UV, okraje a maska jedné úrovně kusu.
+    """Počty, převrácené UV, okraje a masky (tělo, u oblečení boty) jedné úrovně kusu.
 
     Převrácené UV se počítají u každé úrovně s texturou; bez textury (ostrov −1) jsou obálky L2, doplňky
     a skořápky vlasů L1 a L2.
@@ -320,17 +320,21 @@ def zprava_urovne(z, u, uroven):
         radek['degenerovane_uv'] = int(degenerovane.sum())
     if u.skryti is not None:
         radek['skryte_telo'] = {'celkem': int(u.skryti.sum()), 'podle_deleteverts': u.skryti_dv,
-                                'z': len(u.skryti)}
+                                'vraceno_overenim': u.skryti_vraceno, 'z': len(u.skryti)}
+    if u.skryti_bot is not None:
+        radek['skryte_boty'] = {'celkem': int(u.skryti_bot.sum()), 'z': len(u.skryti_bot)}
     return radek
 
 
-def nacti_bpy(mezi, jmeno, vstupy, popis):
-    """Výsledek Blenderu bpy-<jméno>.npz, ověřený otiskem vstupů (zdroj-*.npz a cíle z plánu)."""
+def nacti_bpy(mezi, jmeno, vstupy, popis, skript=BLENDER_SKRIPT):
+    """Výsledek Blenderu bpy-<jméno>.npz, ověřený otiskem vstupů: zdroj-*.npz, text skriptu Blenderu,
+    cíle z plánu a parametry Blenderu (pole `parametry`, npz.otisk_blenderu)."""
     cesta = Path(mezi) / f'bpy-{jmeno}.npz'
     if not cesta.is_file():
         raise kusy_mh.ChybaKusu(f'Chybí {cesta.name}. Spusťte `sestav.py urovne` bez --bez-blenderu.')
     b = npz.nacti_npz(cesta)
-    if 'vstup' not in b or str(b['vstup']) != npz.otisk_vstupu(vstupy, popis):
+    if ('vstup' not in b or 'parametry' not in b
+            or str(b['vstup']) != npz.otisk_blenderu(vstupy, skript, popis, str(b['parametry']))):
         raise kusy_mh.ChybaKusu(f'{cesta.name} vznikl z jiných vstupů nebo cílů, než jsou teď v {Path(mezi)}. '
                                 'Spusťte `sestav.py urovne` bez --bez-blenderu.')
     return b
@@ -358,7 +362,8 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
     kusy, druhy, zdroje, zprava_kusu = {}, {}, {}, {}
     zacatek = time.time()
     packy_kusu = {}
-    for k in plan['kusy']:
+    # boty před oblečením: nohavice se odsouvají od bot stejné úrovně
+    for k in sorted(plan['kusy'], key=lambda k: (k['druh'] != 'boty', k['jmeno'])):
         jmeno = k['jmeno']
         z = kusy_mh.zdroj_z_npz(npz.nacti_npz(mezi / f'zdroj-{jmeno}.npz'))
         b = nacti_bpy(mezi, jmeno, [mezi / f'zdroj-{jmeno}.npz'], json.dumps(k['cile'], sort_keys=True))
@@ -368,33 +373,57 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
         packy_kusu[jmeno] = pack
         presne = [(t.L0, kusy_mh.presne_napasovani(pack, z.W53, t)) for _, t in sorted(tela.items())
                   if t.pohlavi == z.pohlavi]
-        prekazka = None
-        if z.druh == 'obleceni':
-            boty = kusy_mh.jmeno_kusu(polozky[polozka.boty], z.pohlavi)
-            zb = kusy_mh.zdroj_z_npz(npz.nacti_npz(mezi / f'zdroj-{boty}.npz'))
-            prekazka = (zb.polohy, zb.troj)
+        boty = kusy_mh.jmeno_kusu(polozky[polozka.boty], z.pohlavi) if z.druh == 'obleceni' else None
         urovne = {}
         for uroven in sorted(k['cile']):
+            prekazka = (kusy[boty][uroven].polohy, kusy[boty][uroven].troj) if boty else None
             u = kusy_mh.uroven_kusu(z, polozka, uroven, b, ref, topologie[z.pohlavi, 'L0'], jmena, presne,
                                     prekazka, tela_pohlavi[z.pohlavi], topologie[z.pohlavi, 'L1'])
             kusy_mh.masky_urovne(u, z.druh, uroven, z.skryte_hm08, ref, topologie, z.pohlavi)
+            if z.druh == 'obleceni' or (z.druh == 'boty' and uroven == 'L0'):
+                # látka nad skryté tělo všech typů, aby vrácené trojúhelníky neprostupovaly látkou. Boty L1
+                # ne: kotník L1 v ponožce ze 12 m nerozeznáš a odsun by vrátil do kreslení 15 trojúhelníků
+                boty_l0 = z.druh == 'boty'
+                kusy_mh.odsun_nad_telo(u, u.skryti_kandidati, tela_pohlavi[z.pohlavi], ref,
+                                       topologie[z.pohlavi, 'L0'], topologie[z.pohlavi, uroven].troj, uroven,
+                                       strop=kusy_mh.MAX_NAD_TELEM_BOT if boty_l0 else None,
+                                       dolu=kusy_mh.CHODIDLO_DOLU if boty_l0 else None, jen_lic=boty_l0)
             urovne[uroven] = u
+        kusy[jmeno], druhy[jmeno], zdroje[jmeno] = urovne, z.druh, z
+        vypis(f'{jmeno:22s} ' + ', '.join(f'{u} {len(v.troj)}' for u, v in sorted(urovne.items()))
+              + f' ({time.time() - zacatek:.0f} s)')
+    # Oblečení nese masku svých bot: lem vysoké ponožky pod nohavicí (L0 a L1).
+    for jmeno, z in sorted(zdroje.items()):
+        if z.druh != 'obleceni':
+            continue
+        boty = kusy_mh.jmeno_kusu(polozky[polozky[z.polozka].boty], z.pohlavi)
+        for uroven in ('L0', 'L1'):
+            kusy[jmeno][uroven].skryti_bot = kusy_mh.maska_bot(
+                kusy[jmeno][uroven], kusy[boty][uroven], tela[kusy_mh.REFERENCE[z.pohlavi]],
+                tela_pohlavi[z.pohlavi], topologie[z.pohlavi, 'L0'], uroven)
+    # Kandidáti masek těla z referenčního těla se ověří na všech typech pohlaví.
+    for pohlavi in kusy_mh.POHLAVI:
+        for uroven in ('L0', 'L1'):
+            kusy_mh.over_masky([kusy[j][uroven] for j, z in sorted(zdroje.items())
+                                if z.pohlavi == pohlavi and uroven in kusy[j]],
+                               tela_pohlavi[pohlavi], topologie, pohlavi, uroven)
+    vypis(f'Masky těla a bot ověřené na všech typech ({time.time() - zacatek:.0f} s).')
+    for jmeno, z in sorted(zdroje.items()):
+        urovne = kusy[jmeno]
         meta = {'jmeno': jmeno, 'polozka': z.polozka, 'pohlavi': z.pohlavi, 'druh': z.druh}
         npz.uloz_npz(mezi / f'kus-{jmeno}.npz', kusy_mh.pole_kusu(urovne, jmena, meta))
-        kusy[jmeno], druhy[jmeno], zdroje[jmeno] = urovne, z.druh, z
         zprava_kusu[jmeno] = {'druh': z.druh, 'pohlavi': z.pohlavi, 'polozka': z.polozka,
                               'zdroj_trojuhelniku': len(z.troj),
                               'urovne': {u: zprava_urovne(z, v, u) for u, v in sorted(urovne.items())}}
-        vypis(f'{jmeno:22s} ' + ', '.join(f'{u} {len(v.troj)}' for u, v in sorted(urovne.items()))
-              + f' ({time.time() - zacatek:.0f} s)')
     for o in plan['obalky']:
         jmeno, pohlavi = o['jmeno'], o['pohlavi']
         ref = tela[kusy_mh.REFERENCE[pohlavi]]
         topo0 = topologie[pohlavi, 'L0']
         obl, bot = zdroje[o['obleceni']], zdroje[o['boty']]
-        # tělo jen tam, kde ho oblečení a boty na L0 nezakrývají: jinak by obálka nad tenkou látkou
-        # dostala skupinu kůže
-        viditelne = topo0.troj[~(kusy[o['obleceni']]['L0'].skryti | kusy[o['boty']]['L0'].skryti)]
+        # tělo jen tam, kde ho oblečení a boty na L0 referenčního těla zakrývají (kandidáti masek před
+        # ověřením): jinak by obálka nad tenkou látkou dostala skupinu kůže. Trojúhelníky vrácené ověřením jsou
+        # vidět jen škvírou u lemu nebo z jiného typu; na hrubé obálce by z nich vznikly klíny kůže na látce.
+        viditelne = topo0.troj[~(kusy[o['obleceni']]['L0'].skryti_kandidati | kusy[o['boty']]['L0'].skryti_kandidati)]
         zdroje_a = [(ref.L0_a, viditelne, topo0.W53, np.full(len(viditelne), kusy_mh.SKUPINA['kuze'])),
                     (obl.polohy_a, obl.troj, obl.W53, obl.skupina), (bot.polohy_a, bot.troj, bot.W53, bot.skupina)]
         b = nacti_bpy(mezi, jmeno, [mezi / f'obalka-telo-{pohlavi}.npz', mezi / f'zdroj-{o["obleceni"]}.npz',
@@ -433,6 +462,8 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
                     latky = [kusy[f'obalka-{o}']['L2'] if uroven == 'L2' else kusy[o][uroven] for o in povolene]
                     kusy_mh.odsun_popruhu(u, latky, tela_pohlavi[pohlavi], ref, topo0)
                 kusy_mh.masky_urovne(u, 'doplnek', uroven, np.zeros(0, dtype=np.int64), ref, topologie, pohlavi)
+                if uroven != 'L2':
+                    kusy_mh.over_masky([u], tela_pohlavi[pohlavi], topologie, pohlavi, uroven)
                 urovne[uroven] = u
             meta = {'jmeno': jmeno, 'polozka': p.id, 'pohlavi': pohlavi, 'druh': 'doplnek'}
             npz.uloz_npz(mezi / f'kus-{jmeno}.npz', kusy_mh.pole_kusu(urovne, jmena, meta))
@@ -469,6 +500,39 @@ def kontroly_kusu(packy_kusu, polozky, pravidla, typy, tela, topologie, kusy, dr
         vysledek = kusy_mh.porovnej_urovne(p, tela[p.typ], topologie, kusy, druhy)
         kontroly['paprsky'].append({'podoba': [p.typ] + kusy_mh.kusy_podoby(p), **vysledek})
     vypis(f'Paprsky L0/L1/L2 pro {len(podoby)} podob hotové ({time.time() - zacatek:.0f} s).')
+    kontroly['diry_po_masce'] = []
+    for p in podoby:
+        vysledek = kusy_mh.diry_po_masce(p, tela[p.typ], topologie, kusy, druhy)
+        kontroly['diry_po_masce'].append({'podoba': [p.typ] + kusy_mh.kusy_podoby(p), **vysledek})
+    kontroly['boty_skrz_nohavici'] = {}
+    for jmeno, z in sorted(zdroje.items()):
+        if z.druh != 'obleceni':
+            continue
+        boty = kusy_mh.jmeno_kusu(polozky[polozky[z.polozka].boty], z.pohlavi)
+        radek = {}
+        for typ, telo in sorted(tela.items()):
+            if telo.pohlavi != z.pohlavi:
+                continue
+            for uroven in ('L0', 'L1'):
+                pocet, vyska = kusy_mh.boty_skrz_nohavici(kusy[jmeno][uroven], kusy[boty][uroven], telo,
+                                                          topologie[z.pohlavi, 'L0'], uroven)
+                radek[f'{typ}_{uroven}'] = {'paprsku': pocet, 'nejvyse_m': vyska}
+        kontroly['boty_skrz_nohavici'][jmeno] = radek
+    # kůže vrácená ověřením masky nesmí být vidět skrz látku (oblečení a boty × typ × L0, L1)
+    kontroly['kuze_skrz_latku'] = {}
+    for jmeno, z in sorted(zdroje.items()):
+        if z.druh not in ('obleceni', 'boty'):
+            continue
+        radek = {}
+        for typ, telo in sorted(tela.items()):
+            if telo.pohlavi != z.pohlavi:
+                continue
+            for uroven in ('L0', 'L1'):
+                u = kusy[jmeno][uroven]
+                pocet, vyska = kusy_mh.kuze_skrz_latku(u, telo, topologie, z.pohlavi, uroven, u.skryti_kandidati)
+                radek[f'{typ}_{uroven}'] = {'pixelu': pocet, 'nejvyse_m': vyska}
+        kontroly['kuze_skrz_latku'][jmeno] = radek
+    vypis(f'Díry po masce, boty skrz nohavici a kůže skrz látku hotové ({time.time() - zacatek:.0f} s).')
     nejhorsi = {u: {'trojuhelniku': 0, 'telo': 0, 'podoba': None, 'podoba_telo': None} for u in kusy_mh.UROVNE}
     for p in kusy_mh.vsechny_podoby(polozky, pravidla):
         for uroven, (celkem, telo) in kusy_mh.pocty_podoby(p, kusy, topologie).items():
@@ -658,7 +722,10 @@ def site_postavy(podoba, uroven, typ, telo, topologie, tela_npz, kusy, druhy, po
             site.append((P, u.troj, None, np.tile(prumery(textura), (len(u.troj), 1)), None, False))
         else:
             textura = textura_kusu(polozky[k])
-            site.append((P, u.troj, u.uv[u.troj], None, textura, druh == 'vlasy'))
+            troj = u.troj
+            if k == podoba.boty:
+                troj = troj[~kusy_mh.skryte_boty(podoba, uroven, kusy)]  # lem ponožky pod nohavicí
+            site.append((P, troj, u.uv[troj], None, textura, druh == 'vlasy'))
     return site
 
 

@@ -24,7 +24,10 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
     telefon, pózy i plavání bitově shodné, natočení jezdce na kole liší nejvýš o 1,44e-15 rad.
   - Odchylky: upraven i `shared-bikes.js` (RIDER_ORIGIN, tuning jezdce); úhly póz telefon a ruce
     v bok uložené v tabulce, dokud krok 8 nedodá IK; tabulka má navíc temeno, dvě oči a dlan-1.
-- Krok 4: oblečení, vlasy a úrovně chodců (první část; opravy dvou vad běží, viz Zbývá).
+- Krok 4: oblečení, vlasy a úrovně chodců (commit 8fbdcfc a oprava vad).
+  - Oprava: ponožky shoes06 už neprosvítají nohavicí (0 na 9 oblečení × 6 typů × L0/L1), díry po
+    masce na zátylku zmizely, ověření masek nevrací tělo prostrčené látkou, otisk bpy zahrnuje
+    parametry a text skriptu. Kontrola po opravě skončila po 1. kole; data se znovu ověří v kroku 5.
   - `tools/postavy_mh/kusy.py`: 9 oblečení, 3 boty, 7 účesů a oči napasované na M2/Z2, vazba na
     trojúhelníky L0 proxy (výběr z 96 kandidátů podle nejmenší odchylky na všech typech pohlaví),
     masky skrytého těla (deleteVerts + paprsky), kšiltovka, batoh, telefon, paprskové kontroly.
@@ -58,7 +61,9 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 
 ## Zbývá
 
-- Krok 4 (oblečení, vlasy, úrovně chodců) běží. Kroky 5–11 podle zadání.
+- Krok 5 (hlavní postava) běží: nejdřív náhledy pro autora, potom testy, dvojí sestavení a testy
+  `KusyZDat`/`UrovneZDat` nad opravou kroku 4 (klín L2 sportsuit01, zářez L1, mez těla skrz
+  oblečení 10 vrcholů, medián neshody žen 0,016). Kroky 6–11 podle zadání.
 - Krok 7: tabulku typu z GLB převést na tvar `{ body, dily }` a nastavit `userData.geo` přes
   `characterSkeleton(kostra)`; přidat test kostí `makePedMesh`, `makeFallenMesh` a kola se z ≠ 0.
 - Krok 8: IK pro telefon, ruce v bok a krabici u jiných koster; posun sedla kola podle výšky.

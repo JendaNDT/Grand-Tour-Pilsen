@@ -698,6 +698,217 @@ class UrovneSynteticky(unittest.TestCase):
         kalhoty = valec(0.08, 0.3, 0.9)
         self.assertFalse(kusy.zakryte_presne((a + (e1 + e2) / 3)[ke_stehnu], n_r[ke_stehnu], *kalhoty).any())
 
+    def test_overeni_masky_vrati_trojuhelniky_u_otvoru_na_jinem_typu(self):
+        # předloktí (r = 4 cm) v rukávu od y = 0,3 m; na druhém typu rukáv začíná až v 0,35 m
+        P_ruka, troj_ruka = valec(0.04, 0.0, 0.5, useku=24, pasu=20)
+        rukav = trubka(0.043, 0.3, 0.5)
+        kratsi = trubka(0.043, 0.35, 0.5)
+        y = P_ruka[troj_ruka].mean(axis=1)[:, 1]
+        bok = np.arange(len(troj_ruka)) < 2 * 20 * 24
+        kandidati = bok & (y > 0.2) & (y < 0.475)  # jako deleteVerts sahající pod okraj rukávu
+        jeden, = kusy.viditelne_kandidaty([(P_ruka, [rukav[0]])], troj_ruka, [rukav[1]], [kandidati], 0.004)
+        self.assertTrue(jeden[kandidati & (y < 0.29)].all())  # pod okrajem rukávu je ruka vidět
+        self.assertFalse(jeden[kandidati & (y > 0.33) & (y < 0.45)].any())
+        dva, = kusy.viditelne_kandidaty([(P_ruka, [rukav[0]]), (P_ruka, [kratsi[0]])], troj_ruka,
+                                        [rukav[1]], [kandidati], 0.004)
+        self.assertTrue(dva[kandidati & (y > 0.31) & (y < 0.34)].all())  # vidět jen na druhém typu
+        self.assertFalse(dva[kandidati & (y > 0.38) & (y < 0.45)].any())
+        self.assertFalse(dva[~kandidati].any())
+        # rukáv o 5 mm užší než ruka: tělo prostrčené látkou maska skrývá dál (těsně pod ním je líc látky),
+        # ale ruka pod lemem, která leží vně látky, se vrátí: pod ní žádná látka není a byla by tam díra
+        uzky = trubka(0.035, 0.31, 0.5)  # lem mimo kruh vrcholů ruky (ty jsou po 2,5 cm)
+        prostrcene, = kusy.viditelne_kandidaty([(P_ruka, [uzky[0]])], troj_ruka, [uzky[1]], [kandidati], 0.004)
+        self.assertFalse(prostrcene[kandidati & (y > 0.33) & (y < 0.45)].any())
+        self.assertTrue(prostrcene[kandidati & (y < 0.29)].all())
+
+    def test_overeni_masky_rub_latky_za_telem_nezakryva(self):
+        # rukáv o 5 mm užší než ruka, ale obrácený rubem ven: za kůží je vnitřek látky, skrytí by ukázalo rub
+        P_ruka, troj_ruka = valec(0.04, 0.0, 0.5, useku=24, pasu=20)
+        P_r, t_r = trubka(0.035, 0.3, 0.5)
+        y = P_ruka[troj_ruka].mean(axis=1)[:, 1]
+        kandidati = (np.arange(len(troj_ruka)) < 2 * 20 * 24) & (y > 0.33) & (y < 0.45)
+        lic, = kusy.viditelne_kandidaty([(P_ruka, [P_r])], troj_ruka, [t_r], [kandidati], 0.004)
+        self.assertFalse(lic.any())
+        rub, = kusy.viditelne_kandidaty([(P_ruka, [P_r])], troj_ruka, [t_r[:, ::-1]], [kandidati], 0.004)
+        self.assertTrue(rub[kandidati].all())
+
+    def test_zakryti_po_skryti(self):
+        H = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        Hk = np.array([-np.inf, 0.01, -0.01, -0.01, -0.05, -0.05])
+        rub = np.array([False, False, False, True, False, True])
+        hned, daleko = kusy.zakryti_po_skryti(H, Hk, rub, 0.02)
+        # nic | kus před povrchem | líc 1 cm za | rub 1 cm za | líc 5 cm za | rub 5 cm za
+        self.assertEqual(hned.tolist(), [True, False, False, True, False, True])
+        self.assertEqual(daleko.tolist(), [False, False, False, False, True, False])
+
+    def test_maska_bot_skryje_lem_ponozky_pod_nohavici(self):
+        noha = valec(0.04, 0.0, 0.9, useku=24, pasu=18)
+        topo0 = SimpleNamespace(troj=noha[1], jemny_troj=np.zeros(len(noha[1]), dtype=np.int64))
+        # ponožka r = 4,5 cm s lemem r = 5,4 cm v 0,20–0,24 m, nohavice r = 5,2 cm od 0,08 m: lem jí prostupuje
+        P_p, t_p, _ = spoj(trubka(0.045, 0.02, 0.2, useku=32, pasu=8), trubka(0.054, 0.2, 0.24, useku=32, pasu=2))
+        P_n, t_n = valec(0.052, 0.08, 0.8, useku=41, pasu=24)  # nahoře zavřená (pánev), dole otevřená
+        nohavice = (P_n, np.delete(t_n, np.arange(2 * 24 * 41, len(t_n), 2), axis=0))
+
+        def vazany(P, troj):
+            vazba = kusy.svaz(P, kusy.normaly_vrcholu(P, troj), np.zeros(len(P), dtype=np.int64), noha[0],
+                              noha[1], topo0.jemny_troj)
+            return SimpleNamespace(vazba=vazba, troj=troj, skryti_bot=None)
+
+        u_bot, u_obl = vazany(P_p, t_p), vazany(*nohavice)
+        telo = SimpleNamespace(L0=noha[0], vyska=1.8)
+        tela = [telo, SimpleNamespace(L0=noha[0] * [1.1, 1.0, 1.1], vyska=1.8)]
+        pocet, vyska = kusy.boty_skrz_nohavici(u_obl, u_bot, telo, topo0, 'L0')
+        self.assertGreater(pocet, 0)
+        self.assertGreater(vyska, 0.19)
+        maska = kusy.maska_bot(u_obl, u_bot, telo, tela, topo0, 'L0')
+        y = P_p[t_p].mean(axis=1)[:, 1]
+        self.assertGreater(maska[y > 0.2].mean(), 0.9)  # lem pod nohavicí
+        # ponožka sahající pod lem nohavice (0,08 m) je vidět; pás těsně nad lemem uvnitř nohavice skrýt smí
+        self.assertFalse(maska[P_p[t_p][:, :, 1].min(axis=1) < 0.08].any())
+        u_obl.skryti_bot = maska
+        for t in tela:
+            self.assertEqual(kusy.boty_skrz_nohavici(u_obl, u_bot, t, topo0, 'L0'), (0, 0.0))
+        # kraťasy končící nad ponožkou nic neskryjí
+        kratasy = vazany(*trubka(0.052, 0.45, 0.8, useku=41, pasu=12))
+        self.assertFalse(kusy.maska_bot(kratasy, u_bot, telo, tela, topo0, 'L0').any())
+
+    def test_odsun_nad_body_zvedne_nohavici_nad_lem_ponozky(self):
+        # hrubá nohavice r = 5,2 cm z 8 úseků: mezi vrcholy leží stěna jen 4,8 cm od osy
+        P, troj = trubka(0.052, 0.08, 0.8, useku=8, pasu=18)
+        uhly = 2 * np.pi * (np.arange(8) + 0.5) / 8  # body lemu ponožky uprostřed stěn nohavice
+        lem = np.stack([0.05 * np.sin(uhly), np.full(8, 0.22), 0.05 * np.cos(uhly)], axis=1)
+        pod = lem * [1.0, 0.0, 1.0] + [0.0, 0.1, 0.0]  # u lemu nohavice (do 4 cm nad ním) zůstane
+        self.assertTrue((kusy.znamenkova_vzdalenost(lem, P, troj) > 0).all())  # lem nohavicí prostupuje
+        N = kusy.normaly_vrcholu(P, troj)
+        P2, posun = kusy.odsun_nad_body(P, N, troj, np.arange(len(P)), np.vstack([lem, pod]))
+        self.assertTrue((kusy.znamenkova_vzdalenost(lem, P2, troj) < -0.004).all())
+        self.assertFalse((posun[P[:, 1] < 0.12] > 0).any())
+        self.assertLess(posun.max(), 0.012)
+        # vrcholy se stejným původním vrcholem (šev UV) dostanou stejný posun: tady úseky 0 a 1 každého pásu
+        puvodni = np.arange(len(P))
+        puvodni[1::8] = puvodni[0::8]
+        _, posun_sev = kusy.odsun_nad_body(P, N, troj, puvodni, lem)
+        self.assertGreater(posun_sev.max(), 0.0)
+        self.assertTrue(np.array_equal(posun_sev[0::8], posun_sev[1::8]))
+
+    def test_diry_po_masce(self):
+        P, troj = valec(0.04, 0.0, 0.9, useku=24, pasu=18)
+        topo = SimpleNamespace(troj=troj, jemny_troj=np.zeros(len(troj), dtype=np.int64))
+        topologie = {('muz', 'L0'): topo, ('muz', 'L1'): topo}
+        Pk, tk = trubka(0.043, 0.4, 0.9, useku=41, pasu=20)
+        c, s = np.cos(0.1), np.sin(0.1)
+        Pk = Pk @ np.array([[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]])  # paprsky nemíří přesně na hrany rukávu
+        vazba = kusy.svaz(Pk, kusy.normaly_vrcholu(Pk, tk), np.zeros(len(Pk), dtype=np.int64), P, troj,
+                          topo.jemny_troj)
+        y = P[troj].mean(axis=1)[:, 1]
+        bok = np.arange(len(troj)) < 2 * 18 * 24
+        u = SimpleNamespace(vazba=vazba, troj=tk, skryti=bok & (y > 0.15), skryti_bot=None)
+        podoba = kusy.Podoba(typ='M1', pohlavi='muz', obleceni='o', boty='', vlasy='', oci='')
+        telo = SimpleNamespace(L0=P, L1=P, vyska=1.8)
+        kusy_ = {'o': {'L0': u, 'L1': u}}
+        diry = kusy.diry_po_masce(podoba, telo, topologie, kusy_, {'o': 'obleceni'})
+        self.assertGreater(diry['L0']['diry'], 0)  # maska sahá 25 cm pod okraj rukávu
+        self.assertGreater(diry['L0']['pixelu_na_telo'], diry['L0']['diry'])
+        # pohledy zespodu se počítají zvlášť a díru vidí také
+        self.assertEqual(diry['L0']['smeru'], 28)
+        self.assertGreater(diry['L0']['diry_zdola'], 0)
+        self.assertGreater(diry['L0']['pixelu_zdola'], diry['L0']['diry_zdola'])
+        videt, = kusy.viditelne_kandidaty([(P, [Pk])], troj, [tk], [u.skryti], 0.004)
+        u.skryti = u.skryti & ~videt
+        diry = kusy.diry_po_masce(podoba, telo, topologie, kusy_, {'o': 'obleceni'})
+        # po ověření zbydou nejvýš proužky užší než pixel ověření těsně nad lemem (pohled zdola do mezery)
+        for uroven in ('L0', 'L1'):
+            self.assertLessEqual(diry[uroven]['diry'], UrovneZDat.PODIL_DER[uroven] * diry[uroven]['pixelu_na_telo'])
+
+    def test_odsun_nad_telo_zvedne_latku_nad_koleno_jineho_typu(self):
+        # noha r = 4 cm; druhý typ má v 0,45 m kruh vrcholů kolena o 25 % dál od osy (r = 5 cm). Hrubá nohavice
+        # r = 4,3 cm z 16 úseků od 0,225 m má kruhy vrcholů v 0,425 a 0,475 m a koleno se do ní nepromítne
+        # celé: druhým typem prostupuje o 2,9 mm.
+        P, troj = valec(0.04, 0.0, 0.9, useku=24, pasu=18)
+        koleno = (np.abs(P[:, 1] - 0.45) < 0.01) & (np.linalg.norm(P[:, [0, 2]], axis=1) > 0.01)
+        P2 = P.copy()
+        P2[koleno] *= [1.25, 1.0, 1.25]
+        topo0 = SimpleNamespace(troj=troj, jemny_troj=np.zeros(len(troj), dtype=np.int64))
+        ref, druhy_typ = SimpleNamespace(L0=P), SimpleNamespace(L0=P2)
+        Pk, tk = trubka(0.043, 0.225, 0.825, useku=16, pasu=12)
+        vazba = kusy.svaz(Pk, kusy.normaly_vrcholu(Pk, tk), np.zeros(len(Pk), dtype=np.int64), P, troj,
+                          topo0.jemny_troj)
+        u = SimpleNamespace(vazba=vazba, polohy=Pk.copy(), troj=tk)
+        y = P[troj].mean(axis=1)[:, 1]
+        bok = np.arange(len(troj)) < 2 * 18 * 24
+        kandidati = bok & (y > 0.1) & (y < 0.8)  # i pás pod lemem nohavice (0,10–0,225 m), kde látka není
+        P_typu = kusy.umisti(u.vazba, P2, troj)[0]
+        self.assertGreater(kusy.znamenkova_vzdalenost(P2[koleno], P_typu, tk).max(), 0.0025)  # koleno prostupuje
+        pred = u.vazba.posun[:, 2].copy()
+        posun = kusy.odsun_nad_telo(u, kandidati, [ref, druhy_typ], ref, topo0, troj, 'L0')
+        self.assertGreater(posun, 0.0035)
+        self.assertLessEqual(posun, kusy.MAX_NAD_TELEM['L0'] + 1e-12)
+        dn = u.vazba.posun[:, 2] - pred
+        self.assertFalse((np.abs(dn[(Pk[:, 1] < 0.35) | (Pk[:, 1] > 0.55)]) > 1e-9).any())  # lem a stehno beze změny
+        for typ in (P, P2):
+            Pt = kusy.umisti(u.vazba, typ, troj)[0]
+            vrcholy = np.unique(troj[kandidati & (y > 0.25)])
+            self.assertLess(kusy.znamenkova_vzdalenost(typ[vrcholy], Pt, tk).max(), -0.001 + 1e-6)  # odstup 1 mm
+        np.testing.assert_allclose(u.polohy, kusy.umisti(u.vazba, P, troj)[0])
+        # bez kandidátů se nic nehne
+        u2 = SimpleNamespace(vazba=kusy.svaz(Pk, kusy.normaly_vrcholu(Pk, tk), np.zeros(len(Pk), dtype=np.int64), P,
+                                             troj, topo0.jemny_troj), polohy=Pk.copy(), troj=tk)
+        self.assertEqual(kusy.odsun_nad_telo(u2, np.zeros(len(troj), dtype=bool), [ref, druhy_typ], ref, topo0, troj,
+                                             'L0'), 0.0)
+        # L1 (tělo L1 typu) má nižší strop odsunu
+        self.assertLess(kusy.MAX_NAD_TELEM['L1'], kusy.MAX_NAD_TELEM['L0'])
+        ref.L1, druhy_typ.L1 = P, P2
+        posun = kusy.odsun_nad_telo(u2, kandidati, [ref, druhy_typ], ref, topo0, troj, 'L1', strop=0.002)
+        self.assertAlmostEqual(posun, 0.002)
+
+    def test_skupina_obalky_hlasovanim(self):
+        # zdroje: kůže pro x < 0, látka (kalhoty) pro x > 0, rovina z = 0
+        P_z = np.array([[-1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-1.0, 1.0, 0.0], [1.0, 0.0, 0.0],
+                        [1.0, 1.0, 0.0]])
+        troj_z = np.array([[0, 1, 2], [0, 2, 3], [1, 4, 5], [1, 5, 2]])
+        skupina_z = np.array([kusy.SKUPINA['kuze']] * 2 + [kusy.SKUPINA['kalhoty']] * 2)
+        # dlouhý trojúhelník s těžištěm na kůži (x = −0,03) a většinou plochy nad látkou; malý trojúhelník na kůži
+        P = np.array([[-0.5, 0.5, 0.01], [0.2, 0.2, 0.01], [0.21, 0.8, 0.01], [-0.9, 0.1, 0.0], [-0.8, 0.1, 0.0],
+                      [-0.8, 0.2, 0.0]])
+        troj = np.array([[0, 1, 2], [3, 4, 5]])
+        self.assertLess(P[troj[0]].mean(axis=0)[0], 0.0)
+        g = kusy.skupina_obalky(P, troj, P_z, troj_z, skupina_z)
+        self.assertEqual(g.tolist(), [kusy.SKUPINA['kalhoty'], kusy.SKUPINA['kuze']])
+        # klín u pasu: 6 bodů z 10 na kůži, 4 na látce; hlas kůže platí napůl, vyhraje látka
+        klin = np.array([[-0.3, 0.5, 0.01], [-0.3, 0.6, 0.01], [0.4, 0.55, 0.01]])
+        g = kusy.skupina_obalky(klin, np.array([[0, 1, 2]]), P_z, troj_z, skupina_z)
+        self.assertEqual(g.tolist(), [kusy.SKUPINA['kalhoty']])
+
+    def test_skupiny_poloh_spoji_vrcholy_svu(self):
+        P = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 2.0, 0.0], [1.0, 0.0, 0.0]])
+        g = kusy.skupiny_poloh(P)
+        self.assertEqual(g[0], g[2])
+        self.assertEqual(g[1], g[4])
+        self.assertEqual(len(set(g.tolist())), 3)
+
+    def test_kuze_skrz_latku(self):
+        # Noha r = 4 cm, nohavice 0,2–0,8 m; kandidáti masky 0,15–0,85 m, skryté 0,3–0,7 m (vrácené pásy nad
+        # a pod). V nohavici r = 4,3 cm nic; nohavice r = 3,8 cm vede pod kůží, vrácené pásy jsou vidět skrz ni.
+        # Pás 0,15–0,2 m pod lemem látku pod sebou nemá a nepočítá se.
+        P, troj = valec(0.04, 0.0, 0.9, useku=24, pasu=18)
+        topo = SimpleNamespace(troj=troj, jemny_troj=np.zeros(len(troj), dtype=np.int64))
+        topologie = {('muz', 'L0'): topo}
+        telo = SimpleNamespace(L0=P)
+        vysledky = []
+        for r in (0.043, 0.038):
+            Pk, tk = trubka(r, 0.2, 0.8, useku=41, pasu=20)
+            vazba = kusy.svaz(Pk, kusy.normaly_vrcholu(Pk, tk), np.zeros(len(Pk), dtype=np.int64), P, troj,
+                              topo.jemny_troj)
+            y = P[troj].mean(axis=1)[:, 1]
+            bok = np.arange(len(troj)) < 2 * 18 * 24
+            u = SimpleNamespace(vazba=vazba, troj=tk, skryti=bok & (y > 0.3) & (y < 0.7))
+            vysledky.append(kusy.kuze_skrz_latku(u, telo, topologie, 'muz', 'L0', bok & (y > 0.15) & (y < 0.85)))
+            pod_lemem = bok & (y > 0.15) & (y < 0.2)
+            self.assertEqual(kusy.kuze_skrz_latku(u, telo, topologie, 'muz', 'L0', pod_lemem), (0, 0.0))
+        self.assertEqual(vysledky[0], (0, 0.0))
+        self.assertGreater(vysledky[1][0], 100)
+        self.assertGreater(vysledky[1][1], 0.7)  # i pás nad skrytým místem
+
     def test_odsun_obleceni_nad_hrubsi_telo_l1(self):
         # tělo L0 jemná koule r = 10 cm, tělo L1 hrubá koule s vrcholy o 4 mm dál; látka 3 mm nad L0
         P0, troj0 = koule(0.1, (0.0, 1.0, 0.0), 24, 16)
@@ -820,7 +1031,8 @@ class UrovneSynteticky(unittest.TestCase):
         u = kusy.Uroven(polohy=rng.normal(size=(V, 3)), normaly=rng.normal(size=(V, 3)), uv=rng.random((V, 2)),
                         troj=rng.integers(0, V, (T, 3)), skupina=rng.integers(0, 5, T), W53=rng.random((V, 3)),
                         vazba=vazba, zdroj_troj=rng.integers(-1, 30, V), zdroj_bary=rng.random((V, 2)),
-                        ostrov=np.full(T, -1), skryti=rng.random(21) < 0.5, cast=rng.integers(0, 3, T))
+                        ostrov=np.full(T, -1), skryti=rng.random(21) < 0.5, skryti_bot=rng.random(13) < 0.5,
+                        cast=rng.integers(0, 3, T))
         meta = {'jmeno': 'x', 'polozka': 'x', 'pohlavi': 'muz', 'druh': 'doplnek'}
         with tempfile.TemporaryDirectory() as d:
             cesty = [Path(d) / 'a.npz', Path(d) / 'b.npz']
@@ -831,7 +1043,7 @@ class UrovneSynteticky(unittest.TestCase):
         self.assertEqual(set(obnoveny), {'L1'})
         o = obnoveny['L1']
         for pole in ('polohy', 'normaly', 'uv', 'troj', 'skupina', 'zdroj_troj', 'zdroj_bary', 'ostrov', 'skryti',
-                     'cast'):
+                     'skryti_bot', 'cast'):
             np.testing.assert_array_equal(getattr(o, pole), getattr(u, pole), pole)
         for pole in ('troj', 'bary', 'normala', 'posun'):
             np.testing.assert_array_equal(getattr(o.vazba, pole), getattr(vazba, pole), pole)
@@ -840,20 +1052,42 @@ class UrovneSynteticky(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             mezi = Path(d)
             zdroj = mezi / 'zdroj-x.npz'
+            skript = mezi / 'skript.py'
+            skript.write_text('SKORAPKA = 1\n', encoding='utf-8')
             npz.uloz_npz(zdroj, {'polohy': np.zeros((3, 3))})
+            parametry = '{"bpy": [5, 3, 0], "skorapka": 0.01}'
+
+            def nacti(cile='{"L0": 10}'):
+                return sestav.nacti_bpy(mezi, 'x', [zdroj], cile, skript)
+
+            def uloz(otisk, parametry=parametry):
+                npz.uloz_npz(mezi / 'bpy-x.npz', {'L0_troj': np.zeros((1, 3), dtype=np.int32),
+                                                  'vstup': np.array(otisk), 'parametry': np.array(parametry)})
+
             with self.assertRaises(kusy.ChybaKusu):
-                sestav.nacti_bpy(mezi, 'x', [zdroj], '{"L0": 10}')  # bpy-x.npz chybí
+                nacti()  # bpy-x.npz chybí
             npz.uloz_npz(mezi / 'bpy-x.npz', {'L0_troj': np.zeros((1, 3), dtype=np.int32)})
             with self.assertRaises(kusy.ChybaKusu):
-                sestav.nacti_bpy(mezi, 'x', [zdroj], '{"L0": 10}')  # bez otisku vstupů
-            npz.uloz_npz(mezi / 'bpy-x.npz', {'L0_troj': np.zeros((1, 3), dtype=np.int32),
-                                              'vstup': np.array(npz.otisk_vstupu([zdroj], '{"L0": 10}'))})
-            self.assertIn('L0_troj', sestav.nacti_bpy(mezi, 'x', [zdroj], '{"L0": 10}'))
+                nacti()  # bez otisku vstupů
+            uloz(npz.otisk_vstupu([zdroj], '{"L0": 10}'))
             with self.assertRaises(kusy.ChybaKusu):
-                sestav.nacti_bpy(mezi, 'x', [zdroj], '{"L0": 12}')  # jiné cíle
+                nacti()  # starý otisk bez skriptu a parametrů Blenderu
+            uloz(npz.otisk_blenderu([zdroj], skript, '{"L0": 10}', parametry))
+            self.assertIn('L0_troj', nacti())
+            with self.assertRaises(kusy.ChybaKusu):
+                nacti('{"L0": 12}')  # jiné cíle
+            uloz(npz.otisk_blenderu([zdroj], skript, '{"L0": 10}', parametry), '{"bpy": [5, 3, 0], "skorapka": 0.02}')
+            with self.assertRaises(kusy.ChybaKusu):
+                nacti()  # parametry Blenderu neodpovídají otisku
+            uloz(npz.otisk_blenderu([zdroj], skript, '{"L0": 10}', parametry))
+            skript.write_text('SKORAPKA = 2\n', encoding='utf-8')
+            with self.assertRaises(kusy.ChybaKusu):
+                nacti()  # změněný skript Blenderu
+            skript.write_text('SKORAPKA = 1\n', encoding='utf-8')
+            self.assertIn('L0_troj', nacti())
             npz.uloz_npz(zdroj, {'polohy': np.ones((3, 3))})
             with self.assertRaises(kusy.ChybaKusu):
-                sestav.nacti_bpy(mezi, 'x', [zdroj], '{"L0": 10}')  # změněný zdroj
+                nacti()  # změněný zdroj
 
 
 class SlozeniPodoby(unittest.TestCase):
@@ -973,7 +1207,7 @@ class UrovneZDat(unittest.TestCase):
     """Druhá fáze: Blender dvakrát (bajtová shoda), úrovně v procesu a znovu přes příkazový řádek bez Blenderu
     (bajtová shoda kusů i zprávy), pak úrovně, vazby, masky a kontroly v dočasné složce."""
 
-    # Známé odchylky od mezí zadání (zapsané v protokolu kroku 4). Meze jsou změřené hodnoty s rezervou
+    # Známé odchylky od mezí zadání (zapsané ve stavu etapy docs/codex/stav.md). Meze jsou změřené hodnoty s rezervou
     # asi 5 %, takže test hlídá, aby se nezhoršily; všude jinde platí meze zadání.
     VAZBA_ODCHYLKY = {  # (položka, typ, úroveň): (p95, p99) v mm proti zadání 12 a 16; dlouhé vlasy na zádech
         ('braid01', 'Z1', 'L0'): (13.4, 16.0), ('braid01', 'Z5', 'L0'): (14.2, 16.0),
@@ -981,10 +1215,18 @@ class UrovneZDat(unittest.TestCase):
     PRUNIK_ODCHYLKY = {('long01', 'Z6', 'L0'): 40}  # vrcholů pod 2 mm (38) proti 1,1 × přesné + 20 = 35
     # Neshoda paprsků L1 proti L0 (zadání 1 %): zbytek tvoří obrysy sukní, vlasů a bot mezi dvěma úrovněmi
     # zjednodušení a látka L1 odsunutá 3 mm od těla proxy741; kůže pod látkou (prosvítání) drží 0,5 %.
-    NESHODA_KUSU = {'M': 0.016, 'Z': 0.023}  # max změřeno 1,46 % a 2,14 %
-    NESHODA_KUSU_MEDIAN = {'M': 0.01, 'Z': 0.016}  # medián 0,74 % a 1,50 %
-    NESHODA_CELKEM = {'M': 0.021, 'Z': 0.035}  # i obrys těla proxy741; max 1,96 % a 3,25 %
-    TELO_ODCHYLKA = {'L0': 2500}  # viditelné tělo nejhorší podoby L0 2 445 proti zadání 2 300
+    NESHODA_KUSU = {'M': 0.016, 'Z': 0.023}  # max změřeno 1,36 % a 1,95 %
+    # medián 0,66 % a 1,78 %; u žen od ověření masek víc, protože kůže vrácená u lemů rukávů a v podpaží
+    # se na L0 a L1 kreslí jinak (dřív 1,50 % se skrytými trojúhelníky a dírami v masce)
+    NESHODA_KUSU_MEDIAN = {'M': 0.01, 'Z': 0.018}
+    NESHODA_CELKEM = {'M': 0.021, 'Z': 0.035}  # i obrys těla proxy741; max 1,47 % a 3,01 %
+    # Viditelné tělo nejhorší podoby proti zadání 2 300 a 850: max 2 655 a 987. Ověření masek vrací do kreslení
+    # trojúhelníky, které jsou odněkud vidět bez látky (pod lemy rukávů, v podpaží, rozkroku); jejich skrytí
+    # dělalo díry a tmavé zuby.
+    TELO_ODCHYLKA = {'L0': 2700, 'L1': 1025}
+    # Díry po masce jako podíl pixelů s tělem: změřeno nejvýš 0,0066 % na L0 a 0,068 % na L1 (do 11 a 8 pixelů
+    # z podoby), proužky užší než pixel ověření (4 a 12 mm).
+    PODIL_DER = {'L0': 0.0001, 'L1': 0.001}
 
     @classmethod
     def setUpClass(cls):
@@ -1080,6 +1322,50 @@ class UrovneZDat(unittest.TestCase):
         for uroven, strop in kusy.STROP_TELA.items():
             self.assertLessEqual(n[uroven]['telo'], self.TELO_ODCHYLKA.get(uroven, strop), uroven)
 
+    def test_diry_po_masce(self):
+        # Pixel, kde je bez masek vidět tělo nebo boty, s maskami nesmí ukázat nic, rub látky ani látku o víc
+        # než 2 cm dál (2 cm = rezerva ověření masek). Zbývají jen proužky užší než pixel ověření (4 mm na L0,
+        # 12 mm na L1) těsně nad lemem rukávu a nohavice při pohledu mírně zdola; na L1 (od 12 m) jsou pod
+        # pixelem obrazovky. Mez PODIL_DER je podíl z pixelů s tělem.
+        radky = self.zprava['kontroly']['diry_po_masce']
+        self.assertEqual(len(radky), 24)
+        for r in radky:
+            for uroven in ('L0', 'L1'):
+                with self.subTest(podoba=r['podoba'], uroven=uroven):
+                    v = r[uroven]
+                    self.assertEqual(v['smeru'], 28)
+                    self.assertGreater(v['pixelu_na_telo'], 5000)  # kontrola není prázdná (min 8 345 na L1)
+                    self.assertLessEqual(v['diry'], self.PODIL_DER[uroven] * v['pixelu_na_telo'])
+
+    def test_boty_neprosvitaji_nohavici(self):
+        k = self.zprava['kontroly']['boty_skrz_nohavici']
+        self.assertEqual(len(k), 9)
+        for obleceni, r in k.items():
+            self.assertEqual(len(r), 12, obleceni)  # 6 typů × L0, L1
+            for klic, v in r.items():
+                self.assertEqual(v['paprsku'], 0, f'{obleceni} {klic} ve výšce {v["nejvyse_m"]} m')
+
+    def test_masky_overene_a_maska_bot(self):
+        kusy_zpravy = self.zprava['kusy']
+        for jmeno, k in kusy_zpravy.items():
+            for uroven in ('L0', 'L1'):
+                r = k['urovne'].get(uroven, {})
+                if k['druh'] in ('obleceni', 'boty') or (k['druh'] == 'vlasy' and uroven == 'L1'):
+                    self.assertIn('vraceno_overenim', r['skryte_telo'], f'{jmeno} {uroven}')
+                    self.assertLessEqual(r['skryte_telo']['podle_deleteverts'], r['skryte_telo']['celkem'])
+                if k['druh'] == 'obleceni':
+                    self.assertEqual(r['skryte_boty']['z'], kusy_zpravy[self.boty_k(k)]['urovne'][uroven]
+                                     ['trojuhelniku'])
+        # ponožky shoes06 skryje jen oblečení s dlouhými nohavicemi, ne kraťasy a sukně
+        for obleceni, skryva in (('female_casualsuit01', True), ('female_sportsuit01', True),
+                                 ('female_casualsuit02', False), ('female_elegantsuit01', False)):
+            pocet = kusy_zpravy[obleceni]['urovne']['L0']['skryte_boty']['celkem']
+            self.assertEqual(pocet > 0, skryva, obleceni)
+
+    def boty_k(self, k):
+        boty = self.polozky[self.polozky[k['polozka']].boty]
+        return kusy.jmeno_kusu(boty, k['pohlavi'])
+
     def test_doplnky_bez_pruniku_vlasu(self):
         radky = self.zprava['kontroly']['doplnky_a_vlasy']
         self.assertEqual(set(radky), {'ksiltovka', 'batoh-muz', 'batoh-zena'})
@@ -1110,7 +1396,8 @@ class UrovneZDat(unittest.TestCase):
                 self.assertLessEqual(v['vrcholu_uvnitr'], 6, f'ruce v {obleceni} na {typ}')
         for obleceni, typy in k['telo_skrz_obleceni'].items():
             for typ, v in typy.items():
-                # lemy krátkých rukávů a saka u zápěstí (L0, jednotlivé vrcholy)
+                # lemy krátkých rukávů a saka u zápěstí, ruce u lemu saka a podpaží silných typů (L0, jednotlivé
+                # vrcholy); látku nad kandidáty masky těla všech typů odsouvá odsun_nad_telo
                 self.assertLessEqual(v['nejhlubsi_mm'], 15.0, f'tělo skrz {obleceni} na {typ}')
                 self.assertLessEqual(v['vrcholu'], 10, f'tělo skrz {obleceni} na {typ}')
         self.assertEqual(set(k['tuhost_doplnku']), {'ksiltovka', 'batoh-muz', 'batoh-zena'})
