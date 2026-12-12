@@ -386,14 +386,14 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
             u = kusy_mh.uroven_kusu(z, polozka, uroven, b, ref, topologie[z.pohlavi, 'L0'], jmena, presne,
                                     prekazka, tela_pohlavi[z.pohlavi], topologie[z.pohlavi, 'L1'])
             kusy_mh.masky_urovne(u, z.druh, uroven, z.skryte_hm08, ref, topologie, z.pohlavi)
-            if z.druh == 'obleceni' or (z.druh == 'boty' and uroven == 'L0'):
-                # látka nad skryté tělo všech typů, aby vrácené trojúhelníky neprostupovaly látkou. Boty L1
-                # ne: kotník L1 v ponožce ze 12 m nerozeznáš a odsun by vrátil do kreslení 15 trojúhelníků
-                boty_l0 = z.druh == 'boty'
+            if z.druh in ('obleceni', 'boty') and uroven != 'L2':
+                # látka nad skryté tělo všech typů, aby vrácené trojúhelníky neprostupovaly látkou. Boty i na L1:
+                # hra kreslí L1 i zblízka a kotník L1 (o 6 mm širší než L0) prostupoval ponožkou shoes06 v pruzích
+                jsou_boty = z.druh == 'boty'
                 kusy_mh.odsun_nad_telo(u, u.skryti_kandidati, tela_pohlavi[z.pohlavi], ref,
                                        topologie[z.pohlavi, 'L0'], topologie[z.pohlavi, uroven].troj, uroven,
-                                       strop=kusy_mh.MAX_NAD_TELEM_BOT if boty_l0 else None,
-                                       dolu=kusy_mh.CHODIDLO_DOLU if boty_l0 else None, jen_lic=boty_l0)
+                                       strop=kusy_mh.MAX_NAD_TELEM_BOT if jsou_boty else None,
+                                       dolu=kusy_mh.CHODIDLO_DOLU if jsou_boty else None, jen_lic=jsou_boty)
             if z.druh in ('obleceni', 'boty') and uroven != 'L2':
                 kusy_mh.doorientuj(u, ref, topologie[z.pohlavi, 'L0'])
             urovne[uroven] = u

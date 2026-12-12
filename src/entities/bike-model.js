@@ -2,7 +2,18 @@ import * as THREE from 'three/webgpu';
 import { Parts } from './models.js';
 import { BIKE_RADIUS } from '../physics/bike-motion.js';
 import { TUNING_E137 } from './character-skeleton.js';
-import { ANKLE_Y, CRANK_ARM, CRANK_Z, GRIP_Y, GRIP_Z, RIDER_ORIGIN, SEAT_TOP, SEAT_TUBE } from './bike-geometry.js';
+import {
+  ANKLE_Y,
+  CRANK_ARM,
+  CRANK_Z,
+  GRIP_Y,
+  GRIP_Z,
+  RIDER_ORIGIN,
+  STEERING,
+  STEM,
+  bikeFrame,
+  saddleTop,
+} from './bike-geometry.js';
 
 export { RIDER_ORIGIN };
 
@@ -25,29 +36,13 @@ function tube(shape, from, to, radius, shade) {
   shape.mesh(geometry, shade);
 }
 
-// Rám kola se sedlem vysunutým o saddle metrů podél sedlové trubky (E144); 0 = rám E137.
-function frameGeometry(saddle) {
-  const frame = new Parts();
-  const back = [0, 0.33, -0.56],
-    bottom = [0, 0.31, -0.08],
-    seat = [0, ...SEAT_TOP],
-    head = [0, 0.86, 0.4];
-  for (const [a, b, r] of [
-    [back, bottom, 0.021],
-    [back, seat, 0.022],
-    [bottom, seat, 0.024],
-    [bottom, head, 0.048],
-    [[0, 0.55, -0.195], [0, 0.75, 0.39], 0.031],
-  ])
-    tube(frame, a, b, r, enamel);
-  const dy = saddle * SEAT_TUBE[0],
-    dz = saddle * SEAT_TUBE[1];
-  // vysunutá sedlovka; při zasunutí (saddle < 0, nejvýš o 1 cm) zmizí trubka v sedle
-  if (saddle > 0.003) tube(frame, seat, [0, seat[1] + dy, seat[2] + dz], 0.014, steel);
-  frame.box(0.18, 0.053, 0.245, 0, 0.927 + dy, -0.29 + dz, black);
-  frame.box(0.09, 0.13, 0.31, 0, 0.47, 0.02, black);
-  frame.box(0.16, 0.038, 0.26, 0, 0.69, -0.56, steel);
-  frame.box(0.061, 0.03, 0.028, 0, 0.72, -0.7, color(0xe64d36));
+// Rám kola z dat bikeFrame (bike-geometry.js); saddle = 0 a fitted = false je rám E137.
+function frameGeometry(saddle, fitted = false) {
+  const frame = new Parts(),
+    shades = { enamel, steel, black, red: color(0xe64d36) };
+  const { tubes, boxes } = bikeFrame(saddle, fitted);
+  for (const { from, to, radius, shade } of tubes) tube(frame, [0, ...from], [0, ...to], radius, shades[shade]);
+  for (const { size, center, shade } of boxes) frame.box(...size, 0, ...center, shades[shade]);
   return frame.geometry();
 }
 
@@ -69,7 +64,7 @@ function geometry() {
     tube(crank, [side * 0.08, 0, 0], [side * 0.129, side * 0.14, 0], 0.013, steel);
     crank.box(0.078, 0.028, 0.108, side * 0.166, side * 0.14, 0, black);
   }
-  tube(fork, [0, -0.04, 0.16], [0, 0.31, -0.01], 0.023, steel);
+  tube(fork, [0, ...STEM[0]], [0, ...STEM[1]], 0.023, steel);
   tube(fork, [-0.28, 0.31, -0.01], [0.28, 0.31, -0.01], 0.016, black);
   fork.box(0.055, 0.045, 0.044, 0, 0.044, 0.15, color(0xf4e6ac));
   rack.box(0.09, 1.04, 0.09, 0, 0.52, 0, steel);
@@ -130,7 +125,7 @@ export function makeBikeMesh() {
     front = mesh('wheel'),
     crank = mesh('crank');
   rear.position.set(0, BIKE_RADIUS, -0.56);
-  steering.position.set(0, 0.86, 0.4);
+  steering.position.set(0, ...STEERING);
   front.position.set(0, BIKE_RADIUS - 0.86, 0.16);
   crank.position.set(0, 0.31, -0.08);
   steering.add(mesh('fork'), front);
@@ -140,21 +135,24 @@ export function makeBikeMesh() {
   return model;
 }
 
-// Rámy s vysunutým sedlem podle jezdce, po milimetrech (jezdec je jen hráč, typů těl je 13).
-const saddleFrames = new Map();
+// Rámy podle jezdce po milimetrech posunu sedla (jezdec je jen hráč, typů těl je 13).
+const fittedFrames = new Map();
 
 /**
- * Sedlo kola podle jezdce (E144): saddle = vysunutí sedla podél sedlové trubky v metrech
- * (poseTuning(kostra).ride.saddle). U postav E137 je 0 a kolo má sdílený rám beze změny.
+ * Rám kola podle jezdce (E144): ride = poseTuning(kostra).ride. Postavy E137 (ride.frame 'e137') mají
+ * sdílený rám beze změny; postavy MakeHuman rám se sedlem posunutým o ride.saddle podél sedlové trubky.
+ * Do model.userData.seat zapíše střed horní plochy sedla [y, z].
  */
-export function fitBikeSaddle(model, saddle) {
-  const mm = Math.round(saddle * 1000),
-    solid = model.userData.solid;
-  if (mm === 0) solid.geometry = parts.frame;
+export function fitBikeSaddle(model, ride) {
+  const solid = model.userData.solid,
+    fitted = ride.frame === 'mh',
+    mm = fitted ? Math.round(ride.saddle * 1000) : 0;
+  if (!fitted) solid.geometry = parts.frame;
   else {
-    if (!saddleFrames.has(mm)) saddleFrames.set(mm, frameGeometry(mm / 1000));
-    solid.geometry = saddleFrames.get(mm);
+    if (!fittedFrames.has(mm)) fittedFrames.set(mm, frameGeometry(mm / 1000, true));
+    solid.geometry = fittedFrames.get(mm);
   }
+  model.userData.seat = saddleTop(mm / 1000);
 }
 
 export function makeBikeStationPost() {

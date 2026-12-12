@@ -341,7 +341,7 @@ export class SharedBikes {
     steering.rotation.y = this.steer || 0;
     // jezdec sedí podle své kostry, sedlo je vysunuté podle délky nohou (E144)
     const tuning = p.mesh.userData.geo.tuning;
-    fitBikeSaddle(model, tuning.ride.saddle);
+    fitBikeSaddle(model, tuning.ride);
     this.riderOffset.fromArray(tuning.ride.origin).applyQuaternion(model.quaternion);
     p.mesh.position.copy(model.position).add(this.riderOffset);
     p.mesh.quaternion.copy(model.quaternion);

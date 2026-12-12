@@ -1768,6 +1768,27 @@ def odsun_nad_body(polohy, normaly, troj, puvodni, body, odstup=ODSTUP_OD_BOT, d
     return polohy, celkem
 
 
+def sjednot_vazbu_svu(vazba, puvodni):
+    """Vrcholy rozdělené na švech UV (stejný původní vrchol z Blenderu) dostanou vazbu prvního z nich.
+
+    Kopie vrcholu na švu mají na referenčním těle stejnou polohu, ale každá se navázala zvlášť (jiný ostrov UV,
+    jiný jemný díl, jiný trojúhelník z kandidátů svaz). Na ostatních typech a po odsunech podél normály
+    trojúhelníku vazby se pak rozešly a šev se otevřel: rukáv ženského obleku měl na L1 podél paže škvíru
+    až 4 cm, kterou byla vidět kůže. Se společnou vazbou leží kopie na každém typu v jednom bodě a odsuny
+    (odsun_vazby, odsun_nad_telo, odsun_od_rukou) je posunou stejně. Mění vazbu na místě, vrací počet
+    přenavázaných vrcholů.
+    """
+    puvodni = np.asarray(puvodni, dtype=np.int64)
+    _, prvni, skupina = np.unique(puvodni, return_index=True, return_inverse=True)
+    vzor = prvni[skupina.reshape(-1)]
+    zmeneno = int((vzor != np.arange(len(puvodni))).sum())
+    vazba.troj = vazba.troj[vzor]
+    vazba.bary = vazba.bary[vzor]
+    vazba.posun = vazba.posun[vzor]
+    vazba.normala = vazba.normala[vzor]
+    return zmeneno
+
+
 def odsun_vazby(u, posun, telo_ref, topo0):
     """Posune vrcholy úrovně o posun (m) podél normály trojúhelníku vazby (kladný ven od těla) a přepočítá
     jejich polohy na referenčním těle. Na každém typu se vrchol posune podél normály jeho trojúhelníku."""
@@ -1993,6 +2014,7 @@ def uroven_kusu(z, polozka, uroven, bpy_pole, telo_ref, topo, jmena, presne=None
         posun = polohy - interpoluj(z.polohy, z.troj, t, bary)
         cile = [(P_typu, interpoluj(X, z.troj, t, bary) + posun) for P_typu, X in presne]
     u = _dokonci(polohy, normaly, uv, troj_g, skupina, W53, t, bary, ostrov, telo_ref, topo, jmena, cile=cile)
+    sjednot_vazbu_svu(u.vazba, puvodni)
     u.otoceno = otocit
     if tela_typu and uroven == 'L1' and topo1 is not None and z.druh in ('obleceni', 'boty'):
         odsun_od_tel_l1(u, tela_typu, telo_ref, topo, topo1)

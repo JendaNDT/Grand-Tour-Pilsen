@@ -37,8 +37,19 @@ import {
   idleActivity,
   phaseRate,
 } from '../src/entities/character-pose.js';
-import { RIDER_ORIGIN, poseBikeRider } from '../src/entities/bike-model.js';
-import { CHEST_TILT, HEAD_TILT, SEAT_TUBE } from '../src/entities/bike-geometry.js';
+import { RIDER_ORIGIN, fitBikeSaddle, makeBikeMesh, poseBikeRider } from '../src/entities/bike-model.js';
+import {
+  CHEST_TILT,
+  HEAD_TILT,
+  SADDLE_MAX,
+  SADDLE_MIN,
+  SEAT_BOTTOM,
+  SEAT_TUBE,
+  STEERING,
+  STEM,
+  bikeFrame,
+  saddleTop,
+} from '../src/entities/bike-geometry.js';
 import { apply, dot, eulerFromMatrix, eulerXYZ, leastSquares, sub, unit } from '../src/util/ik.js';
 import { makePedMesh } from '../src/entities/models.js';
 import { Ragdoll, parts as PARTS_E137 } from '../src/physics/ragdoll.js';
@@ -227,19 +238,22 @@ test('prokluz chodidla: chodec ≤ 2 cm, rychlejší chůze a běh jako E137 v m
   }
 });
 
-test('kolo: sedlo podle délky nohou, kyčel na sedle jako u E137, ruce dosáhnou předklonem', () => {
+test('kolo: pánev na sedle, sedlo podle délky nohou, ruce dosáhnou předklonem', () => {
   const e137 = TUNING_E137.ride;
-  const hip0 = [RIDER_ORIGIN[1] + TUNING_E137.bike.hip[0], RIDER_ORIGIN[2] + TUNING_E137.bike.hip[1]];
   for (const typ of TYPES) {
-    const tuning = poseTuning(skeleton(typ)),
+    const kostra = skeleton(typ),
+      tuning = poseTuning(kostra),
       { ride, bike } = tuning;
-    // sedlo se vysune o 0–18 cm (nejmenší typ ho o necelý centimetr zasune)
-    assert.ok(ride.saddle > -0.01 && ride.saddle < 0.18, `${typ}: sedlo ${ride.saddle}`);
-    // kyčel leží nad sedlem tam, kde u E137, posunutá o vysunutí sedla podél sedlové trubky
-    const hip = [ride.origin[1] + bike.hip[0], ride.origin[2] + bike.hip[1]];
-    assert.ok(Math.abs(hip[0] - (hip0[0] + ride.saddle * SEAT_TUBE[0])) < 1e-12);
-    assert.ok(Math.abs(hip[1] - (hip0[1] + ride.saddle * SEAT_TUBE[1])) < 1e-12);
-    // delší nohy = výš sedlo; předklon 0,58–0,95 rad, hlava ho vyrovná
+    assert.equal(ride.frame, 'mh');
+    // sedlo se posune podél sedlové trubky v mezích rámu (bez oříznutí na mez)
+    assert.ok(ride.saddle > SADDLE_MIN && ride.saddle < SADDLE_MAX, `${typ}: sedlo ${ride.saddle}`);
+    // spodek kvádru pánve je 0–3 cm nad horní plochou sedla, kyčel nad středem sedla
+    const [seatY, seatZ] = saddleTop(ride.saddle),
+      pelvis = kostra.dily.panev;
+    const above = ride.origin[1] + pelvis.stred[1] - pelvis.kvadr[1] / 2 - seatY;
+    assert.ok(above >= 0 && above <= 0.03, `${typ}: pánev ${above.toFixed(3)} m nad sedlem`);
+    assert.ok(Math.abs(ride.origin[2] + bike.hip[1] - seatZ) < 1e-12);
+    // předklon 0,58–0,95 rad, hlava ho vyrovná
     assert.ok(ride.tilt > e137.tilt && ride.tilt < 0.95, `${typ}: předklon ${ride.tilt}`);
     assert.ok(Math.abs(ride.head + ride.tilt - (e137.head + e137.tilt)) < 1e-12);
     // v dolní úvrati je noha natažená na stejný díl délky jako u E137 (ne propnutá)
@@ -252,6 +266,76 @@ test('kolo: sedlo podle délky nohou, kyčel na sedle jako u E137, ruce dosáhno
   // nejmenší typ má sedlo nejníž, největší nejvýš
   const saddle = (typ) => poseTuning(skeleton(typ)).ride.saddle;
   assert.ok(saddle('Z5') < saddle('Z6') && saddle('Z6') < saddle('M6'));
+});
+
+test('kolo: rám po fitBikeSaddle drží tvar kola, rám E137 beze změny', () => {
+  // rám E137: čísla z bike-model.js před E144 a sdílená geometrie pro jezdce E137
+  const e137 = bikeFrame(0);
+  assert.deepEqual(
+    e137.tubes.map((t) => [t.from, t.to, t.radius]),
+    [
+      [[0.33, -0.56], [0.31, -0.08], 0.021],
+      [[0.33, -0.56], [0.92, -0.29], 0.022],
+      [[0.31, -0.08], [0.92, -0.29], 0.024],
+      [[0.31, -0.08], [0.86, 0.4], 0.048],
+      [[0.55, -0.195], [0.75, 0.39], 0.031],
+    ],
+  );
+  assert.deepEqual(e137.boxes[0], { size: [0.18, 0.053, 0.245], center: [0.927, -0.29], shade: 'black' });
+  assert.equal(TUNING_E137.ride.frame, 'e137');
+  const shared = makeBikeMesh();
+  const bike = makeBikeMesh();
+  fitBikeSaddle(bike, poseTuning(skeleton('M6')).ride);
+  assert.notEqual(bike.userData.solid.geometry, shared.userData.solid.geometry);
+  fitBikeSaddle(bike, TUNING_E137.ride);
+  assert.equal(bike.userData.solid.geometry, shared.userData.solid.geometry);
+  assert.deepEqual(bike.userData.seat, [0.9535, -0.29]);
+
+  const length = (t) => Math.hypot(t.to[0] - t.from[0], t.to[1] - t.from[1]);
+  // vzdálenost bodu p od úsečky a–b v rovině y–z
+  const offSegment = (p, a, b) => {
+    const d = [b[0] - a[0], b[1] - a[1]],
+      t = Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)));
+    return Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1]);
+  };
+  const stem = STEM.map(([y, z]) => [STEERING[0] + y, STEERING[1] + z]);
+  for (const typ of TYPES) {
+    const { ride } = poseTuning(skeleton(typ));
+    fitBikeSaddle(bike, ride);
+    const mm = Math.round(ride.saddle * 1000) / 1000;
+    assert.deepEqual(bike.userData.seat, saddleTop(mm));
+    const { tubes, boxes } = bikeFrame(mm, true);
+    const [chain, stay, seatTube, down, top] = tubes,
+      post = tubes[5],
+      seat = boxes[0];
+    // sedlo leží nad středovým složením ve směru sedlové trubky a sedlová trubka míří k sedlu
+    const rel = [seat.center[0] - SEAT_BOTTOM[0], seat.center[1] - SEAT_BOTTOM[1]];
+    assert.ok(rel[0] * SEAT_TUBE[0] + rel[1] * SEAT_TUBE[1] > 0.45, `${typ}: sedlo nad šlapáním`);
+    assert.ok(Math.abs(rel[0] * SEAT_TUBE[1] - rel[1] * SEAT_TUBE[0]) < 0.01, `${typ}: sedlo mimo osu trubky`);
+    assert.ok(seat.center[0] > 0.8 && seat.center[0] < 1.15, `${typ}: výška sedla ${seat.center[0]}`);
+    assert.deepEqual(seatTube.from, [...SEAT_BOTTOM]);
+    assert.deepEqual(stay.to, seatTube.to);
+    // sedlovka jen při vysunutí, nejvýš SADDLE_MAX, pokračuje ve směru sedlové trubky ke spodku sedla
+    if (mm > 0.003) {
+      assert.ok(post && post.shade === 'steel' && Math.abs(length(post) - mm) < 1e-9);
+      assert.ok(post.to[0] - seat.center[0] < 0.01 && seat.center[0] - post.to[0] < 0.03);
+    } else assert.equal(tubes.length, 5, `${typ}: sedlovka při zasunutém sedle`);
+    // sedlová trubka končí nad napojením horní trubky, žádný díl se neprodlouží mimo rozumné meze
+    assert.ok(seatTube.to[0] > top.from[0] + 0.15, `${typ}: sedlová trubka ${seatTube.to[0]}`);
+    // (zadní trojúhelník se zkrátí nejvýš o pětinu, spodní a horní trubka se prodlouží jen k představci)
+    e137.tubes.forEach((old, i) => {
+      const ratio = length(tubes[i]) / length(old),
+        [lo, hi] = i < 3 ? [0.8, 1.2] : [1, 1.35];
+      assert.ok(ratio >= lo && ratio <= hi, `${typ}: trubka ${i} ${ratio.toFixed(2)}× délky E137`);
+    });
+    for (const t of tubes)
+      for (const [y, z] of [t.from, t.to])
+        assert.ok(y > 0.25 && y < 1.2 && z > -0.6 && z < 0.6, `${typ}: konec trubky ${y}, ${z} mimo kolo`);
+    // spodní a horní trubka dosáhnou na představec (rám E137 končí 14 cm za ním)
+    for (const t of [down, top]) assert.ok(offSegment(t.to, ...stem) < 0.015, `${typ}: trubka mimo představec`);
+    assert.ok(offSegment(e137.tubes[3].to, ...stem) > 0.1);
+    assert.deepEqual(chain, { ...e137.tubes[0] });
+  }
 });
 
 test('krabice pizzy: 0–6 cm před břichem každého typu v každém oblečení, E137 beze změny', () => {

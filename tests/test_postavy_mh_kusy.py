@@ -927,6 +927,24 @@ class UrovneSynteticky(unittest.TestCase):
         self.assertEqual(g[1], g[4])
         self.assertEqual(len(set(g.tolist())), 3)
 
+    def test_kopie_vrcholu_na_svu_maji_spolecnou_vazbu(self):
+        # Bod na hraně dvou trojúhelníků koule r = 10 cm dvakrát (šev UV): každá kopie se naváže jinam
+        # (jiný jemný díl). Na zvětšeném a posunutém těle by se rozešly; se společnou vazbou leží v jednom bodě.
+        P, troj = koule(0.1, (0.0, 1.0, 0.0), 12, 8)
+        jemny_troj = (np.arange(len(troj)) % 2).astype(np.int64)
+        a, b = troj[40][:2]
+        bod = np.array([0.0, 1.0, 0.0]) + ((P[a] + P[b]) / 2 - np.array([0.0, 1.0, 0.0])) * 1.3
+        body = np.array([bod, bod, bod + 0.01])
+        n = (body - np.array([0.0, 1.0, 0.0])) / np.linalg.norm(body - np.array([0.0, 1.0, 0.0]), axis=1)[:, None]
+        vazba = kusy.svaz(body, n, np.array([0, 1, 0]), P, troj, jemny_troj)
+        self.assertNotEqual(vazba.troj[0], vazba.troj[1])
+        P2 = P + (P - np.array([0.0, 1.0, 0.0])) * np.array([0.5, -0.4, 0.3]) * (P[:, :1] > 0)
+        rozestup = lambda v: np.linalg.norm(np.subtract(*kusy.umisti(v, P2, troj)[0][:2]))  # noqa: E731
+        self.assertGreater(rozestup(vazba), 1e-3)
+        self.assertEqual(kusy.sjednot_vazbu_svu(vazba, np.array([7, 7, 8])), 1)
+        self.assertEqual(rozestup(vazba), 0.0)
+        np.testing.assert_allclose(kusy.umisti(vazba, P, troj)[0], body, atol=1e-12)
+
     def test_kuze_skrz_latku(self):
         # Noha r = 4 cm, nohavice 0,2–0,8 m; kandidáti masky 0,15–0,85 m, skryté 0,3–0,7 m (vrácené pásy nad
         # a pod). V nohavici r = 4,3 cm nic; nohavice r = 3,8 cm vede pod kůží, vrácené pásy jsou vidět skrz ni.
@@ -1268,7 +1286,10 @@ class UrovneZDat(unittest.TestCase):
     PRUNIK_ODCHYLKY = {('long01', 'Z6', 'L0'): 40}  # vrcholů pod 2 mm (38) proti 1,1 × přesné + 20 = 35
     # Neshoda paprsků L1 proti L0 (zadání 1 %): zbytek tvoří obrysy sukní, vlasů a bot mezi dvěma úrovněmi
     # zjednodušení a látka L1 odsunutá 3 mm od těla proxy741; kůže pod látkou (prosvítání) drží 0,5 %.
-    NESHODA_KUSU = {'M': 0.016, 'Z': 0.023}  # max změřeno 1,36 % a 1,95 %
+    # Po opravě L1 (boty L1 odsunuté nad kotník a chodidlo těla L1, aby jimi neprosvítala kůže) je bota shoes04
+    # na L1 až o 12 mm širší než na L0: muži v obleku elegantsuit01 1,65 % a 1,90 % (dřív 1,38 %), kůže místo
+    # kusu přitom klesla nebo zůstala (0,18 → 0,09 %). Užší obrys bot by vrátil prosvítání kůže u kotníku.
+    NESHODA_KUSU = {'M': 0.02, 'Z': 0.023}  # max změřeno 1,90 % a 2,10 %
     # medián 0,70 % a 1,59 % (krok 5, po opravě masek a ponožek); u žen víc, protože kůže vrácená u lemů
     # rukávů a v podpaží se na L0 a L1 kreslí jinak
     NESHODA_KUSU_MEDIAN = {'M': 0.01, 'Z': 0.016}

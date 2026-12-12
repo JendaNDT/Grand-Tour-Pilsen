@@ -22,11 +22,8 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
   - Telefon: `mhSkeleton` nese `telefon: { stred, osy }` (soustava dlaně z kusy.py); IK pravé paže na
     bod 0,30 m před očima a 0,18 m pod nimi, kost telefonu natočená displejem k očím, horní hranou od nich.
   - Ruce v bok: zápěstí do pasu 2 cm vně kvádru pánve a 2 cm před osu pasu (`akimboTarget`).
-  - Kolo: `bike-geometry.js` (čísla kola bez three.js). Ohyb v rovině y–z s průměty článků a jejich
-    sklonem v klidu; sedlo se vysune podél sedlové trubky, aby noha v dolní úvrati byla natažená
-    jako u E137 (hrdina +12,3 cm, M6 +17,1, Z5 −0,6); předklon hrudníku tak, aby ruce dosáhly jako
-    u E137 (0,75–0,90 rad místo 0,58), hlava ho vyrovná. Rám s vysunutým sedlem (`fitBikeSaddle`,
-    po mm) jen pro kolo hráče, stejný počet volání; u E137 sdílený rám beze změny.
+  - Kolo: `bike-geometry.js` (čísla kola bez three.js). Ohyb v rovině y–z s průměty článků; předklon
+    hrudníku, aby ruce dosáhly jako u E137 (0,68–0,83 rad místo 0,58), hlava ho vyrovná. Sedlo a rám: viz oprava.
   - Pizza: u tabulek bez `pozy` je zadní stěna krabice 3 cm před přední stěnou kvádru pánve/hrudníku.
   - Ragdoll: zvoleno **vypnutí srážek** dvojic, jejichž kvádry se v klidu překrývají nebo jsou blíž
     než 5 mm (`restContacts`: předloktí–stehno 2–18 mm u všech typů, u Z3 a M5 i předloktí–pánev),
@@ -47,15 +44,41 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
     hlídá typ ≤ E137 × délka kroku + 2 cm (typy 3,0–3,1 cm při 1,7 m/s). Výrazný předklon na kole u vysokých typů. Krabice pizzy není v rukou (ani u E137, ruce
     visí); telefon je u brady, protože cíl je 18 cm pod očima.
 
+- Oprava po kroku 8 (necommitováno): dvě vady ze snímků `poza-kolo.jpg` a `poza-telefon-bok.jpg`.
+  - **Kolo** – příčina: `rideFit` dával kyčel MakeHuman do výšky kyčle E137 (0,9 cm pod vrchem sedla), ale
+    kvádr pánve MH sahá 9–10 cm pod kloub, takže pánev zapadla do sedla (sedlo a sedlovka nebyly vidět, jezdec
+    „visel“ nad zadní stavbou), a sedlo se vysouvalo o +12 cm. Černý kvádr u šlapek je baterie E137, silná
+    trubka je spodní trubka E137, která končí 14 cm za představcem. Oprava: pánev 1 cm nad vrchem sedla,
+    vysunutí sedla jen podél sedlové trubky v mezích −15…+20 cm (typy −10,7…+6,3 cm, hrdina +1,9), zbytek
+    dorovná ohyb nohy; rám MH (`bikeFrame(saddle, true)`) má při zasunutí kratší sedlovou trubku, ocelovou
+    sedlovku nad ní a spodní a horní trubku dotaženou k představci. `ride.frame` = `'e137'`/`'mh'`; rám E137
+    (výchozí hra) je sdílená geometrie se stejným otiskem jako dřív. Zápěstí a kotník dál 0,00 cm od cíle.
+  - **L1** – vada v datech, ne ve skládání (Node = Python). `uroven_kusu` dělí síť podle UV a kopie vrcholu
+    na švu se navázaly na tělo každá zvlášť; na jiném typu (i odsunem L1) se rozešly, rukáv ženského obleku
+    měl na L1 škvíru až 4 cm. Boty L1 se neodsouvaly nad kotník L1 (o 6 mm širší než L0) → pruhy u ponožky.
+    Oprava: `kusy.sjednot_vazbu_svu` (kopie dostanou vazbu první) a `odsun_nad_telo` i pro boty L1.
+  - Testy: `tests/postavy-mh-l1.test.js` (švy na všech typech < 0,1 mm; paprsky L0 proti L1 u 40 podob),
+    2 nové testy kola v `character-poses-mh.test.js`, Python `test_kopie_vrcholu_na_svu_maji_spolecnou_vazbu`.
+    Změněná očekávání: e2e kolo hlídá pánev 0–3 cm nad sedlem a `frame` `'mh'` místo vysunutí sedla > 10 cm
+    (to bylo příčinou vady); Python `NESHODA_KUSU` mužů 1,6 → 2,0 % (bota shoes04 L1 po odsunu nad tělo L1
+    až o 12 mm širší než L0, obrys u M3 a M5 v obleku 1,90 a 1,65 %; kůže místo kusu klesla).
+  - Data: `kusy` → `urovne --bez-blenderu` → `hrdina --bez-blenderu` → `kandidat` → `prevzit --prevzit`; změnil se
+    jen `postavy-mh.glb` (stejná velikost 2 197 720 B), atlas shodný, `vzorky_hry.py` obnovil zlaté vzorky.
+    Kůže místo látky na L1 (8 azimutů): ženský oblek 1,05–1,23 % → 0,17–0,25 %, u kotníku 465–625 → 35–94 paprsků.
+  - Odchylky: zaparkovaná kola mají i v realistickém režimu rám E137 (rám MH dostane až kolo hráče);
+    spodní trubka E137 dál končí za představcem (výchozí hra se nemění); na L1 zbývá tělo nad rukávem
+    o 0,4–1,8 mm (tenký proužek u Z2 na paži, tečky u výstřihu, lemu halenky a horního okraje ponožky
+    na snímku) a lemy L1 končí jinde než L0 (0,05–0,52 % paprsků). Návrh: odsun L1 nad tělo i u trojúhelníků
+    těla sousedících s maskou.
+
 ## Zbývá
 
 - Krok 9: materiál atlasu (barva = atlas × vrchol × 2, alfa jen vlasy L0, `composeMh(..., { atlas: true })`
-  pro oči), sRGB barvy vrcholů dekódovat v uzlu materiálu; bílé skvrny na nohou a rukávech
-  ženy s tmavou pletí (snímek `poza-telefon-bok.jpg`) prověřit s atlasem.
+  pro oči), sRGB barvy vrcholů dekódovat v uzlu materiálu.
 - Krok 10: L0 a L2 ve hře (dnes všichni L1), složení L1/L2 při instalaci; případně předpočítat
   `poseTuning` všech typů při instalaci modelu (dnes 4–11 ms při prvním chodci daného typu).
 - Krok 11: celá sada `npm run test:e2e`; na GitHubu se při push spouští jen `rychle`, `prohlizec` až u PR.
-- Krok 4: škvíra ponožky shoes06, kůže v podpaží saka M5, průnik ruky měřit proti kalhotám.
+- Krok 4: kůže v podpaží saka M5, průnik ruky měřit proti kalhotám.
 
 ## Otevřené otázky
 
@@ -70,3 +93,6 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
   Prohlížeč (`CI=1`, Chromium s WebGPU, 44,6 min): postavy-mh-pozy 4/4, postavy-mh, character-motion,
   pedestrians, bike, water, taxi, pizza, otisk-simulace a character: 43 OK, 1 přeskočený (podmíněný
   `test.skip` v pizza.spec.js), očekávání beze změny. `npm run test:python` nespuštěn (tools/ beze změny).
+- Oprava po kroku 8: `npm test` 1 015 OK, lint, format:check, code_metrics (79/29), build OK,
+  `npm run test:python` 302 OK (11 přeskočených pomalých nebo bez kandidáta). Prohlížeč (`CI=1`, 17,7 min):
+  postavy-mh-pozy, postavy-mh, bike, character-motion 15/15; snímky `poza-*.jpg` obnoveny.

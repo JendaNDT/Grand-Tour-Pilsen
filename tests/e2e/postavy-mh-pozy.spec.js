@@ -102,16 +102,28 @@ test(
         const pedal = [0.37 + s * 0.14 * Math.cos(bikes.crank), -0.08 + s * 0.14 * Math.sin(bikes.crank)];
         ankle = Math.max(ankle, Math.hypot(a.y - pedal[0], a.z - pedal[1]));
       }
-      const solid = model.userData.solid.geometry;
-      solid.computeBoundingBox();
-      const hip = onBike('stehno1', 'kycel1', 'kycel1');
+      // spodek kvádru pánve jezdce nad horní plochou sedla (model.userData.seat od fitBikeSaddle)
+      const pelvis = geo.kostra.dily.panev,
+        bottom = model.worldToLocal(
+          bones
+            .get('panev')
+            .localToWorld(
+              new V(
+                pelvis.stred[0] - k.panev[0],
+                pelvis.stred[1] - pelvis.kvadr[1] / 2 - k.panev[1],
+                pelvis.stred[2] - k.panev[2],
+              ),
+            ),
+        );
       return {
         mode: g.mode,
         wrist,
         ankle,
         saddle: geo.tuning.ride.saddle,
-        seatTop: solid.boundingBox.max.y,
-        hipAboveSeat: hip.y - solid.boundingBox.max.y,
+        frame: geo.tuning.ride.frame,
+        seatTop: model.userData.seat[0],
+        pelvisAboveSeat: bottom.y - model.userData.seat[0],
+        pelvisBehindSeat: bottom.z - model.userData.seat[1],
         x: model.position.x,
         y: model.position.y,
         z: model.position.z,
@@ -121,10 +133,14 @@ test(
     expect(ride.mode).toBe('bike');
     expect(ride.wrist).toBeLessThanOrEqual(0.02);
     expect(ride.ankle).toBeLessThanOrEqual(0.03);
-    // hrdina má delší nohy než postava E137: sedlo je vysunuté o 12 cm, kyčel sedí na sedle jako u E137
-    expect(ride.saddle).toBeGreaterThan(0.1);
-    expect(ride.seatTop).toBeGreaterThan(1.05);
-    expect(Math.abs(ride.hipAboveSeat)).toBeLessThan(0.03);
+    // hrdina sedí spodkem pánve na sedle (do 3 cm nad ním); sedlo je u jeho délky nohou skoro
+    // ve výšce E137 (posun podél sedlové trubky do ±5 cm)
+    expect(ride.frame).toBe('mh');
+    expect(Math.abs(ride.saddle)).toBeLessThan(0.05);
+    expect(ride.seatTop).toBeGreaterThan(0.9);
+    expect(ride.pelvisAboveSeat).toBeGreaterThanOrEqual(0);
+    expect(ride.pelvisAboveSeat).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(ride.pelvisBehindSeat)).toBeLessThan(0.1);
     await shot(page, 'kolo', ...side(ride, 2.6, 1.2, 0.95));
     expect(errors).toEqual([]);
   },

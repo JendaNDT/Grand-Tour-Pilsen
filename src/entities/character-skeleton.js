@@ -26,6 +26,10 @@ import {
   GRIP_Z,
   HEAD_TILT,
   RIDER_ORIGIN,
+  SADDLE,
+  SADDLE_MAX,
+  SADDLE_MIN,
+  SADDLE_TOP,
   SEAT_TUBE,
 } from './bike-geometry.js';
 import {
@@ -368,26 +372,51 @@ function tiltFor(bike, origin, reach) {
   return (lo + hi) / 2;
 }
 
+/** Mezera mezi spodkem kvádru pánve jezdce MakeHuman a horní plochou sedla (m). */
+export const SADDLE_GAP = 0.01;
+
 /**
- * Posazení jezdce na kolo podle kostry. Proti E137 se sedlo vysune podél sedlové trubky tak, aby noha
- * v dolní úvrati byla natažená stejným dílem délky jako u E137, a hrudník se předkloní tak, aby ruce
- * dosáhly na řídítka stejně pokrčené. U E137 vyjde přesně dnešní poloha (rozdíly téhož výpočtu jsou 0).
+ * Posazení jezdce na kolo podle kostry. Tabulka s naměřenými úhly (E137) sedí tam, kde dnes: kyčel
+ * na výšce sedla, posunutá o rozdíl délky nohou (u E137 vyjdou rozdíly téhož výpočtu 0, rám se nemění).
+ * Tabulka MakeHuman sedí spodkem pánve na sedle (kvádr pánve SADDLE_GAP nad ním, kyčel nad středem
+ * sedla) a sedlo se posune podél sedlové trubky tak, aby noha v dolní úvrati byla natažená stejným
+ * dílem délky jako u E137. Hrudník se předkloní tak, aby ruce dosáhly na řídítka stejně pokrčené.
  */
 function rideFit(kostra, bike) {
   const leg = planarLimb(kostra.body, 'kycel', 'koleno', 'kotnik'),
     arm = planarLimb(kostra.body, 'rameno', 'loket', 'zapesti');
   e137Ride ??= rideBase(KOSTRA_E137);
   const base = e137Ride;
-  const raw = (legLength) => saddleFor((base.legReach / base.legLength) * legLength, base.hip);
-  const saddle = raw(leg[0] + leg[1]) - raw(base.legLength);
-  const origin = [
-    RIDER_ORIGIN[0],
-    RIDER_ORIGIN[1] + (base.bike.hip[0] - bike.hip[0]) + saddle * SEAT_TUBE[0],
-    RIDER_ORIGIN[2] + (base.bike.hip[1] - bike.hip[1]) + saddle * SEAT_TUBE[1],
-  ];
+  const reach = (legLength) => (base.legReach / base.legLength) * legLength;
+  let saddle, origin;
+  if (kostra.pozy) {
+    saddle = saddleFor(reach(leg[0] + leg[1]), base.hip) - saddleFor(reach(base.legLength), base.hip);
+    origin = [
+      RIDER_ORIGIN[0],
+      RIDER_ORIGIN[1] + (base.bike.hip[0] - bike.hip[0]) + saddle * SEAT_TUBE[0],
+      RIDER_ORIGIN[2] + (base.bike.hip[1] - bike.hip[1]) + saddle * SEAT_TUBE[1],
+    ];
+  } else {
+    const pelvis = kostra.dily.panev,
+      seated = [SADDLE_TOP + SADDLE_GAP + bike.hip[0] - (pelvis.stred[1] - pelvis.kvadr[1] / 2), SADDLE.center[1]];
+    saddle = Math.min(SADDLE_MAX, Math.max(SADDLE_MIN, saddleFor(reach(leg[0] + leg[1]), seated)));
+    origin = [
+      RIDER_ORIGIN[0],
+      seated[0] + saddle * SEAT_TUBE[0] - bike.hip[0],
+      seated[1] + saddle * SEAT_TUBE[1] - bike.hip[1],
+    ];
+  }
   const tiltRaw = (b, o, armLength) => tiltFor(b, o, (base.armReach / base.armLength) * armLength);
   const tilt = CHEST_TILT + (tiltRaw(bike, origin, arm[0] + arm[1]) - tiltRaw(base.bike, RIDER_ORIGIN, base.armLength));
-  return { origin, saddle, tilt, head: HEAD_TILT - (tilt - CHEST_TILT), leg, arm };
+  return {
+    origin,
+    saddle,
+    frame: kostra.pozy ? 'e137' : 'mh',
+    tilt,
+    head: HEAD_TILT - (tilt - CHEST_TILT),
+    leg,
+    arm,
+  };
 }
 let e137Ride = null;
 function rideBase(kostra) {
@@ -435,7 +464,8 @@ const tunings = new WeakMap();
  * - akimbo: ruce v bok { paze: [x, y, z] strany 1, predlokti: ohnutí lokte };
  * - bike: rozměry jezdce na kole: hip a waist = [y, z] kyčle a pasu, shoulder = [y, z] ramene vůči pasu,
  *   thigh, shin, arm a forearm = délky stehna, lýtka (ke kotníku), paže a předloktí (k zápěstí);
- * - ride: posazení na kolo: origin = počátek jezdce v soustavě kola, saddle = vysunutí sedla (m),
+ * - ride: posazení na kolo: origin = počátek jezdce v soustavě kola, saddle = posun sedla podél sedlové
+ *   trubky (m), frame = 'e137' (sdílený rám) nebo 'mh' (rám podle jezdce, viz bikeFrame),
  *   tilt a head = předklon hrudníku a natočení hlavy, leg a arm = [délka, délka, úhel, úhel] průmětů
  *   článků do roviny y–z (viz planarLimb).
  * Tabulka s naměřenými úhly (pozy, E137) je použije. Tabulka bez nich dostane ruce v bok z IK a telefon
