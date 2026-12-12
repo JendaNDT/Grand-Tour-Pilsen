@@ -213,3 +213,41 @@ kotníky. Do `data-raw/postavy-mh/mezi/` zapíše `tela-topologie.npz` (trojúhe
 tři zjednodušená těla), `telo-<typ>.npz` (tvar, póza, kostra a kvádry dílů typu) a `tela-zprava.json`
 (výšky, klouby, odstup rukou od těla, kontroly a otisky vstupů). Výsledky kontroluje
 `tests/test_postavy_mh_tela.py`.
+
+Oblečení, boty, vlasy, oči a doplňky chodců (krok 4 etapy E144) vznikají ve dvou fázích. Tabulka
+`polozky` v `tools/postavy-mh.json` určuje pro každý kus soubor podkladu, pohlaví, ostrovy UV se
+skupinami barev, cílové počty trojúhelníků úrovní L0–L2 a boty k oblečení; u očí tři barvy duhovky
+(textury `eyes_*.png`) a barvu pro každou z pěti duhovek hry. Tabulka `pravidla` určuje, ke kterým
+účesům se smí kšiltovka a batoh, se kterým oblečením se batoh nenosí (volná bunda casualsuit05) a které
+odstíny bundy casualsuit05 jsou zakázané (žlutá bunda hrdiny). První fáze běží jen v Pythonu s numpy:
+
+```bash
+python3 -I tools/postavy_mh/sestav.py kusy --data data-raw/postavy-mh/rozbaleno --cil data-raw/postavy-mh/mezi
+```
+
+Každý kus napasuje vzorcem mhclo na referenční tělo pohlaví (M2, Z2) a přepózuje ho do klidové pózy.
+Postaví kšiltovku a batoh jako v E137 a telefon v soustavě dlaně. Do složky `mezi/` zapíše
+`zdroj-<kus>.npz`, `doplnek-<kus>.npz`, `telefon.npz`, `obalka-telo-<pohlaví>.npz` a plán pro Blender
+`kusy-plan.json` s otisky vstupů. Druhá fáze potřebuje Python s modulem bpy 5.3.0
+(`pip install bpy==5.3.0`):
+
+```bash
+python3 -I tools/postavy_mh/sestav.py urovne --bpy-python CESTA/K/PYTHONU/S/BPY \
+  --nahledy data-raw/kandidat/nahledy
+```
+
+Spustí `tools/blender/postavy_mh_urovne.py`. Ten zjednoduší kusy na cíle úrovní, postaví neprůhledné
+skořápky vlasů L1 a L2 a pro každé oblečení s jeho botami vodotěsnou obálku L2 (nejvýš 700 trojúhelníků).
+Výsledky uloží do `bpy-<kus>.npz` s otiskem vstupů; dva běhy dají bajtově stejné soubory. Pak sestav.py
+ověří otisk (zastaralý výsledek Blenderu odmítne), otočí trojúhelníky oblečení, bot a očí lícem ven
+a každou úroveň naváže na trojúhelníky L0 proxy referenčního těla (`p = a + u·e1 + v·e2 + dt·t + db·b
++ dn·n`). Kšiltovku L2 postaví znovu nad skořápkami vlasů L2. Oblečení a boty L1 odsune nad tělo L1
+všech typů, látku pod rukama stáhne pod ruce a popruhy batohu zvedne nad látku všech oblečení, se kterými
+se batoh nosí. Spočítá bitové masky skrytého těla a kontroly. Zapíše `kus-<kus>.npz` a `kusy-zprava.json`: počty trojúhelníků, převrácené UV, vazbu proti
+přesnému napasování na všech typech, paprsky L1 a L2 proti L0 (neshoda kusů, prosvítání kůže, obrys
+těla), nejhorší podobu, průniky doplňků s vlasy a s oblečením, ruce v kalhotách, tělo skrz oblečení
+a tuhost batohu. Dva běhy druhé fáze dají bajtově stejné soubory. Volba `--bez-blenderu` použije už
+uložené `bpy-*.npz`. Volba `--nahledy` vykreslí v Blenderu náhledy chodců `chodci-*.jpg`: muže a ženy
+zepředu, z boku a zezadu a srovnání L0, L1 a L2 ze 3, 12 a 40 m. Textury ara3d se před dekódováním
+ověří otiskem. Výsledky kontroluje `tests/test_postavy_mh_kusy.py`. Testy s daty a s bpy se bez
+podkladů přeskočí.

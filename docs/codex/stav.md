@@ -24,6 +24,23 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
     telefon, pózy i plavání bitově shodné, natočení jezdce na kole liší nejvýš o 1,44e-15 rad.
   - Odchylky: upraven i `shared-bikes.js` (RIDER_ORIGIN, tuning jezdce); úhly póz telefon a ruce
     v bok uložené v tabulce, dokud krok 8 nedodá IK; tabulka má navíc temeno, dvě oči a dlan-1.
+- Krok 4: oblečení, vlasy a úrovně chodců (první část; opravy dvou vad běží, viz Zbývá).
+  - `tools/postavy_mh/kusy.py`: 9 oblečení, 3 boty, 7 účesů a oči napasované na M2/Z2, vazba na
+    trojúhelníky L0 proxy (výběr z 96 kandidátů podle nejmenší odchylky na všech typech pohlaví),
+    masky skrytého těla (deleteVerts + paprsky), kšiltovka, batoh, telefon, paprskové kontroly.
+  - `tools/blender/postavy_mh_urovne.py` (jméno kvůli kolizi s balíčkem): zjednodušení kusů, skořápky
+    vlasů L1/L2 bez textury, 9 vodotěsných obálek L2; `sestav.py kusy` a `sestav.py urovne`.
+  - Manifest: `polozky` (22 kusů, skupiny ostrovů, cíle) a `pravidla` (batoh ne s long01 ani braid01,
+    kšiltovka jen muži se short02–04, casualsuit05 ne do 25° od žluté).
+  - Odchylky (do protokolu, meze v testech podle změřených hodnot s rezervou):
+    - neshoda paprsků L1 proti L0 až 3,25 % (zadání 1 %): holá proxy741 se od 1591/1605 liší
+      už o 1,0–3,5 %, kusy samy nejvýš 2,14 %;
+    - vazba dlouhých vlasů p95 12,4–14,2 mm (braid01, long01 hlavně na Z5; zadání 12), p99 ≤ 16;
+      průnik long01 L0 na Z6 38 vrcholů (mez 35);
+    - viditelné tělo L0 2 445–2 503 (zadání 2 300): hlava a ruce mají samy ~2 150; celkové stropy
+      splněné (nejhorší podoba L0 4 981, L1 2 383, L2 976);
+    - cíle L0 u female_casualsuit02 a sportsuit01 1 050, female_elegantsuit01 1 150;
+    - paprsky masky 128 směrů místo 64; Solidify bez even offset.
 - Krok 3: generátor typů těl (čistý Python s numpy, bez Blenderu).
   - `python3 -I tools/postavy_mh/sestav.py tela --data data-raw/postavy-mh/rozbaleno --cil
     data-raw/postavy-mh/mezi` zapíše `tela-topologie.npz`, 13× `telo-<typ>.npz` a `tela-zprava.json`
@@ -48,8 +65,6 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 - Krok 4: kontrolu průniku ruky dělat proti kalhotám (odstup od kůže stehna jen 6,2–11 mm).
 - Kroky 7/8: kvádr předloktí se v klidu překrývá se stehnem o 0–18 mm (Z3); vypnout kolizi
   předloktí–stehno nebo zmenšit kvádry. Dlaň hrdiny (−0,244; 0,852; 0,104) je jinde než v E137.
-- Krok 4: blenderový skript se jmenuje `tools/blender/postavy_mh_urovne.py`, aby se nesrazil
-  s balíčkem `tools/postavy_mh/` (zadání uvádělo `postavy_mh.py`).
 - Krok 11: celá sada `npm run test:e2e` (v kroku 2 proběhlo 16 souborů postav, kol, vody, zakázek,
   otisku simulace a paměti); na GitHubu se při push spouští jen `rychle`, `prohlizec` až u PR.
 
@@ -69,6 +84,9 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
   (character, character-motion, pedestrians, foot-controls, bike, bike-guide, water, pizza, taxi,
   regional-taxi, street-collision, otisk-simulace, pamet, work, game, arrest) 68 OK, 1 záměrně
   přeskočený; mutační zkoušky (z kloubu, FK, délka předloktí, prohozené plavání, větev krabice) chytí.
+- Krok 4: `npm run test:python` 235 OK, 7 přeskočených; postavy s daty a bpy 134 OK (Blender dvakrát
+  bajtově shodný, druhá fáze shodná, 108 souborů shodných ve dvou úplných bězích); bez dat 134 OK,
+  30 přeskočeno; flake8 a format:check OK.
 - Krok 3: `npm run test:python` 177 OK, 7 přeskočených (Blender, městský archiv);
   `tests.test_postavy_mh_tela` a `…_zdroje` se staženými daty 76 OK, bez dat 42 OK a 14 přeskočeno;
   flake8 bez nálezů; nezávislé sestavení shodné s `data-raw/postavy-mh/mezi` (sha256 všech 15 souborů);

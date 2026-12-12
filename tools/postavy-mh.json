@@ -41,6 +41,791 @@
       "url": "https://registry.npmjs.org/ara3d-data/-/ara3d-data-1.3.0.tgz"
     }
   },
+  "polozky": {
+    "batoh": {
+      "cile": {
+        "L0": 144,
+        "L1": 144,
+        "L2": 144
+      },
+      "druh": "doplnek",
+      "pohlavi": [
+        "muz",
+        "zena"
+      ],
+      "popis": "batoh podle E137, rozměry podle referenčního těla"
+    },
+    "bob02": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 666",
+        "vlasy 570",
+        "vlasy 102",
+        "vlasy 90",
+        "vlasy 30",
+        "vlasy 34",
+        "vlasy 94",
+        "vlasy 34",
+        "vlasy 30",
+        "vlasy 30",
+        "vlasy 34",
+        "vlasy 30",
+        "vlasy 30",
+        "vlasy 30",
+        "vlasy 94",
+        "vlasy 30",
+        "vlasy 34",
+        "vlasy 30",
+        "vlasy 30",
+        "vlasy 30",
+        "vlasy 30",
+        "vlasy 34",
+        "vlasy 30",
+        "vlasy 34",
+        "vlasy 34",
+        "vlasy 34"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "mikádo",
+      "soubor": "hair_bob02",
+      "ucesy": "mikado"
+    },
+    "braid01": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 60",
+        "vlasy 56",
+        "vlasy 56",
+        "vlasy 58",
+        "vlasy 56",
+        "vlasy 58",
+        "vlasy 56",
+        "vlasy 56",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 576",
+        "vlasy 576",
+        "vlasy 576",
+        "vlasy 336",
+        "vlasy 264",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 16",
+        "vlasy 112"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "cop stočený vzadu (místo drdolu)",
+      "soubor": "hair_braid01",
+      "ucesy": "drdol"
+    },
+    "casualsuit03": {
+      "boty": "shoes05",
+      "cile": {
+        "L0": 1200,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": false,
+      "ostrovy": [
+        "lem 160",
+        "lem 80",
+        "vrsek 480",
+        "vrsek 304",
+        "vrsek 304",
+        "rukav 352",
+        "rukav 352",
+        "rukav 528",
+        "rukav 528",
+        "kalhoty 856",
+        "kalhoty 856"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "proužkovaná košile s dlouhým rukávem a džíny",
+      "soubor": "outfit_male_casualsuit03"
+    },
+    "casualsuit04": {
+      "boty": "shoes05",
+      "cile": {
+        "L0": 1200,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": true,
+      "ostrovy": [
+        "vrsek 648",
+        "vrsek 560",
+        "vrsek 160",
+        "vrsek 160",
+        "kalhoty 856",
+        "kalhoty 856"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "tričko s krátkým rukávem a džíny, potisk vpředu (ostrov 1)",
+      "soubor": "outfit_male_casualsuit04"
+    },
+    "casualsuit05": {
+      "boty": "shoes05",
+      "cile": {
+        "L0": 1200,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": false,
+      "ostrovy": [
+        "lem 234",
+        "lem 234",
+        "vrsek 640",
+        "vrsek 334",
+        "vrsek 40",
+        "vrsek 40",
+        "rukav 686",
+        "vrsek 104",
+        "vrsek 76",
+        "vrsek 334",
+        "vrsek 40",
+        "vrsek 40",
+        "rukav 686",
+        "vrsek 104",
+        "vrsek 76",
+        "tricko 160",
+        "tricko 80",
+        "tricko 188",
+        "tricko 188",
+        "kalhoty 856",
+        "kalhoty 856"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "rozepnutá polní bunda (15 ostrovů), košile pod ní (4 ostrovy, skupina tricko) a džíny",
+      "soubor": "outfit_male_casualsuit05"
+    },
+    "casualsuit06": {
+      "boty": "shoes05",
+      "cile": {
+        "L0": 1200,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": true,
+      "ostrovy": [
+        "vrsek 1952",
+        "vrsek 2464",
+        "vrsek 480",
+        "vrsek 560",
+        "kalhoty 856",
+        "kalhoty 856"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "tričko s krátkým rukávem a džíny, nápis MAKEHUMAN na zádech (ostrov 0)",
+      "soubor": "outfit_male_casualsuit06"
+    },
+    "elegantsuit01": {
+      "boty": "shoes04",
+      "cile": {
+        "L0": 1200,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": false,
+      "ostrovy": [
+        "kalhoty 1284",
+        "kalhoty 1342",
+        "vrsek 1774",
+        "lem 1038",
+        "vrsek 1518",
+        "vrsek 2906",
+        "lem 286",
+        "rukav 904",
+        "rukav 1024",
+        "rukav 1088",
+        "rukav 904",
+        "pasek 56",
+        "pasek 56",
+        "pasek 56",
+        "pasek 56",
+        "pasek 56",
+        "pasek 56",
+        "lem 78",
+        "lem 102",
+        "lem 128",
+        "lem 104",
+        "pasek 70",
+        "pasek 70"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "oblek s košilí a kravatou",
+      "soubor": "outfit_male_elegantsuit01"
+    },
+    "female_casualsuit01": {
+      "boty": "shoes06",
+      "cile": {
+        "L0": 1200,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": true,
+      "ostrovy": [
+        "vrsek 1024",
+        "vrsek 912",
+        "vrsek 294",
+        "vrsek 294",
+        "kalhoty 856",
+        "kalhoty 856"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "tričko a džíny, potisk (ostrov 1)",
+      "soubor": "outfit_female_casualsuit01"
+    },
+    "female_casualsuit02": {
+      "boty": "shoes06",
+      "cile": {
+        "L0": 1050,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": true,
+      "ostrovy": [
+        "kalhoty 612",
+        "kalhoty 650",
+        "pasek 440",
+        "kalhoty 612",
+        "kalhoty 650",
+        "vrsek 1024",
+        "vrsek 912",
+        "vrsek 294",
+        "vrsek 294"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "tričko a kraťasy s páskem, potisk (ostrov 6)",
+      "soubor": "outfit_female_casualsuit02"
+    },
+    "female_elegantsuit01": {
+      "boty": "shoes06",
+      "cile": {
+        "L0": 1150,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": false,
+      "ostrovy": [
+        "kalhoty 728",
+        "lem 160",
+        "lem 80",
+        "vrsek 804",
+        "vrsek 490",
+        "vrsek 490",
+        "rukav 288",
+        "rukav 288",
+        "rukav 432",
+        "rukav 432"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "halenka s dlouhým rukávem a sukně",
+      "soubor": "outfit_female_elegantsuit01"
+    },
+    "female_sportsuit01": {
+      "boty": "shoes06",
+      "cile": {
+        "L0": 1050,
+        "L1": 750
+      },
+      "druh": "obleceni",
+      "logo": false,
+      "ostrovy": [
+        "vrsek 584",
+        "vrsek 552",
+        "vrsek 294",
+        "vrsek 294",
+        "kalhoty 856",
+        "kalhoty 856"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "sportovní souprava (logo ověří krok 6)",
+      "soubor": "outfit_female_sportsuit01"
+    },
+    "ksiltovka": {
+      "cile": {
+        "L0": 214,
+        "L1": 214,
+        "L2": 150
+      },
+      "druh": "doplnek",
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "kšiltovka podle E137, rozměry podle referenčního těla"
+    },
+    "long01": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 72",
+        "vlasy 72",
+        "vlasy 70",
+        "vlasy 70",
+        "vlasy 954",
+        "vlasy 954",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74",
+        "vlasy 74"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "dlouhé rozpuštěné vlasy",
+      "soubor": "hair_long01",
+      "ucesy": "dlouhe"
+    },
+    "oci": {
+      "barvy": {
+        "hneda": "eyes_brown.png",
+        "modra": "eyes_blue.png",
+        "seda": "eyes_grey.png"
+      },
+      "cile": {
+        "L0": 172,
+        "L1": 48
+      },
+      "druh": "oci",
+      "duhovky": [
+        "hneda",
+        "modra",
+        "hneda",
+        "seda",
+        "seda"
+      ],
+      "ostrovy": [
+        "oci 86",
+        "oci 86"
+      ],
+      "pohlavi": [
+        "muz",
+        "zena"
+      ],
+      "popis": "oči nízké podrobnosti, tři barvy duhovky v textuře se stejnou geometrií; duhovky v pořadí IRIS ze src/entities/models.js (hnědá, modrá, světle hnědá, zelená, šedá) na nejbližší barvu",
+      "soubor": "eyes_low-poly"
+    },
+    "ponytail01": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 576",
+        "vlasy 432",
+        "vlasy 256",
+        "vlasy 320",
+        "vlasy 192",
+        "vlasy 256",
+        "vlasy 128",
+        "vlasy 108",
+        "vlasy 32",
+        "vlasy 96",
+        "vlasy 64",
+        "vlasy 64",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 36",
+        "vlasy 36",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 36",
+        "vlasy 36",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 36",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 36",
+        "vlasy 36",
+        "vlasy 36",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 32",
+        "vlasy 480",
+        "vlasy 512",
+        "vlasy 52",
+        "vlasy 80",
+        "vlasy 80",
+        "vlasy 80",
+        "vlasy 80",
+        "vlasy 84",
+        "vlasy 88",
+        "vlasy 48",
+        "vlasy 60"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "culík",
+      "soubor": "hair_ponytail01",
+      "ucesy": "culik"
+    },
+    "shoes04": {
+      "cile": {
+        "L0": 300,
+        "L1": 160
+      },
+      "druh": "boty",
+      "ostrovy": [
+        "boty 1184",
+        "podrazka 224",
+        "boty 1184",
+        "podrazka 224",
+        "podrazka 252",
+        "podrazka 252"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "společenské boty (ostrovy ponožek do skupiny podrážky)",
+      "soubor": "shoes_shoes04"
+    },
+    "shoes05": {
+      "cile": {
+        "L0": 300,
+        "L1": 160
+      },
+      "druh": "boty",
+      "ostrovy": [
+        "boty 1048",
+        "boty 1048",
+        "podrazka 224",
+        "podrazka 224",
+        "boty 8",
+        "boty 8",
+        "podrazka 252",
+        "podrazka 252"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "tenisky",
+      "soubor": "shoes_shoes05"
+    },
+    "shoes06": {
+      "cile": {
+        "L0": 300,
+        "L1": 160
+      },
+      "druh": "boty",
+      "ostrovy": [
+        "boty 1048",
+        "boty 1048",
+        "podrazka 224",
+        "podrazka 224",
+        "boty 8",
+        "boty 8",
+        "podrazka 252",
+        "podrazka 252"
+      ],
+      "pohlavi": [
+        "zena"
+      ],
+      "popis": "tenisky",
+      "soubor": "shoes_shoes06"
+    },
+    "short02": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 1596",
+        "vlasy 1748"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "krátké vlasy",
+      "soubor": "hair_short02",
+      "ucesy": "kratke"
+    },
+    "short03": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 1922"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "pěšinka",
+      "soubor": "hair_short03",
+      "ucesy": "pesinka"
+    },
+    "short04": {
+      "cile": {
+        "L0": 800,
+        "L1": 300,
+        "L2": 120
+      },
+      "druh": "vlasy",
+      "ostrovy": [
+        "vlasy 512",
+        "vlasy 14",
+        "vlasy 2",
+        "vlasy 6",
+        "vlasy 4",
+        "vlasy 6",
+        "vlasy 10",
+        "vlasy 4",
+        "vlasy 2",
+        "vlasy 2",
+        "vlasy 22",
+        "vlasy 8",
+        "vlasy 6",
+        "vlasy 8",
+        "vlasy 2",
+        "vlasy 2",
+        "vlasy 4",
+        "vlasy 2",
+        "vlasy 14",
+        "vlasy 4",
+        "vlasy 2",
+        "vlasy 16",
+        "vlasy 20",
+        "vlasy 2",
+        "vlasy 8",
+        "vlasy 12",
+        "vlasy 2",
+        "vlasy 4",
+        "vlasy 4",
+        "vlasy 8",
+        "vlasy 10",
+        "vlasy 10",
+        "vlasy 14",
+        "vlasy 20",
+        "vlasy 8",
+        "vlasy 10",
+        "vlasy 6",
+        "vlasy 12",
+        "vlasy 4",
+        "vlasy 18",
+        "vlasy 2",
+        "vlasy 4",
+        "vlasy 8",
+        "vlasy 2",
+        "vlasy 8",
+        "vlasy 4",
+        "vlasy 2",
+        "vlasy 20",
+        "vlasy 6",
+        "vlasy 4",
+        "vlasy 2",
+        "vlasy 6",
+        "vlasy 2",
+        "vlasy 4",
+        "vlasy 2",
+        "vlasy 8",
+        "vlasy 8",
+        "vlasy 4",
+        "vlasy 8",
+        "vlasy 8",
+        "vlasy 2",
+        "vlasy 8",
+        "vlasy 2",
+        "vlasy 6",
+        "vlasy 8",
+        "vlasy 8",
+        "vlasy 2",
+        "vlasy 6",
+        "vlasy 8",
+        "vlasy 10",
+        "vlasy 8",
+        "vlasy 2",
+        "vlasy 16",
+        "vlasy 2",
+        "vlasy 6",
+        "vlasy 12",
+        "vlasy 8"
+      ],
+      "pohlavi": [
+        "muz"
+      ],
+      "popis": "vlasy nakrátko",
+      "soubor": "hair_short04",
+      "ucesy": "nakratko"
+    }
+  },
+  "pravidla": {
+    "batoh_ne_s": [
+      "braid01",
+      "long01"
+    ],
+    "batoh_ne_s_obleceni": [
+      "casualsuit05"
+    ],
+    "ksiltovka_jen_s": [
+      "short02",
+      "short03",
+      "short04"
+    ],
+    "zakazany_odstin": [
+      {
+        "barva": "#f2b632",
+        "duvod": "chodec v bundě casualsuit05 se nesmí plést se žlutou bundou hrdiny",
+        "kus": "casualsuit05",
+        "odchylka": 25,
+        "skupiny": [
+          "vrsek",
+          "rukav"
+        ]
+      }
+    ]
+  },
   "soubory": [
     {
       "archiv": "anny",

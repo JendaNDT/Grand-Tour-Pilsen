@@ -10,6 +10,7 @@ stroji (stejné numpy, OpenBLAS a matematická knihovna): na jiném procesoru se
 bity. Distribuovaný model je proto kvantizuje (krok 6).
 """
 
+import hashlib
 import io
 import os
 import re
@@ -68,3 +69,15 @@ def nacti_npz(cesta):
     """Načte .npz bez pickle jako slovník {jméno: pole}."""
     with np.load(cesta, allow_pickle=False) as data:
         return {jmeno: data[jmeno] for jmeno in data.files}
+
+
+def otisk_vstupu(cesty, popis=''):
+    """sha256 vstupních souborů (v daném pořadí) a textového popisu (např. cílů) jako jeden otisk.
+
+    Blender ho zapíše do bpy-*.npz a druhá fáze podle něj pozná výsledek ze starších vstupů.
+    """
+    h = hashlib.sha256()
+    for cesta in cesty:
+        h.update(hashlib.sha256(Path(cesta).read_bytes()).hexdigest().encode('ascii'))
+    h.update(popis.encode('utf-8'))
+    return h.hexdigest()
