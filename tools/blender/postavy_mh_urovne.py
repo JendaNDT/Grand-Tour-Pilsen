@@ -328,6 +328,43 @@ def urovne(mezi):
         print(f'{o["jmeno"]} L2: {len(vysledek[1])} trojúhelníků (cíl {o["cil"]})')
 
 
+def hrdina(mezi):
+    """Úrovně kusů hlavní postavy podle hrdina-plan.json (pevné sítě přesně napasované na typ hrdina)."""
+    plan = json.loads((mezi / 'hrdina-plan.json').read_text(encoding='utf-8'))
+    for kus in plan['kusy']:
+        prazdna_scena()
+        cesta = mezi / f'{kus["jmeno"].replace("hrdina-", "hrdina-zdroj-", 1)}.npz'
+        z = npz.nacti_npz(cesta)
+        pole = {'vstup': np.array(npz.otisk_blenderu([cesta], SKRIPT, json.dumps(kus['cile'], sort_keys=True),
+                                                     parametry())),
+                'parametry': np.array(parametry())}
+        for uroven, cil in sorted(kus['cile'].items()):
+            if kus['druh'] == 'vlasy' and uroven != 'L0':
+                tloustka, voxel = SKORAPKA[uroven]
+                vysledek = skorapka(kus['jmeno'], z['polohy'], z['troj'], cil, tloustka, voxel)
+            else:
+                vysledek = zjednodus(kus['jmeno'], z, cil)
+            pole.update(pole_site(f'{uroven}_', vysledek))
+            print(f'{kus["jmeno"]} {uroven}: {len(z["troj"])} → {len(vysledek[1])} trojúhelníků (cíl {cil})')
+        npz.uloz_npz(mezi / f'bpy-{kus["jmeno"]}.npz', pole)
+    telo = npz.nacti_npz(mezi / 'hrdina-obalka-telo.npz')
+    for o in plan['obalky']:
+        prazdna_scena()
+        cesty = [mezi / f'{j.replace("hrdina-", "hrdina-zdroj-", 1)}.npz' for j in o['obleceni']]
+        casti = [npz.nacti_npz(c) for c in cesty]
+        posuny = np.cumsum([0] + [len(c['polohy_a']) for c in casti[:-1]])
+        obleceni = {'polohy_a': np.concatenate([c['polohy_a'] for c in casti]),
+                    'troj': np.concatenate([c['troj'].astype(np.int64) + p for c, p in zip(casti, posuny)])}
+        cesta_bot = mezi / f'{o["boty"].replace("hrdina-", "hrdina-zdroj-", 1)}.npz'
+        vysledek = obalka(o['jmeno'], telo, obleceni, npz.nacti_npz(cesta_bot), o['cil'])
+        pole = pole_site('L2_', vysledek)
+        pole['vstup'] = np.array(npz.otisk_blenderu([mezi / 'hrdina-obalka-telo.npz'] + cesty + [cesta_bot], SKRIPT,
+                                                    json.dumps({'cil': o['cil']}, sort_keys=True), parametry()))
+        pole['parametry'] = np.array(parametry())
+        npz.uloz_npz(mezi / f'bpy-{o["jmeno"]}.npz', pole)
+        print(f'{o["jmeno"]} L2: {len(vysledek[1])} trojúhelníků (cíl {o["cil"]})')
+
+
 # -------------------------------------------------------------------------------- náhledy ---
 
 def nacti_texturu(slozka, jmeno, otisky, mezipamet):
@@ -384,9 +421,9 @@ def do_blenderu(P):
     return np.stack([P[:, 0], -P[:, 2], P[:, 1]], axis=1)
 
 
-def nahledy(mezi, slozka_textur, cil):
+def nahledy(mezi, slozka_textur, cil, jmeno_planu='nahledy-plan.npz'):
     """Vykreslí náhledy podle nahledy-plan.npz (složené postavy z druhé fáze, souřadnice hry)."""
-    plan = npz.nacti_npz(mezi / 'nahledy-plan.npz')
+    plan = npz.nacti_npz(mezi / jmeno_planu)
     popis = json.loads(str(plan['popis']))
     cil.mkdir(parents=True, exist_ok=True)
     for obraz in popis['obrazy']:
@@ -452,11 +489,15 @@ def main(argv=None):
     parser.add_argument('--nahledy', action='store_true', help='vykreslit náhledy podle nahledy-plan.npz')
     parser.add_argument('--textury', type=Path, help='složka textur ara3d (jen pro náhledy)')
     parser.add_argument('--cil', type=Path, help='složka náhledů (jen pro náhledy)')
+    parser.add_argument('--plan', default='nahledy-plan.npz', help='jméno plánu náhledů v --mezi')
+    parser.add_argument('--hrdina', action='store_true', help='úrovně hlavní postavy podle hrdina-plan.json')
     volby = parser.parse_args(argv)
     if volby.nahledy:
         if not volby.textury or not volby.cil:
             parser.error('Náhledy potřebují --textury a --cil.')
-        nahledy(volby.mezi, volby.textury, volby.cil)
+        nahledy(volby.mezi, volby.textury, volby.cil, volby.plan)
+    elif volby.hrdina:
+        hrdina(volby.mezi)
     else:
         urovne(volby.mezi)
     return 0

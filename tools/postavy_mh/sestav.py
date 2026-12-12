@@ -47,7 +47,9 @@ if __package__ in (None, ''):
     # python3 -I nepřidá složku skriptu do cesty modulů; balíček postavy_mh leží v tools/.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from postavy_mh import hrdina as hrdina_mh  # noqa: E402
 from postavy_mh import kusy as kusy_mh  # noqa: E402
+from postavy_mh import nahledy as nahledy_mh  # noqa: E402
 from postavy_mh import npz  # noqa: E402
 from postavy_mh import pack as packy  # noqa: E402
 from postavy_mh import telo as tela_mh  # noqa: E402
@@ -845,6 +847,331 @@ def sestav_nahledy(mezi, data, cil, manifest, polozky, polozky_kusu, pravidla, t
     return hotove
 
 
+# --------------------------------------------------------------- hlavní postava (krok 5) ---
+
+PALETY_SKRIPT = KOREN / 'tools' / 'postavy_mh' / 'palety.mjs'
+KARTY_OBLICEJE = (('eyebrows_eyebrow001', 'eyebrows_eyebrow001.png', True),
+                  ('eyelashes_eyelashes01', 'eyelashes_eyelashes01.png', False))
+
+
+def palety_z_modelu():
+    """Palety modelLook ze src/entities/models.js (node): {'slots': [...], 'hero': {...}, 'ped': [...]}."""
+    vystup = subprocess.run(['node', str(PALETY_SKRIPT)], check=True, capture_output=True, text=True, cwd=KOREN)
+    return json.loads(vystup.stdout)
+
+
+def barvy_palety(paleta, rukav_jako_vrsek=True):
+    """{skupina: lineární RGB} z palety modelLook (pořadí CHARACTER_SLOTS = kusy.SKUPINY).
+
+    Rukávy oblečení MakeHuman jsou látka: skupina rukav dostane barvu vrsku (u postavy E137 znamená
+    rukav u krátkého rukávu kůži paže).
+    """
+    barvy = {g: np.asarray(c, dtype=np.float64) for g, c in enumerate(paleta)}
+    if rukav_jako_vrsek:
+        barvy[kusy_mh.SKUPINA['rukav']] = barvy[kusy_mh.SKUPINA['vrsek']]
+    return barvy
+
+
+def karty_obliceje(data, overene, podklady, telo):
+    """Obočí a řasy přesně napasované na tělo typu: [(P, troj, uv rohů, textura, obočí?)]."""
+    vysledek = []
+    for soubor, textura, oboci in KARTY_OBLICEJE:
+        pack = kusy_mh.nacti_pack_overeny(Path(data), soubor, overene, {}, len(podklady.sit.v))
+        k = hrdina_mh.kus_z_packu(soubor, pack, None, podklady.rig, telo)
+        vysledek.append((k.polohy, k.troj, k.uv[k.troj_uv], textura, oboci))
+    return vysledek
+
+
+class Textury:
+    """Přebarvené textury pro náhledy: PNG v pracovní složce s otisky pro Blender."""
+
+    def __init__(self, data, manifest, slozka, zmensit=1024):
+        self.data, self.otisky_zdroju = Path(data), otisky_textur(manifest)
+        self.slozka = Path(slozka)
+        self.slozka.mkdir(parents=True, exist_ok=True)
+        self.otisky, self.zdroje, self.zmensit = {}, {}, zmensit
+
+    def zdroj(self, jmeno):
+        if jmeno not in self.zdroje:
+            self.zdroje[jmeno] = nacti_obrazek(self.data, jmeno, self.otisky_zdroju)
+        return self.zdroje[jmeno]
+
+    def uloz(self, jmeno, rgba):
+        if jmeno not in self.otisky:
+            self.otisky[jmeno] = nahledy_mh.uloz_png(self.slozka, jmeno, rgba, self.zmensit)
+        return jmeno
+
+    def latka(self, zdroj, klic, uv_rohy, skupina, barvy, ostrov=None, logo=None, vyhladit=()):
+        jmeno = f'{zdroj.rsplit(".", 1)[0]}-{klic}.png'
+        if jmeno not in self.otisky:
+            self.uloz(jmeno, nahledy_mh.prebarvi_latku(self.zdroj(zdroj), uv_rohy, skupina, barvy, ostrov, logo,
+                                                       vyhladit))
+        return jmeno
+
+    def kuze(self, zdroj, klic, uv_rohy, barva):
+        jmeno = f'{zdroj.rsplit(".", 1)[0]}-{klic}.png'
+        if jmeno not in self.otisky:
+            self.uloz(jmeno, nahledy_mh.prebarvi_kuzi(self.zdroj(zdroj), uv_rohy, barva))
+        return jmeno
+
+    def karty(self, zdroj, klic, barva=None):
+        jmeno = f'{zdroj.rsplit(".", 1)[0]}-{klic}.png'
+        if jmeno not in self.otisky:
+            obr = self.zdroj(zdroj)
+            self.uloz(jmeno, obr if barva is None else nahledy_mh.prebarvi_karty(obr, barva))
+        return jmeno
+
+
+def textura_dye(polozka):
+    """Šedý detail: textura _dye u oblečení a vlasů, jinak barevná (boty)."""
+    jmeno = textura_kusu(polozka)
+    if polozka.druh in ('obleceni', 'vlasy'):
+        kmen, pripona = jmeno.rsplit('.', 1)
+        return f'{kmen}_dye.{pripona}'
+    return jmeno
+
+
+def vykresli_plan(mezi, obrazy, textury, cil, bpy_python, jmeno_planu, vypis, max_bajtu=300_000):
+    """Zapíše plán náhledů, vykreslí ho Blenderem a uloží JPEG (≤ 1 600 px, ≤ max_bajtu) do cil.
+
+    obrazy: [{'soubor', 'rozmer', 'meritko', 'vyska', 'site': [{'P', 'troj', 'uv', 'barvy', 'textura',
+    'alfa', 'barva'}]}].
+    """
+    from PIL import Image
+    pole, popis_obrazu = {}, []
+    for i, o in enumerate(obrazy):
+        site = []
+        for j, sit in enumerate(o['site']):
+            klic = f'o{i}_{j}'
+            pole[f'{klic}_polohy'] = sit['P']
+            pole[f'{klic}_troj'] = np.asarray(sit['troj'], dtype=np.int32)
+            popis = {'klic': klic}
+            if sit.get('uv') is not None:
+                pole[f'{klic}_uv'] = np.asarray(sit['uv'], dtype=np.float64)
+            if sit.get('barvy') is not None:
+                pole[f'{klic}_barvy'] = np.asarray(sit['barvy'], dtype=np.float64)
+            if sit.get('textura'):
+                popis['textura'] = sit['textura']
+                popis['alfa'] = bool(sit.get('alfa', False))
+            elif sit.get('barva') is not None:
+                popis['barva'] = [float(c) for c in sit['barva']]
+            site.append(popis)
+        vyska = o.get('vyska', 1.0)
+        popis_obrazu.append({'soubor': o['soubor'].replace('.jpg', '.png'), 'site': site, 'rozmer': list(o['rozmer']),
+                             'meritko': o['meritko'], 'kamera': do_blenderu((0.0, vyska, 20.0)),
+                             'cil': do_blenderu((0.0, vyska, 0.0)), 'format': 'PNG',
+                             'vzorku': o.get('vzorku', 48)})
+    pole['popis'] = np.array(json.dumps({'obrazy': popis_obrazu, 'otisky': dict(sorted(textury.otisky.items()))},
+                                        ensure_ascii=False, sort_keys=True))
+    mezi = Path(mezi)
+    npz.uloz_npz(mezi / jmeno_planu, pole)
+    pracovni = mezi / 'nahledy'
+    prikaz = [str(bpy_python or sys.executable), '-I', str(BLENDER_SKRIPT), '--mezi', str(mezi), '--nahledy',
+              '--plan', jmeno_planu, '--textury', str(textury.slozka), '--cil', str(pracovni)]
+    vypis('Blender: ' + ' '.join(prikaz))
+    subprocess.run(prikaz, check=True, stdout=subprocess.DEVNULL)
+    cil = Path(cil)
+    cil.mkdir(parents=True, exist_ok=True)
+    hotove = []
+    for o, p in zip(obrazy, popis_obrazu):
+        with Image.open(pracovni / p['soubor']) as obr:
+            obr = obr.convert('RGB')
+            if obr.width > 1600:
+                obr = obr.resize((1600, round(obr.height * 1600 / obr.width)), Image.LANCZOS)
+            for kvalita in (90, 86, 82, 78, 74, 70, 65, 60):
+                buf = io.BytesIO()
+                obr.save(buf, format='JPEG', quality=kvalita, optimize=True)
+                if buf.tell() <= max_bajtu:
+                    break
+            (cil / o['soubor']).write_bytes(buf.getvalue())
+            hotove.append(f'{o["soubor"]} ({buf.tell() // 1024} kB)')
+    vypis(f'Náhledy v {cil}: ' + ', '.join(hotove))
+    return hotove
+
+
+def site_hrdiny(vysledek_urovne, uroven, textury, barvy, kusy_zdroj, polozky, karty, tela_npz):
+    """Sítě hrdiny jedné úrovně pro náhled (souřadnice hry, bez otočení)."""
+    site = []
+    for k, s in sorted(vysledek_urovne.items()):
+        if k == 'telo':
+            uv_cele = tela_npz['male1591_uv' if uroven == 'L0' else 'proxy741_uv'][
+                tela_npz['male1591_troj_uv' if uroven == 'L0' else 'proxy741_troj_uv'].astype(np.int64)]
+            textura = textury.kuze(textura_kuze_hrdiny(), 'hrdina-' + uroven, uv_cele, barvy[kusy_mh.SKUPINA['kuze']])
+            site.append({'P': s.polohy, 'troj': s.troj, 'uv': s.uv_rohy, 'textura': textura})
+            continue
+        if s.uv_rohy is None:
+            site.append({'P': s.polohy, 'troj': s.troj,
+                         'barvy': np.array([barvy[g] for g in s.skupina])})
+            continue
+        soubor = hrdina_mh.KUSY[k][0]
+        polozka = polozky[hrdina_mh.POLOZKA_SOUBORU[soubor]]
+        if polozka.druh == 'oci':
+            textura = textury.karty('eyes_brown.png', 'puvodni')
+            alfa = False
+        else:
+            # celý zdroj (všechny ostrovy textury) určí oblasti skupin
+            uv_z, sk_z = zdroj_uv_skupiny(soubor, kusy_zdroj)
+            vyhladit = (kusy_mh.SKUPINA['tricko'],) if soubor == 'outfit_male_casualsuit05' else ()
+            textura = textury.latka(textura_dye(polozka), 'hrdina', uv_z, sk_z, barvy, vyhladit=vyhladit)
+            alfa = polozka.druh == 'vlasy'
+        site.append({'P': s.polohy, 'troj': s.troj, 'uv': s.uv_rohy, 'textura': textura, 'alfa': alfa})
+    if uroven == 'L0':
+        for P, troj, uv, textura, oboci in karty:
+            jmeno = textury.karty(textura, 'hrdina' if oboci else 'puvodni',
+                                  barvy[kusy_mh.SKUPINA['oboci']] if oboci else None)
+            site.append({'P': P, 'troj': troj, 'uv': uv, 'textura': jmeno, 'alfa': True})
+    return site
+
+
+def textura_kuze_hrdiny():
+    return 'skin_young_caucasian_male.jpg'
+
+
+def zdroj_uv_skupiny(soubor, kusy_zdroj):
+    """UV rohů a skupiny všech kusů hrdiny ze stejného souboru (pro rastr skupin celé textury)."""
+    uv, sk = [], []
+    for k, z in sorted(kusy_zdroj.items()):
+        if hrdina_mh.KUSY[k][0] == soubor:
+            uv.append(z.uv[z.troj_uv])
+            sk.append(z.skupina)
+    return np.concatenate(uv), np.concatenate(sk)
+
+
+def posun(site, uhel, dx):
+    return [dict(s, P=nahledy_mh.otoc(s['P'], uhel) + np.array([dx, 0.0, 0.0])) for s in site]
+
+
+def sestav_hrdinu(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, nahledy=None, vypis=print):
+    """Krok 5: hlavní postava ve variantách tricko a kosile (L0, L1, L2) a náhledy."""
+    manifest, typy, polozky, overene, podklady, tela, topologie = nacti_vstupy_kusu(data, mezi, manifest)
+    mezi = Path(mezi)
+    zacatek = time.time()
+    plan, kusy_zdroj, telo = hrdina_mh.priprav(data, mezi, manifest, polozky, podklady, overene, typy, vypis)
+    if blender:
+        prikaz = [str(bpy_python or sys.executable), '-I', str(BLENDER_SKRIPT), '--mezi', str(mezi), '--hrdina']
+        vypis('Blender: ' + ' '.join(prikaz))
+        subprocess.run(prikaz, check=True, stdout=subprocess.DEVNULL)
+    bpy = {k['jmeno'][len('hrdina-'):]: hrdina_mh.nacti_bpy_hrdiny(mezi, k['jmeno']) for k in plan['kusy']}
+    for o in plan['obalky']:
+        bpy[o['jmeno'][len('hrdina-'):]] = hrdina_mh.nacti_bpy_hrdiny(mezi, o['jmeno'])
+    tela_npz = npz.nacti_npz(mezi / 'tela-topologie.npz')
+    jmena = list(podklady.rig.jmena)
+    zprava, vysledky = {'verze': 'hrdina-1', 'varianty': {}}, {}
+    for varianta in hrdina_mh.VARIANTY:
+        vysledek, z = hrdina_mh.sloz_variantu(varianta, telo, topologie, tela_npz, kusy_zdroj, bpy, vypis)
+        npz.uloz_npz(mezi / f'hrdina-{varianta}.npz', hrdina_mh.pole_varianty(vysledek, jmena))
+        zprava['varianty'][varianta] = z
+        vysledky[varianta] = vysledek
+        vypis(f'hrdina {varianta} hotový ({time.time() - zacatek:.0f} s)')
+    zprava['vstupy'] = plan['vstupy']
+    text = json.dumps(zaokrouhli(zprava, 4), ensure_ascii=False, indent=2, sort_keys=True) + '\n'
+    npz.zapis_atomicky(mezi / 'hrdina-zprava.json', text.encode('utf-8'))
+    if nahledy:
+        palety = palety_z_modelu()
+        barvy = barvy_palety(palety['hero']['palette'])
+        textury = Textury(data, manifest, mezi / 'nahledy-textury', zmensit=2048)
+        karty = karty_obliceje(data, overene, podklady, telo)
+        obrazy = []
+        for varianta, vysledek in vysledky.items():
+            l0 = site_hrdiny(vysledek['L0'], 'L0', textury, barvy, kusy_zdroj, polozky, karty, tela_npz)
+            site = posun(l0, 0, -1.0) + posun(l0, 180, 0.0) + posun(l0, 90, 1.0)
+            obrazy.append({'soubor': f'hrdina-{varianta}.jpg', 'rozmer': (1600, 1000), 'meritko': 3.2,
+                           'vyska': 0.93, 'site': site, 'vzorku': 64})
+            site = (posun(l0, 0, -0.9) + posun(l0, 35, -0.3) + posun(l0, 145, 0.3) + posun(l0, 180, 0.9))
+            obrazy.append({'soubor': f'hrdina-{varianta}-detail.jpg', 'rozmer': (1600, 1000), 'meritko': 2.4,
+                           'vyska': 1.3, 'site': site, 'vzorku': 64})
+            urovne = []
+            for i, uroven in enumerate(('L0', 'L1', 'L2')):
+                s = site_hrdiny(vysledek[uroven], uroven, textury, barvy, kusy_zdroj, polozky, karty, tela_npz)
+                urovne += posun(s, 0, (i - 1) * 0.9)
+            obrazy.append({'soubor': f'hrdina-{varianta}-urovne.jpg', 'rozmer': (1600, 1000), 'meritko': 3.2,
+                           'vyska': 0.93, 'site': urovne, 'vzorku': 48})
+        vykresli_plan(mezi, obrazy, textury, nahledy, bpy_python, 'nahledy-hrdina.npz', vypis)
+    return zprava
+
+
+def site_chodce(podoba, typ, telo, topologie, tela_npz, kusy, druhy, polozky_k, textury, barvy, klic, karty,
+                zdroje_k):
+    """Sítě chodce L0 v herním obarvení."""
+    topo0 = topologie[podoba.pohlavi, 'L0']
+    proxy = kratke_jmeno(tela_mh.PROXY[podoba.pohlavi]['L0'])
+    skryte = kusy_mh.skryte_telo(podoba, 'L0', kusy, len(topo0.troj))
+    uv = tela_npz[f'{proxy}_uv'][tela_npz[f'{proxy}_troj_uv'].astype(np.int64)]
+    site = [{'P': telo.L0, 'troj': topo0.troj[~skryte], 'uv': uv[~skryte],
+             'textura': textury.kuze(textura_kuze(typ), klic, uv, barvy[kusy_mh.SKUPINA['kuze']])}]
+    for k in kusy_mh.kusy_podoby(podoba):
+        u = kusy[k]['L0']
+        P, _ = kusy_mh.umisti(u.vazba, telo.L0, topo0.troj)
+        druh = druhy[k]
+        if druh == 'doplnek':
+            g = kusy_mh.SKUPINA['batoh' if k.startswith('batoh') else 'doplnek']
+            site.append({'P': P, 'troj': u.troj, 'barvy': np.array([barvy.get(int(x), barvy[g]) for x in u.skupina])})
+            continue
+        polozka = polozky_k[k]
+        troj = u.troj
+        sk = u.skupina
+        if k == podoba.boty:
+            vyber = ~kusy_mh.skryte_boty(podoba, 'L0', kusy)
+            troj, sk = troj[vyber], sk[vyber]
+        if druh == 'oci':
+            textura = textury.karty('eyes_brown.png', 'puvodni')
+        else:
+            # oblasti skupin z plné sítě zdroje (zjednodušená L0 nepokryje okraje ostrovů celé)
+            z = zdroje_k(k)
+            textura = textury.latka(textura_dye(polozka), klic, z.uv[z.troj_uv], z.skupina, barvy,
+                                    ostrov=z.ostrov, logo=nahledy_mh.logo_ostrov(polozka))
+        site.append({'P': P, 'troj': troj, 'uv': u.uv[troj], 'textura': textura, 'alfa': druh == 'vlasy'})
+    for P, troj, uvk, textura, oboci in karty:
+        jmeno = textury.karty(textura, klic if oboci else 'puvodni', barvy[kusy_mh.SKUPINA['oboci']] if oboci else None)
+        site.append({'P': P, 'troj': troj, 'uv': uvk, 'textura': jmeno, 'alfa': True})
+    return site
+
+
+def nahledy_barvy(data, mezi, cil, manifest=MANIFEST, bpy_python=None, vypis=print):
+    """Náhledy chodců v herním obarvení (palety modelLook): chodci-barvy-{muzi,zeny}-{predni,zadni}.jpg."""
+    manifest, typy, polozky, overene, podklady, tela, topologie = nacti_vstupy_kusu(data, mezi, manifest)
+    mezi = Path(mezi)
+    zprava = json.loads((mezi / 'kusy-zprava.json').read_text(encoding='utf-8'))
+    kusy, druhy, polozky_k = {}, {}, {}
+    for jmeno, z in zprava['kusy'].items():
+        kusy[jmeno] = kusy_mh.kus_z_npz(npz.nacti_npz(mezi / f'kus-{jmeno}.npz'))
+        druhy[jmeno] = z['druh']
+        polozky_k[jmeno] = polozky[z['polozka']]
+    tela_npz = npz.nacti_npz(mezi / 'tela-topologie.npz')
+    palety = palety_z_modelu()
+    textury = Textury(data, manifest, mezi / 'nahledy-textury', zmensit=1024)
+    zdroje = {}
+
+    def zdroj(jmeno):
+        if jmeno not in zdroje:
+            zdroje[jmeno] = kusy_mh.zdroj_z_npz(npz.nacti_npz(mezi / f'zdroj-{jmeno}.npz'))
+        return zdroje[jmeno]
+
+    typ_podle_id = {t.id: t for t in typy}
+    podoby = kusy_mh.podoby_pro_kontrolu(typy, polozky, pravidla=manifest['pravidla'], na_typ=1)
+    obrazy = []
+    for pohlavi, nazev, zaklad in (('muz', 'muzi', 0), ('zena', 'zeny', 4)):
+        vybrane = [p for p in podoby if p.pohlavi == pohlavi]
+        postavy = []
+        for i, p in enumerate(vybrane):
+            varianta = (zaklad + 8 * i + (i % 4)) % 40
+            look = palety['ped'][varianta]
+            barvy = barvy_palety(look['palette'])
+            karty = karty_obliceje(data, overene, podklady, tela[p.typ])
+            site = site_chodce(p, typ_podle_id[p.typ], tela[p.typ], topologie, tela_npz, kusy, druhy, polozky_k,
+                               textury, barvy, f'v{varianta}', karty, zdroj)
+            postavy.append(site)
+            vypis(f'chodec {p.typ} varianta {varianta}: {p.obleceni}, {p.vlasy}, {p.doplnek or "bez doplňku"}')
+        n = len(postavy)
+        for uhel, strana in ((0, 'predni'), (180, 'zadni')):
+            site = []
+            for i, s in enumerate(postavy):
+                site += posun(s, uhel, (i - (n - 1) / 2) * 0.78)
+            obrazy.append({'soubor': f'chodci-barvy-{nazev}-{strana}.jpg', 'rozmer': (1600, 720), 'meritko': 4.9,
+                           'vyska': 1.0, 'site': site, 'vzorku': 48})
+    return vykresli_plan(mezi, obrazy, textury, cil, bpy_python, 'nahledy-barvy.npz', vypis)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Sestavení realistických postav z dat MakeHuman (E144).')
     podprikazy = parser.add_subparsers(dest='prikaz', required=True)
@@ -866,6 +1193,21 @@ def main(argv=None):
     p.add_argument('--bez-blenderu', action='store_true',
                    help='nespouštět Blender, použít bpy-*.npz z předchozího běhu')
     p.add_argument('--nahledy', type=Path, help='vykreslit i náhledy chodců do této složky (mimo git)')
+    p = podprikazy.add_parser('hrdina', help='hlavní postava, varianty tricko a kosile (krok 5)')
+    p.add_argument('--data', type=Path, default=DATA, help='složka rozbaleno/ z tools/postavy_mh/stahni.py')
+    p.add_argument('--cil', type=Path, default=CIL, help='složka mezivýsledků (s výsledky kroku `tela`)')
+    p.add_argument('--manifest', type=Path, default=MANIFEST, help='manifest s tabulkou položek')
+    p.add_argument('--bpy-python', type=Path, default=Path(sys.executable),
+                   help='interpret Pythonu s modulem bpy 5.3.0 (výchozí: tento interpret)')
+    p.add_argument('--bez-blenderu', action='store_true', help='použít bpy-hrdina-*.npz z předchozího běhu')
+    p.add_argument('--nahledy', type=Path, help='vykreslit náhledy hrdiny do této složky (mimo git)')
+    p = podprikazy.add_parser('nahledy-barvy', help='náhledy chodců v herním obarvení (krok 5)')
+    p.add_argument('--data', type=Path, default=DATA, help='složka rozbaleno/ z tools/postavy_mh/stahni.py')
+    p.add_argument('--cil', type=Path, default=CIL, help='složka mezivýsledků (s výsledky kroku `urovne`)')
+    p.add_argument('--manifest', type=Path, default=MANIFEST, help='manifest s tabulkou položek')
+    p.add_argument('--bpy-python', type=Path, default=Path(sys.executable),
+                   help='interpret Pythonu s modulem bpy 5.3.0 (výchozí: tento interpret)')
+    p.add_argument('--nahledy', type=Path, required=True, help='složka náhledů (mimo git)')
     volby = parser.parse_args(argv)
     try:
         if volby.prikaz == 'tela':
@@ -875,6 +1217,11 @@ def main(argv=None):
         elif volby.prikaz == 'urovne':
             sestav_urovne(volby.data, volby.cil, volby.manifest, bpy_python=volby.bpy_python,
                           blender=not volby.bez_blenderu, nahledy=volby.nahledy)
+        elif volby.prikaz == 'hrdina':
+            sestav_hrdinu(volby.data, volby.cil, volby.manifest, bpy_python=volby.bpy_python,
+                          blender=not volby.bez_blenderu, nahledy=volby.nahledy)
+        elif volby.prikaz == 'nahledy-barvy':
+            nahledy_barvy(volby.data, volby.cil, volby.nahledy, volby.manifest, bpy_python=volby.bpy_python)
     except (tela_mh.ChybaDat, packy.ChybaPacku, kusy_mh.ChybaKusu) as chyba:
         print(f'Chyba v datech: {chyba}', file=sys.stderr)
         return 1

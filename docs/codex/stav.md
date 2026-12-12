@@ -61,7 +61,9 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 
 ## Zbývá
 
-- Krok 5 (hlavní postava) běží: nejdřív náhledy pro autora, potom testy, dvojí sestavení a testy
+- Krok 5 (hlavní postava), první část hotová: `hrdina.py`, `nahledy.py`, `palety.mjs`, `sestav.py
+  hrdina` a `nahledy-barvy`; hrdina tričko L0/L1/L2 5 488/1 995/820, košile 5 636/2 061/820 (oblečení
+  L0 2 209 > 2 200, snížit cíl košile na 410). Náhledy poslány autorovi. Zbývá: potom testy, dvojí sestavení a testy
   `KusyZDat`/`UrovneZDat` nad opravou kroku 4 (klín L2 sportsuit01, zářez L1, mez těla skrz
   oblečení 10 vrcholů, medián neshody žen 0,016). Kroky 6–11 podle zadání.
 - Krok 7: tabulku typu z GLB převést na tvar `{ body, dily }` a nastavit `userData.geo` přes
