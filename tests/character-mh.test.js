@@ -44,7 +44,7 @@ import {
   makePedMesh,
   modelLook,
 } from '../src/entities/models.js';
-import { RIDER_ORIGIN, poseBikeRider } from '../src/entities/bike-model.js';
+import { poseBikeRider } from '../src/entities/bike-model.js';
 import { loadAll } from '../src/data.js';
 import { buildSave } from '../src/game/save-snapshot.js';
 import { parseSave } from '../src/game/save-data.js';
@@ -482,14 +482,16 @@ test('kosti chodce a hrdiny podle typu, pád s 11 potomky a obalová koule', () 
   }
 });
 
-test('kolo s kostrou typu (z ≠ 0): póza bez NaN, nohy na pedálech, ruce u řídítek', () => {
+test('kolo s kostrou typu (z ≠ 0): póza bez NaN, kotníky na pedálech a zápěstí na úchopech', () => {
   const GRIP = [1.17, 0.39];
-  for (const typ of ['M5', 'M6', 'Z5', 'Z6', 'hrdina']) {
+  for (const typ of Object.keys(model.extras.typy)) {
     const kostra = mhSkeleton(model, typ),
-      tuning = poseTuning(kostra);
+      tuning = poseTuning(kostra),
+      origin = tuning.ride.origin;
     assert.ok(tuning.bike.hip[1] !== 0 || kostra.body.rameno1[2] !== 0, 'kostra má z ≠ 0');
     const rider = new Map(PART_NAMES.map((name) => [name, new Bone()]));
-    let worstWrist = 0;
+    let worstWrist = 0,
+      worstAnkle = 0;
     for (let i = 0; i < 16; i++) {
       const crank = (i / 16) * Math.PI * 2;
       poseBikeRider(rider, crank, tuning);
@@ -500,17 +502,17 @@ test('kolo s kostrou typu (z ≠ 0): póza bez NaN, nohy na pedálech, ruce u ř
       const fk = forwardKinematics(kostra, pose, tuning);
       assert.ok(Object.values(fk).flat().every(Number.isFinite), `${typ} bez NaN`);
       for (const side of [1, -1]) {
-        const [y, z] = [fk['zapesti' + side][1] + RIDER_ORIGIN[1], fk['zapesti' + side][2] + RIDER_ORIGIN[2]];
+        const [y, z] = [fk['zapesti' + side][1] + origin[1], fk['zapesti' + side][2] + origin[2]];
         worstWrist = Math.max(worstWrist, Math.hypot(y - GRIP[0], z - GRIP[1]));
         const pedal = [0.37 + side * 0.14 * Math.cos(crank), -0.08 + side * 0.14 * Math.sin(crank)];
-        const ankle = [fk['kotnik' + side][1] + RIDER_ORIGIN[1], fk['kotnik' + side][2] + RIDER_ORIGIN[2]];
-        // změřeno 7–8 mm (kotník typu je o 8 mm za osou lýtka)
-        assert.ok(Math.hypot(ankle[0] - pedal[0], ankle[1] - pedal[1]) < 0.015, `${typ} kotník na pedálu`);
+        const ankle = [fk['kotnik' + side][1] + origin[1], fk['kotnik' + side][2] + origin[2]];
+        worstAnkle = Math.max(worstAnkle, Math.hypot(ankle[0] - pedal[0], ankle[1] - pedal[1]));
       }
     }
-    // Změřeno 6,7–8,4 cm: paže typu nevisí svisle (loket a zápěstí mají z ≠ 0), ohyb v rovině y–z s tím
-    // nepočítá. Přesnost ≤ 3 cm dopočítá krok 8 (poseTuning pro tabulky MakeHuman); teď jen ruce u řídítek.
-    assert.ok(worstWrist < 0.1, `${typ}: zápěstí ${worstWrist.toFixed(3)} m od úchopu`);
+    // Krok 8: ohyb v rovině y–z počítá s průměty článků a jejich sklonem v klidu (paže typu nevisí
+    // svisle, kotník je o 8 mm za osou lýtka). Zadání: zápěstí ≤ 2 cm, kotník ≤ 3 cm (změřeno pod 1 mm).
+    assert.ok(worstWrist <= 0.02, `${typ}: zápěstí ${worstWrist.toFixed(4)} m od úchopu`);
+    assert.ok(worstAnkle <= 0.015, `${typ}: kotník ${worstAnkle.toFixed(4)} m od pedálu`);
   }
 });
 

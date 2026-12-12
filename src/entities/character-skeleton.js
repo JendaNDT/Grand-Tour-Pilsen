@@ -14,7 +14,32 @@
 //   body: { panev, pas, krk, temeno, oko±1, rameno±1, loket±1, zapesti±1, 'dlan-1', kycel±1,
 //           koleno±1, kotnik±1 } – body kloubů (±1 = strana, např. 'rameno1' a 'rameno-1');
 //   dily: { <jméno dílu>: { stred: [x, y, z], kvadr: [šířka, výška, hloubka] } } pro 11 dílů;
-//   pozy (nepovinné): úhly póz naměřené na modelu, viz poseTuning().
+//   pozy (nepovinné): úhly póz naměřené na modelu, viz poseTuning();
+//   telefon (nepovinný, tabulky MakeHuman): { stred: střed telefonu v dlani, osy: [displej, délka, šířka] }
+//   – jednotkové osy telefonu v klidové póze (displej míří od dlaně, délka ke konečkům prstů).
+import {
+  CHEST_TILT,
+  CRANK_ARM,
+  CRANK_Z,
+  ANKLE_Y,
+  GRIP_Y,
+  GRIP_Z,
+  HEAD_TILT,
+  RIDER_ORIGIN,
+  SEAT_TUBE,
+} from './bike-geometry.js';
+import {
+  apply,
+  columns,
+  cross,
+  eulerFromMatrix,
+  eulerXYZ,
+  leastSquares,
+  multiply,
+  sub,
+  transpose,
+  unit,
+} from '../util/ik.js';
 
 // Pevná stavba fyzikální postavy, společná všem kostrám: pořadí dílů (je to i pořadí kostí sítě),
 // rodič, bod tabulky, ve kterém je díl připojený k rodiči, meze kloubu ve stupních (kužel
@@ -110,9 +135,11 @@ export const KOSTRA_E137 = freeze({
     'lytko-1': { stred: [-0.12, 0.235, 0], kvadr: [0.17, 0.41, 0.19] },
   },
   // Úhly změřené na modelu E137 (rad): natočení kosti telefonu vůči předloktí, aby displej v ruce
-  // před hrudníkem mířil k očím, a ruce v bok (paže strany 1 [x, y, z], ohnutí lokte).
+  // před hrudníkem mířil k očím, pravá paže s telefonem (přírůstek k póze v klidu) a ruce v bok
+  // (paže strany 1 [x, y, z], ohnutí lokte).
   pozy: {
     telefon: [-1.238, -0.946, -1.323],
+    telefonRuka: { paze: [-0.8, 0.5, 0.15], predlokti: -1.5 },
     bok: { paze: [0.78, -0.6, 0.43], predlokti: -1.28 },
   },
 });
@@ -142,13 +169,27 @@ export function boneJoints(kostra) {
   return STAVBA.map((s) => [...kostra.body[s.kloub ?? 'panev']]);
 }
 
+// Pevné části póz z character-pose.js, se kterými počítají IK rukou v bok a telefonu: paže v klidu
+// (odklon od těla do strany a pokrčený loket) a předklon hlavy a hrudníku při pohledu do telefonu.
+export const ARM_REST = Object.freeze({ odklon: 0.07, loket: -0.12 });
+export const PHONE_LEAN = Object.freeze({ hlava: 0.3, hrudnik: 0.05 });
+/** Telefon drží postava 0,30 m před očima a 0,18 m pod nimi. */
+export const PHONE_TARGET = Object.freeze({ pred: 0.3, pod: 0.18 });
+/** Hloubka krabice pizzy (m) a mezera mezi krabicí a břichem u tabulek MakeHuman. */
+export const PIZZA_BOX = 0.36,
+  PIZZA_GAP = 0.03;
+
 /**
  * Kotva krabice pizzy na postavě při chůzi (střed krabice v souřadnicích postavy): v pase o 4 cm
- * níž, 27 cm před tělem a 10 cm vně levé kyčle. U E137 je to (0,22; 0,96; 0,27).
+ * níž a 10 cm vně levé kyčle. U E137 (tabulka s naměřenými pózami) 27 cm před tělem, tedy
+ * (0,22; 0,96; 0,27); u tabulek MakeHuman je zadní stěna krabice 3 cm před přední stěnou
+ * kvádru pánve nebo hrudníku (kvádry obsahují aspoň 90 % vrcholů dílu, je to tedy břicho).
  */
 export function carryAnchor(kostra) {
   const { kycel1, pas } = kostra.body;
-  return [kycel1[0] + 0.1, pas[1] - 0.04, pas[2] + 0.27];
+  if (kostra.pozy) return [kycel1[0] + 0.1, pas[1] - 0.04, pas[2] + 0.27];
+  const front = Math.max(...['panev', 'hrudnik'].map((d) => kostra.dily[d].stred[2] + kostra.dily[d].kvadr[2] / 2));
+  return [kycel1[0] + 0.1, pas[1] - 0.04, front + PIZZA_GAP + PIZZA_BOX / 2];
 }
 
 // Výška kyčlí, pro kterou platí délka kroku v character-pose.js (strideLength).
@@ -159,6 +200,230 @@ const KRK_PLAVANI = 0.29,
 
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const bothSides = (f) => (f(1) + f(-1)) / 2;
+const RAD = Math.PI / 180;
+
+// Meze kloubu ve tvaru póz (rad): { x: [min, max], y, z } z mezí fyzikální postavy (jako JOINT_LIMITS
+// v character-pose.js, kde se natočení na meze ořízne).
+function limits(name) {
+  const s = STAVBA[PART_NAMES.indexOf(name)];
+  if (s.hinge) return { x: [s.hinge[0] * RAD, s.hinge[1] * RAD], y: [0, 0], z: [0, 0] };
+  const [normal, plane, twist] = s.cone.map((deg) => deg * RAD);
+  return { x: [-normal, normal], y: [-twist, twist], z: [-plane, plane] };
+}
+
+/**
+ * Úhly paže (přírůstek [x, y, z] ramene a ohnutí lokte k póze v klidu), se kterými bod point
+ * na předloktí strany side dosáhne cíle target(frames). pose(θ) dá klouby a kořen pózy, ref = úhly E137,
+ * ke kterým se řešení drží (lokty do stran a dozadu jako u E137). Nejdřív se hledá kompromis mezi cílem
+ * a úhly E137, pak se zpřesní na cíl. Úhly zůstávají v mezích kloubů.
+ */
+function reachArm(kostra, side, point, target, pose, ref) {
+  const arm = limits('paze' + side),
+    elbow = limits('predlokti' + side),
+    rest = [0, 0, side * ARM_REST.odklon, ARM_REST.loket];
+  const lower = [arm.x[0], arm.y[0], arm.z[0], elbow.x[0]].map((v, i) => v - rest[i]),
+    upper = [arm.x[1], arm.y[1], arm.z[1], elbow.x[1]].map((v, i) => v - rest[i]);
+  const forearm = PART_NAMES.indexOf('predlokti' + side);
+  const residual = (weight) => (theta) => {
+    const frames = boneFrames(kostra, pose(theta));
+    const miss = sub(pointOn(kostra, frames, forearm, point), target(frames));
+    return [...miss, ...theta.map((v, i) => weight * (v - ref[i]))];
+  };
+  const rough = leastSquares(residual(0.05), ref, lower, upper);
+  return leastSquares(residual(1e-4), rough, lower, upper);
+}
+
+/** Póza s pevnými klouby joints a pažemi strany side podle θ (přírůstky k póze v klidu). */
+function armPose(joints, side, theta) {
+  return {
+    joints: {
+      ...joints,
+      ['paze' + side]: [theta[0], theta[1], theta[2] + side * ARM_REST.odklon],
+      ['predlokti' + side]: [theta[3] + ARM_REST.loket, 0, 0],
+    },
+    root: {},
+  };
+}
+
+/**
+ * Ruce v bok pro tabulku bez naměřených úhlů: IK dvou článků. Zápěstí strany 1 jde do pasu 2 cm vně
+ * boku kvádru pánve a 2 cm před osu pasu, loket do strany a dozadu (k úhlům E137). Vrací úhly ve tvaru
+ * KOSTRA_E137.pozy.bok.
+ */
+export function akimboTarget(kostra) {
+  const { panev } = kostra.dily,
+    pas = kostra.body.pas;
+  return [panev.stred[0] + panev.kvadr[0] / 2 + 0.02, pas[1], pas[2] + 0.02];
+}
+function akimboFit(kostra) {
+  const ref = KOSTRA_E137.pozy.bok,
+    target = akimboTarget(kostra);
+  const theta = reachArm(
+    kostra,
+    1,
+    kostra.body.zapesti1,
+    () => target,
+    (t) => armPose({}, 1, t),
+    [...ref.paze, ref.predlokti],
+  );
+  return { paze: theta.slice(0, 3), predlokti: theta[3] };
+}
+
+/** Pevné klouby pózy s telefonem (hlava a hrudník skloněné, levá ruka v klidu). */
+const PHONE_JOINTS = { hlava: [PHONE_LEAN.hlava, 0, 0], hrudnik: [PHONE_LEAN.hrudnik, 0, 0] };
+
+/** Střed očí v póze a bod, kam patří telefon (0,30 m před očima a 0,18 m pod nimi). */
+export function phoneGoal(kostra, frames) {
+  const head = PART_NAMES.indexOf('hlava');
+  const eyes = [0, 1, 2].map(
+    (k) =>
+      (pointOn(kostra, frames, head, kostra.body.oko1)[k] + pointOn(kostra, frames, head, kostra.body['oko-1'])[k]) / 2,
+  );
+  return { eyes, target: [eyes[0], eyes[1] - PHONE_TARGET.pod, eyes[2] + PHONE_TARGET.pred] };
+}
+
+/**
+ * Telefon pro tabulku s osami telefonu (MakeHuman): IK pravé paže na bod před očima a natočení kosti
+ * telefonu vůči předloktí tak, aby displej mířil k očím a horní hrana telefonu od nich. Vrací
+ * { ruka: přírůstky pravé paže a lokte ve tvaru pozy.telefonRuka, rotace: [x, y, z] kosti telefonu }.
+ */
+function phoneFit(kostra) {
+  const ref = KOSTRA_E137.pozy.telefonRuka,
+    phone = kostra.telefon;
+  const pose = (theta) => armPose(PHONE_JOINTS, -1, theta);
+  const theta = reachArm(kostra, -1, phone.stred, (frames) => phoneGoal(kostra, frames).target, pose, [
+    ...ref.paze,
+    ref.predlokti,
+  ]);
+  const frames = boneFrames(kostra, pose(theta)),
+    forearm = frames[PART_NAMES.indexOf('predlokti-1')].rotation;
+  const center = pointOn(kostra, frames, PART_NAMES.indexOf('predlokti-1'), phone.stred);
+  const view = unit(sub(phoneGoal(kostra, frames).eyes, center));
+  const up = unit(
+    sub(
+      [0, 1, 0],
+      view.map((v) => v * view[1]),
+    ),
+  );
+  const wanted = columns(view, up, cross(view, up)),
+    rest = columns(...phone.osy);
+  return {
+    ruka: { paze: theta.slice(0, 3), predlokti: theta[3] },
+    rotace: eulerFromMatrix(multiply(multiply(transpose(forearm), wanted), transpose(rest))),
+  };
+}
+
+// ---- jezdec na kole
+
+const LOW_PEDAL = [ANKLE_Y - CRANK_ARM, CRANK_Z];
+
+/**
+ * Končetina v rovině y–z (kolo ohýbá klouby jen kolem osy x): délky průmětů obou článků a jejich
+ * úhly v klidu (0 = svisle dolů, kladný úhel = konec dozadu jako rotation.x kosti). Průměr obou stran.
+ */
+function planarLimb(b, top, mid, end) {
+  const one = (side) => {
+    const u = sub(b[mid + side], b[top + side]),
+      l = sub(b[end + side], b[mid + side]);
+    return [Math.hypot(u[1], u[2]), Math.hypot(l[1], l[2]), Math.atan2(-u[2], -u[1]), Math.atan2(-l[2], -l[1])];
+  };
+  return [0, 1, 2, 3].map((k) => (one(1)[k] + one(-1)[k]) / 2);
+}
+
+// Kyčel a rameno jezdce v soustavě kola (y, z) pro počátek origin a předklon hrudníku tilt.
+function riderHip(bike, origin) {
+  return [origin[1] + bike.hip[0], origin[2] + bike.hip[1]];
+}
+function riderShoulder(bike, origin, tilt) {
+  const [up, forward] = bike.shoulder;
+  return [
+    origin[1] + bike.waist[0] + (up * Math.cos(tilt) - forward * Math.sin(tilt)),
+    origin[2] + bike.waist[1] + (up * Math.sin(tilt) + forward * Math.cos(tilt)),
+  ];
+}
+
+// Vysunutí sedla podél sedlové trubky (m), aby kyčel byla od nejnižšího pedálu reach daleko; kyčel
+// leží tam, kde u E137, posunutá o totéž vysunutí.
+function saddleFor(reach, hip0) {
+  const d = [hip0[0] - LOW_PEDAL[0], hip0[1] - LOW_PEDAL[1]],
+    du = d[0] * SEAT_TUBE[0] + d[1] * SEAT_TUBE[1];
+  return -du + Math.sqrt(Math.max(0, du * du - (d[0] * d[0] + d[1] * d[1]) + reach * reach));
+}
+
+// Předklon hrudníku, při kterém je rameno od úchopu reach daleko (půlením; čím větší předklon, tím
+// blíž k řídítkům).
+function tiltFor(bike, origin, reach) {
+  let lo = 0.2,
+    hi = 1.4;
+  const gap = (tilt) => {
+    const [y, z] = riderShoulder(bike, origin, tilt);
+    return Math.hypot(GRIP_Y - y, GRIP_Z - z) - reach;
+  };
+  if (gap(hi) > 0) return hi;
+  for (let i = 0; i < 64; i++) {
+    const mid = (lo + hi) / 2;
+    if (gap(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Posazení jezdce na kolo podle kostry. Proti E137 se sedlo vysune podél sedlové trubky tak, aby noha
+ * v dolní úvrati byla natažená stejným dílem délky jako u E137, a hrudník se předkloní tak, aby ruce
+ * dosáhly na řídítka stejně pokrčené. U E137 vyjde přesně dnešní poloha (rozdíly téhož výpočtu jsou 0).
+ */
+function rideFit(kostra, bike) {
+  const leg = planarLimb(kostra.body, 'kycel', 'koleno', 'kotnik'),
+    arm = planarLimb(kostra.body, 'rameno', 'loket', 'zapesti');
+  e137Ride ??= rideBase(KOSTRA_E137);
+  const base = e137Ride;
+  const raw = (legLength) => saddleFor((base.legReach / base.legLength) * legLength, base.hip);
+  const saddle = raw(leg[0] + leg[1]) - raw(base.legLength);
+  const origin = [
+    RIDER_ORIGIN[0],
+    RIDER_ORIGIN[1] + (base.bike.hip[0] - bike.hip[0]) + saddle * SEAT_TUBE[0],
+    RIDER_ORIGIN[2] + (base.bike.hip[1] - bike.hip[1]) + saddle * SEAT_TUBE[1],
+  ];
+  const tiltRaw = (b, o, armLength) => tiltFor(b, o, (base.armReach / base.armLength) * armLength);
+  const tilt = CHEST_TILT + (tiltRaw(bike, origin, arm[0] + arm[1]) - tiltRaw(base.bike, RIDER_ORIGIN, base.armLength));
+  return { origin, saddle, tilt, head: HEAD_TILT - (tilt - CHEST_TILT), leg, arm };
+}
+let e137Ride = null;
+function rideBase(kostra) {
+  const bike = bikeBody(kostra),
+    leg = planarLimb(kostra.body, 'kycel', 'koleno', 'kotnik'),
+    arm = planarLimb(kostra.body, 'rameno', 'loket', 'zapesti');
+  const hip = riderHip(bike, RIDER_ORIGIN),
+    shoulder = riderShoulder(bike, RIDER_ORIGIN, CHEST_TILT);
+  return {
+    bike,
+    hip,
+    legLength: leg[0] + leg[1],
+    legReach: Math.hypot(hip[0] - LOW_PEDAL[0], hip[1] - LOW_PEDAL[1]),
+    armLength: arm[0] + arm[1],
+    armReach: Math.hypot(GRIP_Y - shoulder[0], GRIP_Z - shoulder[1]),
+  };
+}
+
+// Rozměry jezdce na kole (tuning.bike), viz poseTuning().
+function bikeBody(kostra) {
+  const b = kostra.body;
+  const length = (from, to) => bothSides((side) => distance(b[from + side], b[to + side])),
+    hip = (k) => bothSides((side) => b['kycel' + side][k]),
+    shoulder = (k) => bothSides((side) => b['rameno' + side][k]);
+  return {
+    hip: [hip(1), hip(2)],
+    waist: [b.pas[1], b.pas[2]],
+    shoulder: [shoulder(1) - b.pas[1], shoulder(2) - b.pas[2]],
+    thigh: length('kycel', 'koleno'),
+    shin: length('koleno', 'kotnik'),
+    arm: length('rameno', 'loket'),
+    forearm: length('loket', 'zapesti'),
+  };
+}
+
+const tunings = new WeakMap();
 
 /**
  * Čísla pro pózy postavy s danou kostrou (počítají se jednou na kostru):
@@ -166,75 +431,59 @@ const bothSides = (f) => (f(1) + f(-1)) / 2;
  * - stride: násobek délky kroku podle výšky kyčlí (kyčel.y / 0,84);
  * - swim, tread: o kolik je počátek postavy pod hladinou při plavání a při šlapání vody;
  * - carry: kotva krabice pizzy, viz carryAnchor();
- * - phone: natočení kosti telefonu v ruce [x, y, z];
+ * - phone: natočení kosti telefonu v ruce [x, y, z]; phoneArm: pravá paže s telefonem { paze, predlokti };
  * - akimbo: ruce v bok { paze: [x, y, z] strany 1, predlokti: ohnutí lokte };
  * - bike: rozměry jezdce na kole: hip a waist = [y, z] kyčle a pasu, shoulder = [y, z] ramene vůči pasu,
- *   thigh, shin, arm a forearm = délky stehna, lýtka (ke kotníku), paže a předloktí (k zápěstí).
- * Úhly póz bere z kostra.pozy; tabulka bez nich zatím dostane úhly E137 (krok 8 je dopočítá z kostry).
+ *   thigh, shin, arm a forearm = délky stehna, lýtka (ke kotníku), paže a předloktí (k zápěstí);
+ * - ride: posazení na kolo: origin = počátek jezdce v soustavě kola, saddle = vysunutí sedla (m),
+ *   tilt a head = předklon hrudníku a natočení hlavy, leg a arm = [délka, délka, úhel, úhel] průmětů
+ *   článků do roviny y–z (viz planarLimb).
+ * Tabulka s naměřenými úhly (pozy, E137) je použije. Tabulka bez nich dostane ruce v bok z IK a telefon
+ * z IK, má-li osy telefonu (MakeHuman); jinak úhly telefonu E137.
  */
 export function poseTuning(kostra) {
+  const cached = tunings.get(kostra);
+  if (cached) return cached;
   const b = kostra.body,
-    pozy = kostra.pozy ?? KOSTRA_E137.pozy;
-  const length = (from, to) => bothSides((side) => distance(b[from + side], b[to + side])),
-    hip = (k) => bothSides((side) => b['kycel' + side][k]),
-    shoulder = (k) => bothSides((side) => b['rameno' + side][k]);
-  return freeze({
+    pozy = kostra.pozy,
+    bike = bikeBody(kostra);
+  const phone = pozy || !kostra.telefon ? null : phoneFit(kostra),
+    measured = pozy ?? KOSTRA_E137.pozy;
+  const tuning = freeze({
     root: b.panev[1],
-    stride: hip(1) / KYCEL_E137,
+    stride: bothSides((side) => b['kycel' + side][1]) / KYCEL_E137,
     swim: b.krk[1] - KRK_PLAVANI,
     tread: b.krk[1] - KRK_SLAPANI,
     carry: carryAnchor(kostra),
-    phone: [...pozy.telefon],
-    akimbo: { paze: [...pozy.bok.paze], predlokti: pozy.bok.predlokti },
-    bike: {
-      hip: [hip(1), hip(2)],
-      waist: [b.pas[1], b.pas[2]],
-      shoulder: [shoulder(1) - b.pas[1], shoulder(2) - b.pas[2]],
-      thigh: length('kycel', 'koleno'),
-      shin: length('koleno', 'kotnik'),
-      arm: length('rameno', 'loket'),
-      forearm: length('loket', 'zapesti'),
-    },
+    phone: phone ? phone.rotace : [...measured.telefon],
+    phoneArm: phone ? phone.ruka : { paze: [...measured.telefonRuka.paze], predlokti: measured.telefonRuka.predlokti },
+    akimbo: pozy ? { paze: [...pozy.bok.paze], predlokti: pozy.bok.predlokti } : akimboFit(kostra),
+    bike,
+    ride: rideFit(kostra, bike),
   });
+  if (Object.isFrozen(kostra)) tunings.set(kostra, tuning);
+  return tuning;
 }
 
 /** Čísla póz dnešních postav (KOSTRA_E137). */
 export const TUNING_E137 = poseTuning(KOSTRA_E137);
 
-// Matice 3 × 3 po řádcích.
-function eulerXYZ([x, y, z]) {
-  // stejné pořadí jako Euler 'XYZ' v three.js: R = Rx · Ry · Rz
-  const a = Math.cos(x),
-    b = Math.sin(x),
-    c = Math.cos(y),
-    d = Math.sin(y),
-    e = Math.cos(z),
-    f = Math.sin(z);
-  return [
-    [c * e, -c * f, d],
-    [a * f + b * e * d, a * e - b * f * d, -b * c],
-    [b * f - a * e * d, b * e + a * f * d, a * c],
-  ];
-}
-const multiply = (m, n) => m.map((row) => [0, 1, 2].map((j) => row[0] * n[0][j] + row[1] * n[1][j] + row[2] * n[2][j]));
-const apply = (m, v) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
-
 /**
- * Dopředná kinematika (pro testy): polohy bodů tabulky v souřadnicích postavy (síť bez polohy
- * a natočení ve světě) pro pózu ve tvaru characterPose(): { joints: { díl: [x, y, z] },
+ * Soustavy kostí v póze (pro testy a IK): pole 11 { rotation: matice 3 × 3, origin: [x, y, z] }
+ * v pořadí PART_NAMES v souřadnicích postavy. Póza ve tvaru characterPose(): { joints: { díl: [x, y, z] },
  * root: { x, yaw, z, y } }. Kosti se natáčejí jako kosti three.js (Euler XYZ) kolem svých kloubů,
  * kořen o (root.x, root.yaw, root.z) a posune se na výšku tuning.root + root.y jako v poseCharacter().
- * Bez pózy vrátí klidovou polohu, tedy body tabulky. Vrací { bod: [x, y, z] }.
  */
-export function forwardKinematics(kostra, pose = null, tuning = poseTuning(kostra)) {
+export function boneFrames(kostra, pose = null, tuning = null) {
   const joints = boneJoints(kostra),
-    root = pose?.root ?? {};
+    root = pose?.root ?? {},
+    rootY = tuning?.root ?? kostra.body.panev[1];
   const frames = [];
   STAVBA.forEach((s, i) => {
     const o = joints[i];
     if (s.parent < 0) {
       const rotation = eulerXYZ([root.x ?? 0, root.yaw ?? 0, root.z ?? 0]);
-      frames.push({ rotation, origin: [o[0], tuning.root + (root.y ?? 0), o[2]] });
+      frames.push({ rotation, origin: [o[0], rootY + (root.y ?? 0), o[2]] });
       return;
     }
     const parent = frames[s.parent],
@@ -245,14 +494,46 @@ export function forwardKinematics(kostra, pose = null, tuning = poseTuning(kostr
       origin: parent.origin.map((c, k) => c + offset[k]),
     });
   });
+  return frames;
+}
+
+/** Poloha bodu p (v klidové póze) pevně spojeného s kostí bone (index) v soustavách frames. */
+export function pointOn(kostra, frames, bone, p) {
+  const frame = frames[bone],
+    o = kostra.body[STAVBA[bone].kloub ?? 'panev'];
+  const local = apply(frame.rotation, [p[0] - o[0], p[1] - o[1], p[2] - o[2]]);
+  return frame.origin.map((c, k) => c + local[k]);
+}
+
+/**
+ * Dopředná kinematika (pro testy): polohy bodů tabulky v souřadnicích postavy (síť bez polohy
+ * a natočení ve světě) pro pózu ve tvaru characterPose(), viz boneFrames(). Bez pózy vrátí klidovou
+ * polohu, tedy body tabulky. Vrací { bod: [x, y, z] }.
+ */
+export function forwardKinematics(kostra, pose = null, tuning = poseTuning(kostra)) {
+  const frames = boneFrames(kostra, pose, tuning);
   const points = {};
-  for (const [name, bone] of Object.entries(BOD_KOST)) {
-    const i = PART_NAMES.indexOf(bone),
-      frame = frames[i],
-      o = joints[i],
-      p = kostra.body[name];
-    const local = apply(frame.rotation, [p[0] - o[0], p[1] - o[1], p[2] - o[2]]);
-    points[name] = frame.origin.map((c, k) => c + local[k]);
-  }
+  for (const [name, bone] of Object.entries(BOD_KOST))
+    points[name] = pointOn(kostra, frames, PART_NAMES.indexOf(bone), kostra.body[name]);
   return points;
+}
+
+/**
+ * Dvojice dílů (indexy), které nejsou rodič a dítě a jejichž kvádry se v klidové póze překrývají nebo
+ * jsou blíž než gap (m). U tabulek MakeHuman je to předloktí a stehno (překryv 0–18 mm), případně
+ * předloktí a pánev; ragdoll mezi nimi vypne srážky, jinak by je Jolt na začátku pádu prudce odstrčil.
+ * U E137 je seznam prázdný (nejbližší dvojice je 37 mm od sebe).
+ */
+export function restContacts(bodyParts, gap = 0.005) {
+  const pairs = [];
+  for (let i = 0; i < bodyParts.length; i++)
+    for (let j = i + 1; j < bodyParts.length; j++) {
+      const a = bodyParts[i],
+        c = bodyParts[j];
+      if (a.parent === j || c.parent === i) continue;
+      const ca = [a.x, a.y, a.z],
+        cc = [c.x, c.y, c.z];
+      if ([0, 1, 2].every((k) => Math.abs(ca[k] - cc[k]) < (a.size[k] + c.size[k]) / 2 + gap)) pairs.push([i, j]);
+    }
+  return pairs;
 }

@@ -410,7 +410,7 @@ function freeze(value) {
 }
 
 /**
- * Tabulka kostry typu ve tvaru character-skeleton.js: { body, dily: { díl: { stred, kvadr } } }.
+ * Tabulka kostry typu ve tvaru character-skeleton.js: { body, dily: { díl: { stred, kvadr } }, telefon }.
  * Pro jeden model a typ vrací vždy tentýž zamčený objekt (kostra se počítá jednou).
  */
 export function mhSkeleton(model, typ) {
@@ -421,7 +421,10 @@ export function mhSkeleton(model, typ) {
     const dily = Object.fromEntries(
       PART_NAMES.map((part) => [part, { stred: [...source.dily[part].stred], kvadr: [...source.dily[part].rozmer] }]),
     );
-    cache.set(typ, freeze({ body, dily }));
+    // telefon v pravé dlani: střed a osy (displej od dlaně, délka ke konečkům prstů) pro IK telefonu
+    const frame = palmFrame(source);
+    const telefon = { stred: mhPhonePivot(model, typ), osy: [frame.x, frame.y, frame.z] };
+    cache.set(typ, freeze({ body, dily, telefon }));
   }
   return cache.get(typ);
 }

@@ -1,5 +1,5 @@
 import { layers } from './world.js';
-import { KOSTRA_E137, ragdollParts } from '../entities/character-skeleton.js';
+import { KOSTRA_E137, ragdollParts, restContacts } from '../entities/character-skeleton.js';
 
 const radians = (degrees) => (degrees * Math.PI) / 180;
 
@@ -67,6 +67,13 @@ export class Ragdoll {
     }
     settings.Stabilize();
     settings.DisableParentChildCollisions();
+    // Díly typů MakeHuman, které se v klidu překrývají (předloktí a stehno o 0–18 mm), spolu nekolidují
+    // stejně jako rodič s dítětem; jinak by je Jolt na začátku pádu prudce odstrčil (E144). U E137 nic.
+    const contacts = restContacts(bodyParts);
+    if (contacts.length) {
+      const filter = Jolt.castObject(settings.mParts.at(0).mCollisionGroup.GetGroupFilter(), Jolt.GroupFilterTable);
+      for (const [a, b] of contacts) filter.DisableCollision(a, b);
+    }
     // Ragdoll převezme nastavení se skeletem, tvary i klouby a uvolní je při zániku.
     this.doll = settings.CreateRagdoll(++group, 0, system);
     const cos = Math.cos(actor.yaw),

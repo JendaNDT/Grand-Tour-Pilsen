@@ -7,7 +7,7 @@
 // dozadu, u kolena a lokte je to ohnutí), y = natočení kolem svislé osy, z = do strany
 // (kladné z posune konec končetiny ke straně +x). Strana 1 leží na +x, strana −1 na −x.
 import { parts } from '../physics/ragdoll.js';
-import { TUNING_E137 } from './character-skeleton.js';
+import { ARM_REST, PHONE_LEAN, TUNING_E137 } from './character-skeleton.js';
 import { clamp } from '../util/math.js';
 
 const TAU = Math.PI * 2;
@@ -183,7 +183,7 @@ function gesturePose(pose, s, add) {
 
 /**
  * Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. tuning = čísla póz podle
- * kostry (poseTuning): natočení telefonu v ruce a úhly rukou v bok.
+ * kostry (poseTuning): paže a natočení telefonu v ruce a úhly rukou v bok.
  */
 function idlePose(pose, s, w, add, tuning) {
   const time = s.time ?? 0,
@@ -191,15 +191,17 @@ function idlePose(pose, s, w, add, tuning) {
   if (w.telefon > 0) {
     const t = w.telefon,
       scroll = 0.04 * Math.sin(time * 2.7 + seed) * t;
-    // pravá paže dopředu a k tělu, loket pokrčený, telefon v dlani před hrudníkem, hlava skloněná
-    add('paze-1', -0.8 * t, 0.5 * t, 0.15 * t);
-    add('predlokti-1', -1.5 * t + scroll);
+    // pravá paže dopředu a k tělu, loket pokrčený, telefon v dlani před obličejem (u E137 úhly
+    // z modelu, u typů MakeHuman z IK), hlava skloněná
+    const { paze, predlokti } = tuning.phoneArm;
+    add('paze-1', paze[0] * t, paze[1] * t, paze[2] * t);
+    add('predlokti-1', predlokti * t + scroll);
     add('paze1', -0.08 * t, 0, -0.03 * t);
     add('predlokti1', -0.35 * t);
-    add('hlava', 0.3 * t);
-    add('hrudnik', 0.05 * t);
+    add('hlava', PHONE_LEAN.hlava * t);
+    add('hrudnik', PHONE_LEAN.hrudnik * t);
     if (t > 0.3) {
-      // displej v ruce před hrudníkem míří k očím
+      // displej v ruce míří k očím
       pose.phone.scale = 1;
       pose.phone.rotation = tuning.phone;
     }
@@ -207,7 +209,8 @@ function idlePose(pose, s, w, add, tuning) {
   if (w.bok > 0) {
     const t = w.bok,
       { paze, predlokti } = tuning.akimbo;
-    // ruce v bok: lokty do stran a dozadu, dlaně na bocích v pase (úhly změřené na modelu postavy)
+    // ruce v bok: lokty do stran a dozadu, dlaně na bocích v pase (u E137 úhly změřené na modelu,
+    // u typů MakeHuman z IK dvou článků)
     for (const side of [1, -1]) {
       add('paze' + side, paze[0] * t, side * paze[1] * t, side * paze[2] * t);
       add('predlokti' + side, predlokti * t);
@@ -290,8 +293,8 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
   add('hlava', 0.05 * drift(time * 0.4, seed + 5) * look * still, 0.5 * drift(time * 0.3, seed + 1) * look * still);
   for (const side of [1, -1]) {
     // ruce volně podél těla, mírně od boků, lokty lehce pokrčené
-    add('paze' + side, 0.02 * breath * still, 0, side * 0.07);
-    add('predlokti' + side, -0.12);
+    add('paze' + side, 0.02 * breath * still, 0, side * ARM_REST.odklon);
+    add('predlokti' + side, ARM_REST.loket);
   }
   if (busy > 0 && still > 0) idlePose(pose, s, activity, add, tuning);
 

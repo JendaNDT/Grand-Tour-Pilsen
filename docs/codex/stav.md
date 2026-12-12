@@ -4,109 +4,69 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 
 ## Hotovo
 
-- Krok 1: zadání a stažení podkladů (commit 0e5d6f8): `tools/postavy-mh.json` (anny 0.6.2, ara3d-data
-  1.3.0, CC0-1.0, 654 souborů s otisky), `stahni.py` s ověřením sha256, 20 testů, README a „O hře“.
-- Krok 2: kostra, ragdoll a pózy z tabulky kloubů `KOSTRA_E137` beze změny chování (commit 147ceaa);
-  otisk chování v `tests/fixtures/postava-e137.json` bitově shodný (kolo do 1,44e-15 rad).
-- Krok 4: oblečení, vlasy a úrovně chodců (commit 8fbdcfc a opravy): `kusy.py`, Blender
-  `tools/blender/postavy_mh_urovne.py`, `sestav.py kusy|urovne`, manifest `polozky` a `pravidla`.
-  Odchylky (meze v testech podle měření): neshoda paprsků L1/L0 až 3,25 % (zadání 1 %, holá proxy741
-  sama 1,0–3,5 %); vazba dlouhých vlasů p95 12,4–14,2 mm (zadání 12); průnik long01 L0 na Z6 38 vrcholů;
-  viditelné tělo L0 2 445–2 503 (zadání 2 300); cíle L0 tří oblečení 1 050–1 150; paprsky 128 směrů.
-- Krok 5: hlavní postava (`hrdina.py`, `nahledy.py`, `palety.mjs`, `sestav.py hrdina` a `nahledy-barvy`).
-  - Varianty `tricko` (výchozí) a `kosile`; trojúhelníky L0/L1/L2 tričko 5 488/1 934/820, košile
-    5 618/1 992/820; oblečení L0 2 147 a 2 191 (≤ 2 200, cíl košile L0 snížen 430 → 410), L1 700 a 743.
-  - Opravy z náhledů: trojúhelníky lícem ven až po posunu trička pod bundu (L0 59 v bundě); na L1 se
-    maže tělo v oblasti deleteVerts celé pod látkou (344/281 trojúhelníků, kůže v rozkroku zmizela).
-  - Chodci: maska `kuze_vlasy` (kůže hlavy pod skořápkou vlasů L1 se kreslí barvou vlasů, růžový bod na
-    temeni short03 zmizel); `doorientuj` po odsunech otočí lícem ven i rub vytlačený z rozparku manžety
-    casualsuit03 (26 trojúhelníků); oblek v náhledech tmavý se světlou košilí.
-  - Klín L2 a zářez L1 u female_sportsuit01 zmizely už opravou kroku 4 (staré náhledy byly zastaralé).
-  - Testy: nový `tests/test_postavy_mh_hrdina.py` (15 bez dat, 6 s daty a bpy); medián neshody žen
-    vrácen na 0,016 (změřeno 0,0159), tělo skrz oblečení nejvýš 10 vrcholů (změřeno 10).
-  - Odchylky: tmavé prsty L2 nejsou barva džínů (ruce mají kůži, pojistka v `obalka_z_bpy` hlídá), ale
-    přehyb obálky mezi prsty se stínováním (ze 40 m pod pixelem); na L1 bundy tmavé trojúhelníky
-    u kapes z namalovaného stínu textury; oblek má kravatu v barvě košile; tmavá skvrna kůže v podpaží
-    saka M5 (známé tělo skrz oblečení, 10 vrcholů); na zadní straně ponožky shoes06 je škvíra s kůží
-    (byla už před krokem 5).
-- Krok 6: atlas a model v distribuovaných datech (commit 71aee61).
-  - `atlas.py`: atlas 2048 × 2048 (G = 455, 56 obdélníků, obsah do 1 712 px, volno 24,6 %, spodní pás
-    pro E145), okraj 16 px, mezera 4 px. `atlas.webp` 374 488 B, `atlas-pul.webp` 129 706 B. Šedý detail
-    v každé skupině 127,98–128,29 (průměr hledán půlením i při ořezu), kůže poměr × 0,5 počítaný bez
-    temene pod vlasy (temeno neutrální 128 = barva vlasů z vrcholů), obočí a linka řas zapečené (karty
-    napasované na M2/Z2 promítnuté na L0 proxy), proužky košile hrdiny vyhlazené. Loga (manifest
-    `atlas.loga`): casualsuit04, 06 (jen v barevné textuře, _dye čistá), female_casualsuit01/02 a nápis
-    a fajfka shoes06; sportsuit01 bez loga. UV mimo ostrov: 1 vrchol u hrdiny L0 v obou variantách.
-  - `glb.py`: `postavy-mh.glb` 2 197 720 B (102 sítí, obě varianty hrdiny); normály hrdiny i8×4
-   . Dva zápisy bajtově shodné.
-  - `prevezmi.py --porovnej|--prevzit` (+ `node tools/freeze_graphics.mjs`); `sestav.py atlas|glb|
-    kandidat|prevzit`. Převzato do `public/models/postavy-mh.glb` a `public/textures/postavy/`; hra je
-    nenačítá (jen nové řádky v `graphics-manifest.json`). README a `docs/data.md` doplněny.
-  - Testy z dat čtou hotové `mezi/` s otiskem vstupů (`sestav.otisk_sestaveni`), opakovatelnost jen
-    s `POSTAVY_MH_PLNE=1`. Ruka v saku: `ODSTUP_RUKOU` 2 → 2,5 mm (elegantsuit01 M5 2,71 mm, mez 3;
-    se 3 mm by lem casualsuit05 zajel do předloktí M5, tělo skrz 11 > 10 vrcholů).
-  - Odchylky: velikost GLB jen 2,3 kB pod mezí 2,2 MB (rezerva: košile hrdiny jako rozdíl proti tričku
-    nebo kratší JSON přístupů); bílé části bot (shoes04–06) se po normalizaci na 128 ořežou na 255;
-    škvíra na zadní straně ponožky shoes06 a kůže v podpaží saka M5 neopraveny (nejsou levné);
-    `about-text.js` beze změny (MakeHuman CC0 už uvádí, src/ se v kroku 6 nemění).
-- Krok 7: načtení ve hře na zkoušku (necommitováno, čeká na kontrolu).
-  - `glb.js` čte Int8 a Int16 (ostatní GLB beze změny). Nový `src/entities/character-mh.js`: `mhModelParts`,
-    `mhModelProblem`/`validMhModel` (sítě, typy atributů, indexy, vazby, váhy 255, NaN, masky, kostry),
-    `podobaChodce` (tabulka oblečení podle stylu a kola ⌊v/8⌋, účes = dnešní účes podoby, typy dokola),
-    `mhPalette` (rukáv = vrsek, oblek tmavý se světlou košilí, modelLook beze změny), `composeMh`
-    (stejné atributy na L0–L2: f32 poloha a normála, u16 UV s posuny kůže old a očí, u8×4 sRGB + drsnost,
-    u16 kosti, u8 váhy; masky skrytí těla a bot, kůže pod vlasy L0 ve vlastních vrcholech), `mhSkeleton`
-    (`{ body, dily }`), `mhPhonePivot` (telefon ze soustavy dlaně typu), `boundRadius` (1,14 × temeno/1,8).
-  - `data.js`: podepsaná vrstva `characterModelMh` jen s `?postava=realisticka` (`loadsMhModel`);
-    `installCharacterModel(e137, mh, styl)` s řetězem MakeHuman → E137 → kód; všichni na L1, Lambert
-    (`MeshLambertNodeMaterial`, barva `sRGBTransferEOTF(vertexColor().rgb)`).
-  - Složení 40 podob × 3 úrovně 150 ms; kontrola modelu 10 ms, čtení 8 ms.
-    Trojúhelníky L0 4 653–4 985, L1 1 978–2 374, L2 818–976 (s telefonem), hrdina 5 488/1 934/820.
-  - Zlaté vzorky `tools/postavy_mh/vzorky_hry.py` → `tests/fixtures/postavy-mh-vzorky.json` (9,4 kB, CC0,
-    15 sítí po 8 vrcholech); shoda Node s Pythonem do 2e-6 m (mez 5e-5).
-  - Snímky `data-raw/kandidat/nahledy/hra-*.jpg` (hrdina zepředu a zezadu, řada 8 chodců, chůze): stojí na
-    zemi, správně otočení, chodí; bez atlasu jen barvy palet.
-  - Odchylky: barva vrcholu je sRGB v u8 (lineární u8 by v tmavých barvách obleku dávalo pruhy), proto
-    vlastní Lambertův uzlový materiál místo sdíleného `pedMat`; oči bez atlasu v barvách palety (příznak
-    průchozí až s atlasem, volba `atlas`); bunda casualsuit05 jen v podobách s povoleným tričkem podle
-    tabulky (hlídá test pravidla odstínu, ne výpočet za běhu); ženy s long01/braid01 ve stylu 2–3 jsou bez
-    doplňku (pravidlo batohu), batoh mají 4 ženy; na kole je zápěstí 6,7–8,4 cm od úchopu a kotník 7–8 mm
-    od pedálu (krok 8); telefon v ruce má úhly E137 (krok 8); s `?postava=realisticka` se stahuje i E137
-    jako náhrada; model se kontroluje 2× po 10 ms.
-- Krok 3: generátor typů těl (`telo.py`, `pack.py`, `npz.py`, `sestav.py tela`, 13 typů, 5,4 s). Odchylky:
-  kvádry zmenšené max(0,9; f90); target `nipple-point-decr`; pokrčení prstů 18/28/22°; paže 7°/9° od těla;
-  bajtová shoda npz jen na stejném stroji.
+- Krok 1 (0e5d6f8): `tools/postavy-mh.json` (anny 0.6.2, ara3d-data 1.3.0, CC0-1.0), `stahni.py` se sha256.
+- Krok 2 (147ceaa): kostra, ragdoll a pózy z tabulky `KOSTRA_E137`; otisk `tests/fixtures/postava-e137.json`.
+- Krok 3: typy těl (`telo.py`, `pack.py`, 13 typů). Odchylky: kvádry max(0,9; f90), paže 7°/9° od těla.
+- Krok 4 (8fbdcfc): oblečení, vlasy, úrovně. Odchylky (meze podle měření): paprsky L1/L0 až 3,25 %,
+  vazba dlouhých vlasů p95 12,4–14,2 mm, viditelné tělo L0 2 445–2 503.
+- Krok 5 (3e805c2): hrdina `tricko`/`kosile` (L0/L1/L2 5 488/1 934/820). Odchylky: tmavé prsty L2,
+  stíny textury u kapes, kravata v barvě košile, kůže v podpaží saka M5, škvíra ponožky shoes06.
+- Krok 6 (71aee61): `atlas.webp` 374 488 B, `postavy-mh.glb` 2 197 720 B (2,3 kB pod mezí), převzato.
+- Krok 7 (169f75a): načtení za `?postava=realisticka` (`character-mh.js`, `glb.js`, `data.js`), Lambert
+  se sRGB barvou vrcholu, všichni L1, zlaté vzorky proti Pythonu do 2e-6 m.
+- Krok 8: pózy podle proporcí typů (necommitováno, čeká na kontrolu).
+  - `poseTuning(kostra)` (`character-skeleton.js`): tabulka s `pozy` (E137) bere naměřené úhly, tabulka
+    MakeHuman dostane ruce v bok a telefon z IK (`util/ik.js`: Levenberg–Marquardt s číselnou Jacobiho
+    maticí, nejdřív blízko úhlům E137, pak přesně na cíl, v mezích kloubů). Nové klíče `phoneArm`
+    a `ride`; `bike` beze změny (test E137 hlídá klíče). Výpočet 4–11 ms na typ, jednou na kostru.
+  - Telefon: `mhSkeleton` nese `telefon: { stred, osy }` (soustava dlaně z kusy.py); IK pravé paže na
+    bod 0,30 m před očima a 0,18 m pod nimi, kost telefonu natočená displejem k očím, horní hranou od nich.
+  - Ruce v bok: zápěstí do pasu 2 cm vně kvádru pánve a 2 cm před osu pasu (`akimboTarget`).
+  - Kolo: `bike-geometry.js` (čísla kola bez three.js). Ohyb v rovině y–z s průměty článků a jejich
+    sklonem v klidu; sedlo se vysune podél sedlové trubky, aby noha v dolní úvrati byla natažená
+    jako u E137 (hrdina +12,3 cm, M6 +17,1, Z5 −0,6); předklon hrudníku tak, aby ruce dosáhly jako
+    u E137 (0,75–0,90 rad místo 0,58), hlava ho vyrovná. Rám s vysunutým sedlem (`fitBikeSaddle`,
+    po mm) jen pro kolo hráče, stejný počet volání; u E137 sdílený rám beze změny.
+  - Pizza: u tabulek bez `pozy` je zadní stěna krabice 3 cm před přední stěnou kvádru pánve/hrudníku.
+  - Ragdoll: zvoleno **vypnutí srážek** dvojic, jejichž kvádry se v klidu překrývají nebo jsou blíž
+    než 5 mm (`restContacts`: předloktí–stehno 2–18 mm u všech typů, u Z3 a M5 i předloktí–pánev),
+    přes `GroupFilterTable` vytvořenou `DisableParentChildCollisions`. Zmenšení kvádrů o 18 mm by
+    zúžilo předloktí o 16 % a ruka by vleže zajížděla do země; ruka na stehně je přirozená a Jolt totéž
+    dělá pro rodiče a dítě. U E137 je seznam prázdný (nejbližší dvojice 37 mm), pád beze změny.
+  - Naměřeno (nejhorší typ, mez): ruce v bok 0,00 cm (≤ 2); telefon 0,339–0,370 m (0,25–0,40), displej
+    1,5° (≤ 20); kolo zápěstí a kotník < 0,1 mm (≤ 2 a 3 cm; test kroku 7 zpřísněn z 10 a 1,5 cm na
+    2 a 1,5 cm); prokluz při 1,0–1,4 m/s 1,0–1,9 cm (≤ 2); pizza −0,0…4,6 cm před oblečeným břichem
+    (0–6); plavání oči 6–13 cm nad hladinou; Jolt Z5 a M6 klid za 2,1–2,3 s (≤ 4), bez NaN a výbuchu.
+  - Testy: nový `tests/character-poses-mh.test.js` (11), `tests/e2e/postavy-mh-pozy.spec.js` (4: pizza
+    a kolo, voda, telefon/bok a pád, taxi). Snímky `data-raw/kandidat/nahledy/poza-*.jpg` (pizza, kolo,
+    voda, plavani, telefon-bok, pad, taxi; 1280 × 720, 68–161 kB) s `NAHLEDY_POSTAV=<adresář>`.
+  - Odchylky: **mávání nad temenem** nejde splnit s úhly ani jinak – v mezích kloubu ramene (85°/90°)
+    je dlaň nejvýš 4–8 cm pod temenem u každé kostry, s úhly E137 13–18 cm (E137 13,6); test hlídá
+    dlaň u hlavy ≤ 20 cm pod temenem a 15 cm nad ramenem. **Prokluz** ≤ 2 cm platí do 1,4 m/s; chodci
+    chodí 1,2–1,7 m/s a pózy chůze kloužou už u E137 (1,7 m/s 2,9 cm, 2,4 m/s 6, 4 m/s 14), test tam
+    hlídá typ ≤ E137 × délka kroku + 2 cm (typy 3,0–3,1 cm při 1,7 m/s). Výrazný předklon na kole u vysokých typů. Krabice pizzy není v rukou (ani u E137, ruce
+    visí); telefon je u brady, protože cíl je 18 cm pod očima.
 
 ## Zbývá
 
-- Kroky 8–11 podle zadání. Krok 9: materiál atlasu (barva = atlas × vrchol × 2, alfa jen vlasy L0,
-  `composeMh(..., { atlas: true })` pro oči), sRGB barvy vrcholů dekódovat v uzlu materiálu.
-- Krok 4: škvíra na zadní straně ponožky shoes06 (kůže prosvítá) a kůže v podpaží saka na M5.
-- Krok 8: IK pro telefon, ruce v bok a krabici u jiných koster; posun sedla kola podle výšky; zápěstí
-  na řídítkách (dnes 6,7–8,4 cm, paže typů nevisí svisle, ohyb v rovině y–z s tím nepočítá).
-- Krok 4: kontrolu průniku ruky dělat proti kalhotám (odstup od kůže stehna jen 6,2–11 mm).
-- Kroky 8/10: kvádr předloktí se v klidu překrývá se stehnem o 0–18 mm (Z3); vypnout kolizi
-  předloktí–stehno nebo zmenšit kvádry. Dlaň hrdiny (−0,244; 0,852; 0,104) je jinde než v E137.
-- Krok 10: L0 a L2 ve hře (dnes všichni L1), složení L1/L2 při instalaci (dnes líně při prvním chodci).
+- Krok 9: materiál atlasu (barva = atlas × vrchol × 2, alfa jen vlasy L0, `composeMh(..., { atlas: true })`
+  pro oči), sRGB barvy vrcholů dekódovat v uzlu materiálu; bílé skvrny na nohou a rukávech
+  ženy s tmavou pletí (snímek `poza-telefon-bok.jpg`) prověřit s atlasem.
+- Krok 10: L0 a L2 ve hře (dnes všichni L1), složení L1/L2 při instalaci; případně předpočítat
+  `poseTuning` všech typů při instalaci modelu (dnes 4–11 ms při prvním chodci daného typu).
 - Krok 11: celá sada `npm run test:e2e`; na GitHubu se při push spouští jen `rychle`, `prohlizec` až u PR.
+- Krok 4: škvíra ponožky shoes06, kůže v podpaží saka M5, průnik ruky měřit proti kalhotám.
 
 ## Otevřené otázky
 
-- Rozhodnuto autorem: obě varianty hrdiny zůstávají, výchozí `tricko`, `kosile` se sestaví také
-  (později volitelná). Žena se sportovním topem (female_sportsuit01) v davu zůstává.
-- Prostředí cloudu má systémový Pillow 13.0.0, `tools/requirements.txt` povoluje jen < 13. Kandidát
-  sestaven ve venv s numpy 2.5.3, Pillow 12.3.0 a libwebp 1.6.0 (klíč `verze` v manifestu); jiná verze
-  libwebp dá jiné bajty WebP (test pixelů to unese, bajtová shoda GLB ne, extras nesou sha256 atlasu).
+- Rozhodnuto autorem: obě varianty hrdiny zůstávají, výchozí `tricko`. Žena se sportovním topem zůstává.
+- Cloud má Pillow 13.0.0, `tools/requirements.txt` povoluje < 13; kandidát sestaven ve venv (Pillow 12.3.0,
+  libwebp 1.6.0). Jiná libwebp dá jiné bajty WebP.
 
 ## Poslední testy
 
-- Krok 6: úplné sestavení `kusy`, `urovne` (Blender), `hrdina` do `mezi/` (130 souborů), pak
-  `sestav.py kandidat` (14 s) a `prevzit --prevzit`. Postavy s daty (venv s bpy): 198 testů OK,
-  4 pomalé přeskočené; `KusyOpakovatelnost` s `POSTAVY_MH_PLNE=1` OK. `npm run test:python` bez dat
-  (venv s požadavky) 277 OK, 40 přeskočených. `npm test` 987 OK, lint, format:check, code_metrics,
-  build OK. flake8 bez nálezů.
-- Krok 7: `npm test` 1 001 OK (nový `character-mh.test.js` 14), lint, format:check, code_metrics, build
-  OK (main.js +15,7 kB = character-mh.js). `npm run test:python` ve venv s požadavky 301 OK, 11
-  přeskočených (nový `test_postavy_mh_vzorky.py`; systémový Python nemá tifffile, pyproj, osmium), flake8
-  bez nálezů. Prohlížeč: nový `postavy-mh.spec.js` 3/3 a character-motion, pedestrians, optional-layers,
-  budget (nezměněné reference), pamet a startup 21/21.
+- Krok 7: `npm test` 1 001 OK, `npm run test:python` 301 OK, prohlížeč postavy-mh 3/3 a dotčené.
+- Krok 8: `npm test` 1 012 OK (nové 11), lint, format:check, code_metrics (79/29 jako dřív), build OK.
+  Prohlížeč (`CI=1`, Chromium s WebGPU, 44,6 min): postavy-mh-pozy 4/4, postavy-mh, character-motion,
+  pedestrians, bike, water, taxi, pizza, otisk-simulace a character: 43 OK, 1 přeskočený (podmíněný
+  `test.skip` v pizza.spec.js), očekávání beze změny. `npm run test:python` nespuštěn (tools/ beze změny).
