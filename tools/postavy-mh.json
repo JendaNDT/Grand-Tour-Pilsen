@@ -41,6 +41,57 @@
       "url": "https://registry.npmjs.org/ara3d-data/-/ara3d-data-1.3.0.tgz"
     }
   },
+  "atlas": {
+    "loga": {
+      "casualsuit04": [
+        [
+          0.49,
+          0.1,
+          0.61,
+          0.23
+        ]
+      ],
+      "casualsuit06": [
+        [
+          0.18,
+          0.1,
+          0.32,
+          0.17
+        ]
+      ],
+      "female_casualsuit01": [
+        [
+          0.67,
+          0.16,
+          0.86,
+          0.31
+        ]
+      ],
+      "female_casualsuit02": [
+        [
+          0.67,
+          0.12,
+          0.865,
+          0.275
+        ]
+      ],
+      "shoes06": [
+        [
+          0.42,
+          0.37,
+          0.53,
+          0.44
+        ],
+        [
+          0.42,
+          0.82,
+          0.5,
+          0.87
+        ]
+      ]
+    },
+    "popis_log": "Obdélníky log a nápisů [x0, y0, x1, y1] jako zlomky šířky a výšky zdrojové textury (y shora). casualsuit04, female_casualsuit01 a 02: logo MakeHuman v textuře _dye; casualsuit06: nápis MAKEHUMAN na zádech je jen v barevné textuře, _dye je v obdélníku čistá (test ho přesto hlídá); shoes06: nápis na jazyku a logo Nike na boku. female_sportsuit01, casualsuit03, 05, elegantsuit01, female_elegantsuit01, shoes04, shoes05, vlasy a kůže loga v použitých ostrovech nemají (vodoznak www.makehuman.org leží mimo ostrovy a ořez ho odstraní)."
+  },
   "polozky": {
     "batoh": {
       "cile": {
@@ -440,7 +491,7 @@
       "pohlavi": [
         "zena"
       ],
-      "popis": "sportovní souprava (logo ověří krok 6)",
+      "popis": "sportovní souprava (bez loga, ověřeno v kroku 6)",
       "soubor": "outfit_female_sportsuit01"
     },
     "ksiltovka": {
@@ -4886,6 +4937,9 @@
   },
   "verze": {
     "blender": "5.3.0",
+    "libwebp": "1.6.0",
+    "numpy": "2.5.3",
+    "pillow": "12.3.0",
     "python": "3.13"
   }
 }

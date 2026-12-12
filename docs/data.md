@@ -265,3 +265,41 @@ tuhost batohu. Dva běhy druhé fáze dají bajtově stejné soubory. Volba `--b
 `bpy-*.npz`. Volba `--nahledy` vykreslí v Blenderu náhledy chodců `chodci-*.jpg`: muže a ženy zepředu, z
 boku a zezadu a srovnání L0, L1 a L2 ze 3, 12 a 40 m. Textury ara3d se před dekódováním ověří otiskem.
 Výsledky kontroluje `tests/test_postavy_mh_kusy.py`. Testy s daty a s bpy se bez podkladů přeskočí.
+Kusy, úrovně i hlavní postava (`sestav.py hrdina`, `tests/test_postavy_mh_hrdina.py`) zapisují otisk vstupů
+(kód sestavení, manifest bez části `atlas`, výsledky kroku 3 a u úrovní výsledky první fáze). Testy z dat
+čtou hotové výsledky v `data-raw/postavy-mh/mezi/` a při neshodě otisku se přeskočí s pokynem, který
+podpříkaz spustit znovu. Opakovatelnost (celé sestavení dvakrát, přes hodinu) se spouští jen s proměnnou
+prostředí `POSTAVY_MH_PLNE=1`.
+
+### Atlas a model realistických postav
+
+Z mezivýsledků v `data-raw/postavy-mh/mezi/` vznikne kandidát v `data-raw/kandidat/`:
+
+```bash
+python3 -I tools/postavy_mh/sestav.py kandidat     # nebo zvlášť: sestav.py atlas, sestav.py glb
+python3 -I tools/postavy_mh/sestav.py prevzit      # rozdíly proti public/
+python3 -I tools/postavy_mh/sestav.py prevzit --prevzit
+```
+
+`atlas` (tools/postavy_mh/atlas.py) složí všechny textury do jednoho atlasu 2048 × 2048: čtyři kůže (muž
+a žena, mladá a starší), oblečení, boty, vlasy, tři barvy očí, vyhlazenou košili hlavní postavy a malý
+neutrální obdélník pro sítě bez textury. Výřezy podle obalů ostrovů UV mají okraj 16 px rozlitý z obsahu
+(8 px v polovičním atlasu) a mezeru 4 px. Hustota (kůže 1, oblečení 0,75, vlasy 0,65, boty 0,5, oči 0,3)
+se zvětšuje, dokud se obsah vejde do horních 85 % výšky; spodní pás (nejméně 15 %) zůstane neutrálně šedý
+pro etapu E145. Kódování: barvené ostrovy nesou šedý detail s průměrem 128 v každé barevné skupině (barva
+= atlas × barva vrcholu × 2), kůže poměr lineární barvy k průměru kůže × 0,5, oči skutečnou barvu; alfa je
+255 kromě vlasů. Loga (obdélníky v části `atlas.loga` manifestu: casualsuit04, casualsuit06,
+female_casualsuit01, female_casualsuit02 a jazyk a fajfka bot shoes06) se zakryjí výplní z okolní látky.
+Obočí a linka řas se zapečou do kůže, temeno pod vlasy dostane neutrální hodnotu, takže tam prosvítá barva
+vlasů z vrcholů. Zapíše `atlas.webp` (kvalita 90, nejvýš 900 kB), `atlas-pul.webp` (poloviční, stejné UV,
+nejvýš 300 kB), `atlas-rozvrzeni.json` a náhled `nahledy/atlas.jpg`.
+
+`glb` (tools/postavy_mh/glb.py) zapíše `postavy-mh.glb` (nejvýš 2,2 MB) a `postavy-mh-zprava.json`:
+topologie těl, tvary 12 typů, vázané kusy L0–L2, hlavní postavu ve variantách tričko (`hrdina-L0|L1|L2`)
+a košile (`hrdina-kosile-L0|L1|L2`) a telefon. Formát (kvantizace, váhy se součtem 255, extras) popisuje
+hlavička glb.py a [zadání E144](codex/E144.md). Stejné vstupy dají bajtově stejný soubor.
+
+`prevzit --prevzit` (tools/postavy_mh/prevezmi.py) zkopíruje kandidáta do `public/models/postavy-mh.glb`,
+`public/textures/postavy/atlas.webp` a `atlas-pul.webp` a spustí `node tools/freeze_graphics.mjs`, který
+obnoví otisky v `public/graphics-manifest.json`. Hra nové soubory zatím nenačítá. Kontroluje
+`tests/test_postavy_mh_atlas.py`: syntetické testy běží v CI bez dat, testy kandidáta se bez něj přeskočí.

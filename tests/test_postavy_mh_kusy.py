@@ -8,16 +8,20 @@ lícem ven, odsun látky od těla L1 a od rukou, kontroly průniků, zápis kusu
 výsledku Blenderu, pravidla doplňků a odstínů, tabulka položek v manifestu a počítání trojúhelníků
 složené podoby.
 
-Když jsou podklady rozbalené v data-raw/postavy-mh/rozbaleno a v data-raw/postavy-mh/mezi jsou výsledky
-kroku 3 (`sestav.py tela`), sestaví se první fáze do dočasné složky: vazba zdrojů proti přesnému
-napasování na všech typech, doplňky a dva běhy se shodným sha256. S modulem bpy 5.3.0 se sestaví
-i úrovně L0–L2 a ověří se stropy, převrácené UV, vodotěsnost obálek, paprsky L1 a L2, průniky doplňků,
-vlasů, rukou a oblečení, dva po sobě jdoucí běhy Blenderu a dva běhy druhé fáze se shodným sha256.
+Testy z dat kontrolují hotové výsledky v data-raw/postavy-mh/mezi (`sestav.py kusy` a `urovne`): zdroje podle
+tabulky, doplňky, stropy, převrácené UV, vodotěsnost obálek, vazbu proti přesnému napasování, paprsky L1 a L2,
+díry po masce, průniky doplňků, vlasů, rukou a oblečení. Výsledky nesou otisk vstupů (kód, manifest, výsledky
+kroku 3, `sestav.otisk_sestaveni`); když chybí nebo otisku neodpovídají, testy se přeskočí s pokynem, který
+podpříkaz spustit znovu.
+
+Opakovatelnost (první fáze dvakrát, Blender dvakrát, druhá fáze dvakrát se shodným sha256) je pomalá (přes
+hodinu) a spouští se jen s proměnnou prostředí POSTAVY_MH_PLNE=1.
 """
 
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -53,6 +57,17 @@ def ma_bpy_530():
 
 
 MA_BPY = MA_DATA and ma_bpy_530()
+# Pomalé testy opakovatelnosti (celé sestavení dvakrát) jen na požádání.
+PLNE = os.environ.get('POSTAVY_MH_PLNE') == '1'
+DUVOD_PLNE = 'pomalý test opakovatelnosti; spusťte s POSTAVY_MH_PLNE=1'
+
+
+def hotove_vysledky(faze):
+    """Přeskočí třídu testů, když v data-raw/postavy-mh/mezi chybí hotový výstup fáze nebo neodpovídá otisku."""
+    duvod = sestav.stav_vysledku(faze, MEZI, MANIFEST)
+    if duvod:
+        raise unittest.SkipTest(duvod)
+    return MEZI
 
 
 def koule(polomer=1.0, stred=(0.0, 0.0, 0.0), useku=16, pasu=10):
@@ -1178,31 +1193,20 @@ def priprav_mezi(cil):
     return cil
 
 
-@unittest.skipUnless(MA_DATA, 'chybí rozbalené podklady nebo výsledky kroku 3 (sestav.py tela)')
 class KusyZDat(unittest.TestCase):
-    """První fáze (`sestav.py kusy`) dvakrát do dočasných složek: jednou v procesu, jednou přes příkazový řádek."""
+    """Hotová první fáze (`sestav.py kusy`) v data-raw/postavy-mh/mezi."""
 
     @classmethod
     def setUpClass(cls):
-        cls.docasna = tempfile.TemporaryDirectory(prefix='kusy-mh-')
-        koren = Path(cls.docasna.name)
-        cls.a = priprav_mezi(koren / 'a')
-        cls.b = priprav_mezi(koren / 'b')
-        cls.plan = sestav.sestav_kusy(ROZBALENO, cls.a, MANIFEST, vypis=lambda *_: None)
-        subprocess.run([sys.executable, '-I', str(SKRIPT), 'kusy', '--data', str(ROZBALENO), '--cil', str(cls.b)],
-                       check=True, stdout=subprocess.DEVNULL)
+        cls.a = hotove_vysledky('kusy')
+        cls.plan = json.loads((cls.a / 'kusy-plan.json').read_text(encoding='utf-8'))
         cls.manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
         cls.polozky = kusy.polozky_z_manifestu(cls.manifest)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.docasna.cleanup()
-
-    def test_dva_behy_shodne(self):
-        a = otisky_souboru(self.a, '*')
-        self.assertEqual(a, otisky_souboru(self.b, '*'))
-        self.assertEqual(sum(n.startswith('zdroj-') for n in a), 21)
-        self.assertIn('kusy-plan.json', a)
+    def test_soubory_prvni_faze(self):
+        a = otisky_souboru(self.a, 'zdroj-*.npz')
+        self.assertEqual(len(a), 21)
+        self.assertEqual({f'zdroj-{k["jmeno"]}.npz' for k in self.plan['kusy']}, set(a))
 
     def test_zdroje_odpovidaji_tabulce(self):
         for k in self.plan['kusy']:
@@ -1228,10 +1232,33 @@ class KusyZDat(unittest.TestCase):
         self.assertEqual((len(t['polohy']), len(t['troj'])), (24, kusy.TELEFON_TROJUHELNIKU))
 
 
-@unittest.skipUnless(MA_DATA and MA_BPY, 'chybí stažená data nebo modul bpy 5.3.0')
+@unittest.skipUnless(MA_DATA and PLNE, DUVOD_PLNE if MA_DATA else 'chybí rozbalené podklady nebo výsledky kroku 3')
+class KusyOpakovatelnost(unittest.TestCase):
+    """První fáze (`sestav.py kusy`) dvakrát do dočasných složek: jednou v procesu, jednou přes příkazový řádek."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docasna = tempfile.TemporaryDirectory(prefix='kusy-mh-')
+        koren = Path(cls.docasna.name)
+        cls.a = priprav_mezi(koren / 'a')
+        cls.b = priprav_mezi(koren / 'b')
+        sestav.sestav_kusy(ROZBALENO, cls.a, MANIFEST, vypis=lambda *_: None)
+        subprocess.run([sys.executable, '-I', str(SKRIPT), 'kusy', '--data', str(ROZBALENO), '--cil', str(cls.b)],
+                       check=True, stdout=subprocess.DEVNULL)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.docasna.cleanup()
+
+    def test_dva_behy_shodne(self):
+        a = otisky_souboru(self.a, '*')
+        self.assertEqual(a, otisky_souboru(self.b, '*'))
+        self.assertEqual(sum(n.startswith('zdroj-') for n in a), 21)
+        self.assertIn('kusy-plan.json', a)
+
+
 class UrovneZDat(unittest.TestCase):
-    """Druhá fáze: Blender dvakrát (bajtová shoda), úrovně v procesu a znovu přes příkazový řádek bez Blenderu
-    (bajtová shoda kusů i zprávy), pak úrovně, vazby, masky a kontroly v dočasné složce."""
+    """Hotová druhá fáze (`sestav.py urovne`) v data-raw/postavy-mh/mezi: úrovně, vazby, masky a kontroly."""
 
     # Známé odchylky od mezí zadání (zapsané ve stavu etapy docs/codex/stav.md). Meze jsou změřené hodnoty s rezervou
     # asi 5 %, takže test hlídá, aby se nezhoršily; všude jinde platí meze zadání.
@@ -1256,34 +1283,17 @@ class UrovneZDat(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.docasna = tempfile.TemporaryDirectory(prefix='urovne-mh-')
-        cls.mezi = priprav_mezi(Path(cls.docasna.name) / 'mezi')
-        sestav.sestav_kusy(ROZBALENO, cls.mezi, MANIFEST, vypis=lambda *_: None)
-        prikaz = [sys.executable, '-I', str(BLENDER), '--mezi', str(cls.mezi)]
-        subprocess.run(prikaz, check=True, stdout=subprocess.DEVNULL)
-        cls.bpy1 = otisky_souboru(cls.mezi, 'bpy-*.npz')
-        subprocess.run(prikaz, check=True, stdout=subprocess.DEVNULL)
-        cls.bpy2 = otisky_souboru(cls.mezi, 'bpy-*.npz')
-        cls.zprava = sestav.sestav_urovne(ROZBALENO, cls.mezi, MANIFEST, blender=False, vypis=lambda *_: None)
-        cls.vystupy1 = otisky_souboru(cls.mezi, 'kus-*.npz') | otisky_souboru(cls.mezi, 'kusy-zprava.json')
-        subprocess.run([sys.executable, '-I', str(SKRIPT), 'urovne', '--data', str(ROZBALENO), '--cil', str(cls.mezi),
-                        '--manifest', str(MANIFEST), '--bez-blenderu'], check=True, stdout=subprocess.DEVNULL)
-        cls.vystupy2 = otisky_souboru(cls.mezi, 'kus-*.npz') | otisky_souboru(cls.mezi, 'kusy-zprava.json')
+        cls.mezi = hotove_vysledky('urovne')
+        cls.zprava = json.loads((cls.mezi / 'kusy-zprava.json').read_text(encoding='utf-8'))
         cls.manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
         cls.polozky = kusy.polozky_z_manifestu(cls.manifest)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.docasna.cleanup()
-
-    def test_druha_faze_bajtove_shodna(self):
-        self.assertEqual(sum(n.startswith('kus-') for n in self.vystupy1), 33)
-        self.assertIn('kusy-zprava.json', self.vystupy1)
-        self.assertEqual(self.vystupy1, self.vystupy2)
-
-    def test_blender_bajtove_shodny(self):
-        self.assertEqual(len(self.bpy1), 21 + 9)
-        self.assertEqual(self.bpy1, self.bpy2)
+    def test_soubory_druhe_faze(self):
+        self.assertEqual(len(otisky_souboru(self.mezi, 'kus-*.npz')), 33)
+        bpy = [n for n in otisky_souboru(self.mezi, 'bpy-*.npz') if not n.startswith('bpy-hrdina-')]
+        self.assertEqual(len(bpy), 21 + 9)
+        soubory = {p.name[len('kus-'):-len('.npz')] for p in self.mezi.glob('kus-*.npz')}
+        self.assertEqual(set(self.zprava['kusy']), soubory)
 
     def test_pocty_a_uv(self):
         for jmeno, k in self.zprava['kusy'].items():
@@ -1442,3 +1452,42 @@ class UrovneZDat(unittest.TestCase):
                         self.assertFalse(r['textura'])  # skořápka vlasů bez textury
                     if r.get('textura'):
                         self.assertEqual((r['prevracene_uv'], r['degenerovane_uv']), (0, 0))
+
+
+@unittest.skipUnless(MA_BPY and PLNE, DUVOD_PLNE if MA_BPY else 'chybí stažená data nebo modul bpy 5.3.0')
+class UrovneOpakovatelnost(unittest.TestCase):
+    """Druhá fáze: Blender dvakrát (bajtová shoda), úrovně v procesu a znovu přes příkazový řádek bez Blenderu
+    (bajtová shoda kusů i zprávy) v dočasné složce."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docasna = tempfile.TemporaryDirectory(prefix='urovne-mh-')
+        cls.mezi = priprav_mezi(Path(cls.docasna.name) / 'mezi')
+        sestav.sestav_kusy(ROZBALENO, cls.mezi, MANIFEST, vypis=lambda *_: None)
+        prikaz = [sys.executable, '-I', str(BLENDER), '--mezi', str(cls.mezi)]
+        subprocess.run(prikaz, check=True, stdout=subprocess.DEVNULL)
+        cls.bpy1 = otisky_souboru(cls.mezi, 'bpy-*.npz')
+        subprocess.run(prikaz, check=True, stdout=subprocess.DEVNULL)
+        cls.bpy2 = otisky_souboru(cls.mezi, 'bpy-*.npz')
+        sestav.sestav_urovne(ROZBALENO, cls.mezi, MANIFEST, blender=False, vypis=lambda *_: None)
+        cls.vystupy1 = otisky_souboru(cls.mezi, 'kus-*.npz') | otisky_souboru(cls.mezi, 'kusy-zprava.json')
+        subprocess.run([sys.executable, '-I', str(SKRIPT), 'urovne', '--data', str(ROZBALENO), '--cil', str(cls.mezi),
+                        '--manifest', str(MANIFEST), '--bez-blenderu'], check=True, stdout=subprocess.DEVNULL)
+        cls.vystupy2 = otisky_souboru(cls.mezi, 'kus-*.npz') | otisky_souboru(cls.mezi, 'kusy-zprava.json')
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.docasna.cleanup()
+
+    def test_druha_faze_bajtove_shodna(self):
+        self.assertEqual(sum(n.startswith('kus-') for n in self.vystupy1), 33)
+        self.assertIn('kusy-zprava.json', self.vystupy1)
+        self.assertEqual(self.vystupy1, self.vystupy2)
+
+    def test_blender_bajtove_shodny(self):
+        self.assertEqual(len(self.bpy1), 21 + 9)
+        self.assertEqual(self.bpy1, self.bpy2)
+
+
+if __name__ == '__main__':
+    unittest.main()

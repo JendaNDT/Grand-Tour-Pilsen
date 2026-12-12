@@ -6,9 +6,10 @@ variant, výběr podsítě, viditelnost z pravoúhlých průmětů, posun tričk
 i s UV, mazání těla pod hrubou látkou, barva rukou na obálce a kontrola paprsků, které by trefily tričko
 nebo tělo v místě zakrytém bundou.
 
-S rozbalenými podklady, výsledky kroku 3 (`sestav.py tela`) a modulem bpy 5.3.0 se hrdina sestaví dvakrát
-do dočasných složek (v procesu a přes příkazový řádek): oba běhy musí být bajtově shodné, ostrovy 15/4/2,
-varianta tricko bez košile, 1 392 paprsků zvenku bez trička a těla pod bundou a stropy trojúhelníků.
+Testy z dat kontrolují hotový výsledek `sestav.py hrdina` v data-raw/postavy-mh/mezi: ostrovy 15/4/2, varianta
+tricko bez košile, 1 392 paprsků zvenku bez trička a těla pod bundou, stropy trojúhelníků a vady z náhledů.
+Když výsledek chybí nebo neodpovídá otisku vstupů (`sestav.otisk_sestaveni`), testy se přeskočí. Dvojí sestavení
+s Blenderem (bajtová shoda) běží jen s proměnnou prostředí POSTAVY_MH_PLNE=1.
 """
 
 import json
@@ -29,7 +30,8 @@ from postavy_mh import hrdina  # noqa: E402
 from postavy_mh import kusy  # noqa: E402
 from postavy_mh import npz  # noqa: E402
 from postavy_mh import sestav  # noqa: E402
-from test_postavy_mh_kusy import MA_BPY, MA_DATA, MANIFEST, MEZI, ROZBALENO, SKRIPT, koule, otisky_slozky, valec  # noqa: E402,E501
+from test_postavy_mh_kusy import (  # noqa: E402
+    DUVOD_PLNE, MA_BPY, MANIFEST, MEZI, PLNE, ROZBALENO, SKRIPT, hotove_vysledky, koule, otisky_slozky, valec)
 
 
 def trubka(polomer, y0, y1, useku=32, pasu=12):
@@ -234,8 +236,8 @@ def priprav_mezi(cil):
     return cil
 
 
-@unittest.skipUnless(MA_DATA and MA_BPY, 'chybí stažená data, výsledky kroku 3 nebo modul bpy 5.3.0')
-class HrdinaZDat(unittest.TestCase):
+@unittest.skipUnless(MA_BPY and PLNE, DUVOD_PLNE if MA_BPY else 'chybí stažená data, výsledky kroku 3 nebo bpy 5.3.0')
+class HrdinaOpakovatelnost(unittest.TestCase):
     """`sestav.py hrdina` dvakrát i s Blenderem: jednou v procesu, jednou přes příkazový řádek."""
 
     @classmethod
@@ -244,7 +246,7 @@ class HrdinaZDat(unittest.TestCase):
         koren = Path(cls.docasna.name)
         cls.a = priprav_mezi(koren / 'a')
         cls.b = priprav_mezi(koren / 'b')
-        cls.zprava = sestav.sestav_hrdinu(ROZBALENO, cls.a, MANIFEST, vypis=lambda *_: None)
+        sestav.sestav_hrdinu(ROZBALENO, cls.a, MANIFEST, vypis=lambda *_: None)
         subprocess.run([sys.executable, '-I', str(SKRIPT), 'hrdina', '--data', str(ROZBALENO), '--cil', str(cls.b)],
                        check=True, stdout=subprocess.DEVNULL)
 
@@ -255,6 +257,21 @@ class HrdinaZDat(unittest.TestCase):
     def test_dva_behy_bajtove_shodne(self):
         a = otisky_slozky(self.a, '*hrdina*')
         self.assertEqual(a, otisky_slozky(self.b, '*hrdina*'))
+        for jmeno in ('hrdina-tricko.npz', 'hrdina-kosile.npz', 'hrdina-zprava.json', 'hrdina-plan.json'):
+            self.assertIn(jmeno, a)
+        self.assertEqual(sum(n.startswith('bpy-hrdina-') for n in a), len(hrdina.KUSY) + len(hrdina.VARIANTY))
+
+
+class HrdinaZDat(unittest.TestCase):
+    """Hotový výsledek `sestav.py hrdina` v data-raw/postavy-mh/mezi."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.a = hotove_vysledky('hrdina')
+        cls.zprava = json.loads((cls.a / 'hrdina-zprava.json').read_text(encoding='utf-8'))
+
+    def test_soubory_hrdiny(self):
+        a = otisky_slozky(self.a, '*hrdina*')
         for jmeno in ('hrdina-tricko.npz', 'hrdina-kosile.npz', 'hrdina-zprava.json', 'hrdina-plan.json'):
             self.assertIn(jmeno, a)
         self.assertEqual(sum(n.startswith('bpy-hrdina-') for n in a), len(hrdina.KUSY) + len(hrdina.VARIANTY))

@@ -4016,6 +4016,11 @@
       "fingerprint": "2eb9b043",
       "sha256": "31ace17f4c1c7fa51d270488b857c2b6abba2489b5cf2b002c731f331ff8cc72"
     },
+    "models/postavy-mh.glb": {
+      "bytes": 2197720,
+      "fingerprint": "0d07d914",
+      "sha256": "e91e12c715b66b465fb71db0546e18a6651267762a8c265fe22cec755e9535dc"
+    },
     "models/postavy.glb": {
       "bytes": 274852,
       "fingerprint": "9ba00a55",
@@ -4055,6 +4060,16 @@
       "bytes": 2717548,
       "fingerprint": "e69a3704",
       "sha256": "1711b36a94f6d61c151e1380edce6cf1f246558ccbecf1b72bd982958310c7eb"
+    },
+    "textures/postavy/atlas-pul.webp": {
+      "bytes": 129706,
+      "fingerprint": "2d720aa2",
+      "sha256": "01236e16b8d6cd4d17e9c3492fce388c9aa7e7bd6b03bd86caff8ff439f00692"
+    },
+    "textures/postavy/atlas.webp": {
+      "bytes": 374488,
+      "fingerprint": "0343801d",
+      "sha256": "cfe2f942f355d5a18a2f350524a4738bf40b1e18c3d7033fa704f0d4047fc6e3"
     },
     "textures/terrain/barva.webp": {
       "bytes": 553770,

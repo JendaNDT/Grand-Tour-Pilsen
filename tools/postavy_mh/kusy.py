@@ -1554,9 +1554,13 @@ NAD_LEMEM = 0.04  # kraj boty smí přes nohavici sahat až 4 cm nad nejnižší
 # Hlouběji než 25 mm se neodsouvá (vnitřní vrstvy a záhyby, které vidět nejsou).
 ODSTUP_L1 = 0.003
 DOSAH_L1 = 0.025
-# Látka pod rukama (kalhoty, lem saka) nejméně 2 mm pod rukou každého typu: starší typy mají ruce blíž
-# stehnům a konečky prstů by zajely do kalhot. Látka zůstane nejméně 1 mm nad tělem.
-ODSTUP_RUKOU = 0.002
+# Látka pod rukama (kalhoty, lem saka) nejméně 2,5 mm pod rukou každého typu: starší typy mají ruce blíž
+# stehnům a konečky prstů by zajely do kalhot. Látka zůstane nejméně 1 mm nad tělem. Se 2 mm zůstala ruka
+# v saku elegantsuit01 na M5 3,10 mm pod látkou (pozdější odsun nad tělo ji o 0,3 mm vrátí, kontrola počítá
+# vzdálenost od trojúhelníků, odsun od vrcholů); s 2,5 mm 2,71 mm (mez 3 mm). Se 3 mm (2,33 mm) by ale
+# stažený lem saka casualsuit05 zajel 0,52 mm do předloktí M5 (s 2,5 mm 0,46 mm, kontrola počítá od 0,5 mm).
+# Větší poloměr ani větší odstup od těla nepomáhá.
+ODSTUP_RUKOU = 0.0025
 POLOMER_RUKOU = 0.03
 # Popruhy batohu nejméně 2 mm nad látkou každého oblečení, se kterým se batoh nosí (odsun_popruhu).
 ODSTUP_POPRUHU = 0.002

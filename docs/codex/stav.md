@@ -8,26 +8,11 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
   1.3.0, CC0-1.0, 654 souborů s otisky), `stahni.py` s ověřením sha256, 20 testů, README a „O hře“.
 - Krok 2: kostra, ragdoll a pózy z tabulky kloubů `KOSTRA_E137` beze změny chování (commit 147ceaa);
   otisk chování v `tests/fixtures/postava-e137.json` bitově shodný (kolo do 1,44e-15 rad).
-- Krok 4: oblečení, vlasy a úrovně chodců (commit 8fbdcfc a oprava vad).
-  - Oprava: ponožky shoes06 už neprosvítají nohavicí (0 na 9 oblečení × 6 typů × L0/L1), díry po
-    masce na zátylku zmizely, ověření masek nevrací tělo prostrčené látkou, otisk bpy zahrnuje
-    parametry a text skriptu. Kontrola po opravě skončila po 1. kole; data se znovu ověří v kroku 5.
-  - `tools/postavy_mh/kusy.py`: 9 oblečení, 3 boty, 7 účesů a oči napasované na M2/Z2, vazba na
-    trojúhelníky L0 proxy (výběr z 96 kandidátů podle nejmenší odchylky na všech typech pohlaví),
-    masky skrytého těla (deleteVerts + paprsky), kšiltovka, batoh, telefon, paprskové kontroly.
-  - `tools/blender/postavy_mh_urovne.py` (jméno kvůli kolizi s balíčkem): zjednodušení kusů, skořápky
-    vlasů L1/L2 bez textury, 9 vodotěsných obálek L2; `sestav.py kusy` a `sestav.py urovne`.
-  - Manifest: `polozky` (22 kusů, skupiny ostrovů, cíle) a `pravidla` (batoh ne s long01 ani braid01,
-    kšiltovka jen muži se short02–04, casualsuit05 ne do 25° od žluté).
-  - Odchylky (do protokolu, meze v testech podle změřených hodnot s rezervou):
-    - neshoda paprsků L1 proti L0 až 3,25 % (zadání 1 %): holá proxy741 se od 1591/1605 liší
-      už o 1,0–3,5 %, kusy samy nejvýš 2,14 %;
-    - vazba dlouhých vlasů p95 12,4–14,2 mm (braid01, long01 hlavně na Z5; zadání 12), p99 ≤ 16;
-      průnik long01 L0 na Z6 38 vrcholů (mez 35);
-    - viditelné tělo L0 2 445–2 503 (zadání 2 300): hlava a ruce mají samy ~2 150; celkové stropy
-      splněné (nejhorší podoba L0 4 981, L1 2 383, L2 976);
-    - cíle L0 u female_casualsuit02 a sportsuit01 1 050, female_elegantsuit01 1 150;
-    - paprsky masky 128 směrů místo 64; Solidify bez even offset.
+- Krok 4: oblečení, vlasy a úrovně chodců (commit 8fbdcfc a opravy): `kusy.py`, Blender
+  `tools/blender/postavy_mh_urovne.py`, `sestav.py kusy|urovne`, manifest `polozky` a `pravidla`.
+  Odchylky (meze v testech podle měření): neshoda paprsků L1/L0 až 3,25 % (zadání 1 %, holá proxy741
+  sama 1,0–3,5 %); vazba dlouhých vlasů p95 12,4–14,2 mm (zadání 12); průnik long01 L0 na Z6 38 vrcholů;
+  viditelné tělo L0 2 445–2 503 (zadání 2 300); cíle L0 tří oblečení 1 050–1 150; paprsky 128 směrů.
 - Krok 5: hlavní postava (`hrdina.py`, `nahledy.py`, `palety.mjs`, `sestav.py hrdina` a `nahledy-barvy`).
   - Varianty `tricko` (výchozí) a `kosile`; trojúhelníky L0/L1/L2 tričko 5 488/1 934/820, košile
     5 618/1 992/820; oblečení L0 2 147 a 2 191 (≤ 2 200, cíl košile L0 snížen 430 → 410), L1 700 a 743.
@@ -44,30 +29,37 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
     u kapes z namalovaného stínu textury; oblek má kravatu v barvě košile; tmavá skvrna kůže v podpaží
     saka M5 (známé tělo skrz oblečení, 10 vrcholů); na zadní straně ponožky shoes06 je škvíra s kůží
     (byla už před krokem 5).
-- Krok 3: generátor typů těl (čistý Python s numpy, bez Blenderu).
-  - `python3 -I tools/postavy_mh/sestav.py tela --data data-raw/postavy-mh/rozbaleno --cil
-    data-raw/postavy-mh/mezi` zapíše `tela-topologie.npz`, 13× `telo-<typ>.npz` a `tela-zprava.json`
-    (5,4 s, dva běhy bajtově shodné). Čte jen soubory z manifestu s ověřeným sha256.
-  - `pack.py` (čtení MHP1 s kontrolami, napasování mhclo), `telo.py` (makra, LBS přepózování do
-    klidové pózy, měřítko, kostra 19 bodů, kvádry a váhy 11 dílů v u8), `npz.py` (deterministický zápis
-    bez pickle), tabulka `typy` v manifestu.
-  - Výsledky: výšky ±4,3 mm, kotník 0,010 m vně kyčle, zápěstí z ≤ 0,098 m, klouby proti rigu 0,0001 mm,
-    odstup ruky od těla ≥ 6,2 mm (L0, M5), UV medián 0,0035–0,0047, UV u švů p95 ≤ 0,015.
-  - Odchylky: kvádry zmenšené max(0,9; f90), aby obsahovaly ≥ 90 % vrcholů; všem typům target
-    `nipple-point-decr`; uzly makra podle `human.py`; chybějící kombinace averagecup-averagefirmness
-    povolena; v proxy741 2 prohozené úhlopříčky v podpaží; pokrčení prstů 18/28/22°; celá paže 7°/9°
-    od těla (předloktí dřív o 3° blíž, prsty se zanořovaly do stehna); temeno = nejvyšší vrchol,
-    dlaň = střed ruky a kořenů prstů. Bajtová shoda npz jen na stejném stroji, GLB vyřeší kvantizace.
+- Krok 6: atlas a model v distribuovaných datech (necommitováno, čeká na kontrolu).
+  - `atlas.py`: atlas 2048 × 2048 (G = 455, 56 obdélníků, obsah do 1 712 px, volno 24,6 %, spodní pás
+    pro E145), okraj 16 px, mezera 4 px. `atlas.webp` 374 488 B, `atlas-pul.webp` 129 706 B. Šedý detail
+    v každé skupině 127,98–128,29 (průměr hledán půlením i při ořezu), kůže poměr × 0,5 počítaný bez
+    temene pod vlasy (temeno neutrální 128 = barva vlasů z vrcholů), obočí a linka řas zapečené (karty
+    napasované na M2/Z2 promítnuté na L0 proxy), proužky košile hrdiny vyhlazené. Loga (manifest
+    `atlas.loga`): casualsuit04, 06 (jen v barevné textuře, _dye čistá), female_casualsuit01/02 a nápis
+    a fajfka shoes06; sportsuit01 bez loga. UV mimo ostrov: 1 vrchol u hrdiny L0 v obou variantách.
+  - `glb.py`: `postavy-mh.glb` 2 197 720 B (102 sítí, obě varianty hrdiny); normály hrdiny i8×4
+    (s f32 by bylo 2 287 104 B). Dva zápisy bajtově shodné.
+  - `prevezmi.py --porovnej|--prevzit` (+ `node tools/freeze_graphics.mjs`); `sestav.py atlas|glb|
+    kandidat|prevzit`. Převzato do `public/models/postavy-mh.glb` a `public/textures/postavy/`; hra je
+    nenačítá (jen nové řádky v `graphics-manifest.json`). README a `docs/data.md` doplněny.
+  - Testy z dat čtou hotové `mezi/` s otiskem vstupů (`sestav.otisk_sestaveni`), opakovatelnost jen
+    s `POSTAVY_MH_PLNE=1`. Ruka v saku: `ODSTUP_RUKOU` 2 → 2,5 mm (elegantsuit01 M5 2,71 mm, mez 3;
+    se 3 mm by lem casualsuit05 zajel do předloktí M5, tělo skrz 11 > 10 vrcholů).
+  - Odchylky: velikost GLB jen 2,3 kB pod mezí 2,2 MB (rezerva: košile hrdiny jako rozdíl proti tričku
+    nebo kratší JSON přístupů); bílé části bot (shoes04–06) se po normalizaci na 128 ořežou na 255;
+    škvíra na zadní straně ponožky shoes06 a kůže v podpaží saka M5 neopraveny (nejsou levné);
+    `about-text.js` beze změny (MakeHuman CC0 už uvádí, src/ se v kroku 6 nemění).
+- Krok 3: generátor typů těl (`telo.py`, `pack.py`, `npz.py`, `sestav.py tela`, 13 typů, 5,4 s). Odchylky:
+  kvádry zmenšené max(0,9; f90); target `nipple-point-decr`; pokrčení prstů 18/28/22°; paže 7°/9° od těla;
+  bajtová shoda npz jen na stejném stroji.
 
 ## Zbývá
 
-- Kroky 6–11 podle zadání. Krok 6: masku `kuze_vlasy` upéct do atlasu (kůže hlavy barvou vlasů).
+- Kroky 7–11 podle zadání. Krok 7: čtečka `postavy-mh.glb` v `src/util/glb.js` (Int8/Int16, u16 UV,
+  posuny variant z extras), materiál atlasu (barva = atlas × vrchol × 2, alfa jen vlasy L0).
 - Krok 7: palety modelLook nemají barvy obleku (E137 kreslí jen tričko a kalhoty); elegantsuit01 dát
   tmavé sako, rukávy a kalhoty a světlou košili jako v náhledech (`sestav.OBLEKY`, `TMAVE_OBLEKY`).
-- Krok 6/7: hrdina varianta `kosile` se sestavuje, později volitelná; GLB ponese obě.
-- Krok 4: ruka v saku elegantsuit01 na M5 3,0965 mm pod látkou (mez 3,0; test `test_ruce_tela_a_tuhost`
-  červený jen s daty); zesílit `odsun_od_rukou` a sestavit znovu. Dál škvíra na zadní straně ponožky
-  shoes06 (kůže prosvítá) a kůže v podpaží saka na M5.
+- Krok 4: škvíra na zadní straně ponožky shoes06 (kůže prosvítá) a kůže v podpaží saka na M5.
 - Krok 7: tabulku typu z GLB převést na tvar `{ body, dily }` a nastavit `userData.geo` přes
   `characterSkeleton(kostra)`; přidat test kostí `makePedMesh`, `makeFallenMesh` a kola se z ≠ 0.
 - Krok 8: IK pro telefon, ruce v bok a krabici u jiných koster; posun sedla kola podle výšky.
@@ -81,17 +73,16 @@ Zadání: [docs/codex/E144.md](E144.md). Větev `claude/kind-knuth-1sx3i0`.
 
 - Rozhodnuto autorem: obě varianty hrdiny zůstávají, výchozí `tricko`, `kosile` se sestaví také
   (později volitelná). Žena se sportovním topem (female_sportsuit01) v davu zůstává.
-- Prostředí cloudu má Pillow 13.0.0, `tools/requirements.txt` povoluje jen < 13. Verze numpy
-  a Pillow do klíče `verze` doplnit v kroku 6, až na nich bude záviset WebP.
+- Prostředí cloudu má systémový Pillow 13.0.0, `tools/requirements.txt` povoluje jen < 13. Kandidát
+  sestaven ve venv s numpy 2.5.3, Pillow 12.3.0 a libwebp 1.6.0 (klíč `verze` v manifestu); jiná verze
+  libwebp dá jiné bajty WebP (test pixelů to unese, bajtová shoda GLB ne, extras nesou sha256 atlasu).
 
 ## Poslední testy
 
-- Krok 5: dvojí úplné sestavení (`kusy`, `urovne` s Blenderem, `hrdina`; jednou s náhledy, jednou bez)
-  dalo 130 souborů v `mezi/` se shodným sha256; převzato do `data-raw/postavy-mh/mezi`, náhledy do
-  `data-raw/kandidat/nahledy`. `tests.test_postavy_mh_hrdina` s daty a bpy 21 OK (dva běhy hrdiny
-  bajtově shodné). `tests.test_postavy_mh_kusy` + `…_tela` + `…_zdroje` s daty a bpy: 148 testů,
-  1 selhání: `test_ruce_tela_a_tuhost`, ruka v elegantsuit01 na M5 3,0965 mm (mez 3,0, 4 vrcholy).
-  Stejná hodnota vyšla i ze sestavení bez změn kroku 5, vada je z opravy kroku 4 (15d1e0f), mez
-  nesnížena. Syntetické testy kusů 55 OK, flake8 bez nálezů.
+- Krok 6: úplné sestavení `kusy`, `urovne` (Blender), `hrdina` do `mezi/` (130 souborů), pak
+  `sestav.py kandidat` (14 s) a `prevzit --prevzit`. Postavy s daty (venv s bpy): 198 testů OK,
+  4 pomalé přeskočené; `KusyOpakovatelnost` s `POSTAVY_MH_PLNE=1` OK. `npm run test:python` bez dat
+  (venv s požadavky) 277 OK, 40 přeskočených. `npm test` 987 OK, lint, format:check, code_metrics,
+  build OK. flake8 bez nálezů. Prohlížečové testy nespuštěny (běh hry beze změny).
 - Krok 4: `npm run test:python` 235 OK, 7 přeskočených; postavy s daty a bpy 134 OK.
 - Kroky 1–3: `npm test` 987 OK, lint, format:check, build a 16 souborů prohlížečových testů OK (krok 2).

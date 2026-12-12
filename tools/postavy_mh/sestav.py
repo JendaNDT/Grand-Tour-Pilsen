@@ -269,6 +269,7 @@ def nacti_vstupy_kusu(data, mezi, manifest):
 
 def sestav_kusy(data, mezi, manifest=MANIFEST, vypis=print):
     """První fáze kroku 4: zdroje kusů, doplňky, telefon, vstup obálek a plán pro Blender."""
+    manifest_cesta = manifest
     manifest, typy, polozky, overene, podklady, tela, topologie = nacti_vstupy_kusu(data, mezi, manifest)
     otisky = {}
     zdroje, doplnky, telefon = kusy_mh.sestav_zdroje(podklady, Path(data), polozky, manifest['pravidla'], tela,
@@ -286,6 +287,7 @@ def sestav_kusy(data, mezi, manifest=MANIFEST, vypis=print):
                      {'L0_a': tela[typ].L0_a, 'troj': topologie[pohlavi, 'L0'].troj.astype(np.int32)})
     plan = plan_kusu(polozky, zdroje)
     plan['vstupy'] = dict(sorted(otisky.items()))
+    plan['otisk_sestaveni'] = otisk_sestaveni('kusy', mezi, manifest_cesta)
     text = json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
     npz.zapis_atomicky(mezi / 'kusy-plan.json', text.encode('utf-8'))
     for jmeno, z in sorted(zdroje.items()):
@@ -349,6 +351,8 @@ def tela_podle_pohlavi(tela):
 
 def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, nahledy=None, vypis=print):
     """Druhá fáze kroku 4: Blender, úrovně kusů, obálky, masky, vazby a kontroly do kusy-zprava.json."""
+    manifest_cesta = manifest
+    otisk = otisk_sestaveni('urovne', mezi, manifest_cesta)
     manifest, typy, polozky, overene, podklady, tela, topologie = nacti_vstupy_kusu(data, mezi, manifest)
     pravidla = manifest['pravidla']
     mezi = Path(mezi)
@@ -484,6 +488,7 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
     zprava['kontroly'] = kontroly_kusu(packy_kusu, polozky, pravidla, typy, tela, topologie, kusy, druhy, zdroje,
                                        jmena, vypis)
     zprava['vstupy'] = plan['vstupy']
+    zprava['otisk_sestaveni'] = otisk
     zprava = zaokrouhli(zprava, 4)
     text = json.dumps(zprava, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
     npz.zapis_atomicky(mezi / 'kusy-zprava.json', text.encode('utf-8'))
@@ -1079,6 +1084,7 @@ def posun(site, uhel, dx):
 
 def sestav_hrdinu(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, nahledy=None, vypis=print):
     """Krok 5: hlavní postava ve variantách tricko a kosile (L0, L1, L2) a náhledy."""
+    otisk = otisk_sestaveni('hrdina', mezi, manifest)
     manifest, typy, polozky, overene, podklady, tela, topologie = nacti_vstupy_kusu(data, mezi, manifest)
     mezi = Path(mezi)
     zacatek = time.time()
@@ -1100,6 +1106,7 @@ def sestav_hrdinu(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
         vysledky[varianta] = vysledek
         vypis(f'hrdina {varianta} hotový ({time.time() - zacatek:.0f} s)')
     zprava['vstupy'] = plan['vstupy']
+    zprava['otisk_sestaveni'] = otisk
     text = json.dumps(zaokrouhli(zprava, 4), ensure_ascii=False, indent=2, sort_keys=True) + '\n'
     npz.zapis_atomicky(mezi / 'hrdina-zprava.json', text.encode('utf-8'))
     if nahledy:
@@ -1214,6 +1221,67 @@ def nahledy_barvy(data, mezi, cil, manifest=MANIFEST, bpy_python=None, vypis=pri
     return vykresli_plan(mezi, obrazy, textury, cil, bpy_python, 'nahledy-barvy.npz', vypis)
 
 
+# ------------------------------------------------------------------ otisky sestavení ---
+
+# Kód, na kterém závisejí výsledky kroků 4 a 5 v mezivýsledcích. Ze sestav.py se počítá jen text před funkcí
+# main (nové podpříkazy kroků 6 a dalších tak hotové výsledky nezneplatní).
+KOD_SESTAVENI = ('telo.py', 'pack.py', 'npz.py', 'kusy.py', 'hrdina.py', 'sestav.py')
+# Klíče manifestu, které čte až atlas (krok 6), a proto do otisku kroků 4 a 5 nepatří.
+MANIFEST_MIMO_OTISK = ('atlas',)
+FAZE_OTISKU = ('kusy', 'urovne', 'hrdina')
+
+
+def text_kodu(cesta):
+    text = Path(cesta).read_text(encoding='utf-8')
+    if Path(cesta).name == 'sestav.py':
+        text = text.split('\ndef main(', 1)[0]
+    return text
+
+
+def otisk_sestaveni(faze, mezi, manifest=MANIFEST):
+    """Otisk vstupů fáze `kusy`, `urovne` nebo `hrdina`: kód (KOD_SESTAVENI a skript Blenderu), manifest bez
+    klíčů MANIFEST_MIMO_OTISK, výsledky kroku 3 (tela-topologie.npz, telo-*.npz) a u fáze `urovne` výsledky
+    fáze `kusy`. Rozbalené podklady pokrývá manifest (sha256 každého souboru).
+
+    Fáze ho zapíše do svého výstupu (kusy-plan.json, kusy-zprava.json, hrdina-zprava.json) a testy podle něj
+    poznají, jestli hotové výsledky v data-raw/postavy-mh/mezi odpovídají dnešnímu kódu a datům."""
+    if faze not in FAZE_OTISKU:
+        raise ValueError(f'Neznámá fáze {faze!r}.')
+    mezi = Path(mezi)
+    h = hashlib.sha256(f'{faze}\n'.encode('utf-8'))
+    for jmeno in KOD_SESTAVENI:
+        h.update(hashlib.sha256(text_kodu(Path(__file__).with_name(jmeno)).encode('utf-8')).digest())
+    h.update(hashlib.sha256(text_kodu(BLENDER_SKRIPT).encode('utf-8')).digest())
+    obsah = json.loads(Path(manifest).read_text(encoding='utf-8'))
+    for klic in MANIFEST_MIMO_OTISK:
+        obsah.pop(klic, None)
+    h.update(json.dumps(obsah, ensure_ascii=False, sort_keys=True).encode('utf-8'))
+    soubory = [mezi / 'tela-topologie.npz'] + sorted(mezi.glob('telo-*.npz'))
+    if faze == 'urovne':
+        soubory += [mezi / 'kusy-plan.json'] + sorted(mezi.glob('zdroj-*.npz')) + sorted(mezi.glob('doplnek-*.npz'))
+        soubory += [mezi / 'telefon.npz'] + sorted(mezi.glob('obalka-telo-*.npz'))
+    for cesta in soubory:
+        h.update(cesta.name.encode('utf-8'))
+        h.update(hashlib.sha256(cesta.read_bytes()).digest() if cesta.is_file() else b'chybi')
+    return h.hexdigest()
+
+
+def stav_vysledku(faze, mezi, manifest=MANIFEST):
+    """Prázdný text, když hotový výstup fáze v `mezi` odpovídá otisku vstupů; jinak důvod (pro přeskočení testu)."""
+    mezi = Path(mezi)
+    soubor = {'kusy': 'kusy-plan.json', 'urovne': 'kusy-zprava.json', 'hrdina': 'hrdina-zprava.json'}[faze]
+    cesta = mezi / soubor
+    if not (mezi / 'tela-topologie.npz').is_file():
+        return f'chybí výsledky kroku 3 v {mezi} (sestav.py tela)'
+    if not cesta.is_file():
+        return f'chybí {cesta} (sestav.py {faze})'
+    ulozeny = json.loads(cesta.read_text(encoding='utf-8')).get('otisk_sestaveni')
+    if ulozeny != otisk_sestaveni(faze, mezi, manifest):
+        return (f'{soubor} v {mezi} neodpovídá dnešnímu kódu, manifestu nebo vstupům; '
+                f'spusťte znovu sestav.py {"urovne" if faze == "urovne" else faze}')
+    return ''
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Sestavení realistických postav z dat MakeHuman (E144).')
     podprikazy = parser.add_subparsers(dest='prikaz', required=True)
@@ -1250,8 +1318,29 @@ def main(argv=None):
     p.add_argument('--bpy-python', type=Path, default=Path(sys.executable),
                    help='interpret Pythonu s modulem bpy 5.3.0 (výchozí: tento interpret)')
     p.add_argument('--nahledy', type=Path, required=True, help='složka náhledů (mimo git)')
+    kandidat = KOREN / 'data-raw' / 'kandidat'
+    for jmeno, pomoc in (('atlas', 'atlas textur atlas.webp a atlas-pul.webp s rozvržením (krok 6)'),
+                         ('glb', 'model postavy-mh.glb podle rozvržení atlasu (krok 6)'),
+                         ('kandidat', 'atlas i model najednou (krok 6)')):
+        p = podprikazy.add_parser(jmeno, help=pomoc)
+        p.add_argument('--data', type=Path, default=DATA, help='složka rozbaleno/ z tools/postavy_mh/stahni.py')
+        p.add_argument('--mezi', type=Path, default=CIL, help='složka mezivýsledků (s výsledky kroků 3–5)')
+        p.add_argument('--cil', type=Path, default=kandidat, help='složka kandidáta (mimo git)')
+        p.add_argument('--manifest', type=Path, default=MANIFEST, help='manifest s tabulkou položek')
+    p = podprikazy.add_parser('prevzit', help='porovnat kandidáta s public/, s --prevzit ho převzít (prevezmi.py)')
+    p.add_argument('--kandidat', type=Path, default=kandidat, help='složka kandidáta')
+    p.add_argument('--prevzit', action='store_true', help='zkopírovat do public/ a obnovit graphics-manifest.json')
     volby = parser.parse_args(argv)
     try:
+        if volby.prikaz in ('atlas', 'kandidat'):
+            from postavy_mh import atlas as atlas_mh
+            atlas_mh.sestav_atlas(volby.data, volby.mezi, volby.cil, volby.manifest)
+        if volby.prikaz in ('glb', 'kandidat'):
+            from postavy_mh import glb as glb_mh
+            glb_mh.sestav_model(volby.data, volby.mezi, volby.cil, volby.manifest)
+        if volby.prikaz == 'prevzit':
+            from postavy_mh import prevezmi
+            return prevezmi.main(['--kandidat', str(volby.kandidat), '--prevzit' if volby.prevzit else '--porovnej'])
         if volby.prikaz == 'tela':
             sestav_tela(volby.data, volby.cil, volby.manifest)
         elif volby.prikaz == 'kusy':
