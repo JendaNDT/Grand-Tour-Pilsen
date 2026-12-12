@@ -55,7 +55,7 @@ SLOZENI = {
 CILE = {
     'bunda': {'L0': 1150, 'L1': 360},
     'tricko': {'L0': 900, 'L1': 220},
-    'kosile': {'L0': 430, 'L1': 150},
+    'kosile': {'L0': 410, 'L1': 150},  # 430 dávalo oblečení L0 2 209 > 2 200
     'dziny': {'L0': 720, 'L1': 240},
     'dziny05': {'L0': 720, 'L1': 240},
     'boty': {'L0': 250, 'L1': 160},
@@ -73,6 +73,14 @@ POSUN_DOVNITR = 0.002  # se posune o 2 mm dovnitř
 DOSAH_POSUNU = 0.04  # vně bundy jen do 4 cm od ní (dál už to není místo pod bundou)
 PIXEL_VIDITELNOSTI = {'L0': 0.003, 'L1': 0.006}
 OKOLI_VIDITELNOSTI = {'L0': 1, 'L1': 1}
+# Druhy kusů, jejichž trojúhelníky se otočí lícem ven (kusy.otocit_ven, stejně jako u chodců).
+OTACET = ('obleceni', 'boty', 'oci')
+# Na L1 (proxy741 je hrubší než síť látky) se smažou trojúhelníky těla v oblasti deleteVerts kusu, které leží
+# celé pod jeho povrchem (do hloubky SKRYT_HLOUBKA): jejich střed jinak prostupuje hrubou látkou v rozkroku.
+SKRYT_POD_LATKOU = ('L1',)
+SKRYT_HLOUBKA = 0.03
+# Obálka L2: trojúhelník s vahou kostí ruky a prstů nad touto mezí nedostane barvu kalhot (prsty u stehna).
+RUKA_NE_KALHOTY = 0.5
 
 
 @dataclass
@@ -90,6 +98,11 @@ class KusHrdiny:
     skupina: np.ndarray
     W53: np.ndarray
     skryte_hm08: np.ndarray
+
+
+def pocet_ostrovu(polozka, skupiny):
+    """Kolik ostrovů UV položky (podle tabulky v manifestu) patří do vybraných skupin."""
+    return sum(1 for skupina, _ in polozka.ostrovy if skupina in skupiny)
 
 
 def vyber_trojuhelniku(troj, vyber):
@@ -215,6 +228,57 @@ def rozsir(troj, maska, kol=1):
     return maska
 
 
+def otoc_ven(sit, P_telo, troj_telo):
+    """Otočí trojúhelníky sítě lícem ven (kusy.otocit_ven) i s rohovými UV. Vrací počet otočených."""
+    otocit = kusy_mh.otocit_ven(sit.polohy, sit.troj, P_telo, troj_telo)
+    sit.troj = np.where(otocit[:, None], sit.troj[:, ::-1], sit.troj)
+    if sit.uv_rohy is not None:
+        sit.uv_rohy = np.where(otocit[:, None, None], sit.uv_rohy[:, ::-1], sit.uv_rohy)
+    return int(otocit.sum())
+
+
+def telo_pod_latkou(P_telo, troj_telo, kandidati, P_kus, troj_kus, hloubka=SKRYT_HLOUBKA):
+    """Kandidátní trojúhelníky těla, jejichž všechny vrcholy leží pod povrchem kusu (0 až `hloubka`)."""
+    pod = np.zeros(len(troj_telo), dtype=bool)
+    if not kandidati.any() or not len(troj_kus):
+        return pod
+    vrcholy = np.unique(troj_telo[kandidati])
+    d = np.full(len(P_telo), np.inf)
+    d[vrcholy] = kusy_mh.znamenkova_vzdalenost(P_telo[vrcholy], P_kus, troj_kus)
+    uvnitr = (d < 0) & (d > -hloubka)
+    pod[kandidati] = uvnitr[troj_telo[kandidati]].all(axis=1)
+    return pod
+
+
+def vaha_ruky(W53, jmena):
+    """Součet vah kostí ruky a prstů (hand_*, thumb_*, … pinky_*) pro každý vrchol."""
+    sloupce = [j for j, jmeno in enumerate(jmena) if jmeno.startswith(('hand_',) + tela_mh.PRSTY)]
+    return W53[:, sloupce].sum(axis=1)
+
+
+ZA_BUNDOU = 0.02  # bunda do 2 cm za prvním zásahem: paprsek trefil místo, které má bunda zakrývat
+
+
+def prosvitani_pod_bundou(site, pocatky, smery, pod=('telo',) + POD_BUNDOU, za=ZA_BUNDOU):
+    """Paprsky, které jako první trefí tělo nebo vrstvu pod bundou v místě zakrytém bundou.
+
+    site: {kus: (P, troj)} jedné úrovně. Místo je zakryté bundou, když tentýž paprsek trefí bundu nejvýš
+    `za` za prvním zásahem (tričko nebo kůže prostupuje bundou). Pohled do rozepnuté bundy na tričko
+    se nepočítá: bunda je za ním až zády. Vrací pole bool po paprscích.
+    """
+    jmena = sorted(site)
+    A = np.concatenate([site[k][0][site[k][1][:, 0]] for k in jmena])
+    B = np.concatenate([site[k][0][site[k][1][:, 1]] for k in jmena])
+    C = np.concatenate([site[k][0][site[k][1][:, 2]] for k in jmena])
+    kus = np.concatenate([np.full(len(site[k][1]), i) for i, k in enumerate(jmena)])
+    t, idx = kusy_mh.vrhni_paprsky(pocatky, smery, A, B, C)
+    Pb, Tb = site['bunda']
+    t_b, _ = kusy_mh.vrhni_paprsky(pocatky, smery, Pb[Tb[:, 0]], Pb[Tb[:, 1]], Pb[Tb[:, 2]])
+    prvni = np.where(idx >= 0, kus[np.maximum(idx, 0)], -1)
+    pod_i = [i for i, k in enumerate(jmena) if k in pod]
+    return np.isin(prvni, pod_i) & np.isfinite(t_b) & (t_b - t < za)
+
+
 def posun_pod_bundu(P, P_bunda, troj_bunda, P_telo, troj_telo, bliz=BLIZ_NEZ, posun=POSUN_DOVNITR,
                     dosah=DOSAH_POSUNU):
     """Vrcholy blíž než `bliz` k bundě nebo vně bundy (do `dosah`) posune pod bundu.
@@ -288,8 +352,11 @@ def sit_z_bpy(b, uroven, zdroj, telo):
     return Sit(P, troj, None if uv is None else uv.reshape(-1, 3, 2), skupina, W)
 
 
-def obalka_z_bpy(b, telo, topo0, kusy, slozeni):
-    """Obálka L2: Blender ji postavil v A-póze; váhy a skupiny z nejbližšího zdroje, pak klidová póza."""
+def obalka_z_bpy(b, telo, topo0, kusy, slozeni, jmena=None):
+    """Obálka L2: Blender ji postavil v A-póze; váhy a skupiny z nejbližšího zdroje, pak klidová póza.
+
+    S `jmena` (kosti rigu) dostanou trojúhelníky ruky místo kalhot kůži: prsty visí u stehna a hrubá obálka
+    je tam s nohavicí spojená."""
     P_a = b['L2_polohy']
     troj = b['L2_troj'].astype(np.int64)
     zdroje = [(telo.L0_a, topo0.troj, topo0.W53, np.full(len(topo0.troj), kusy_mh.SKUPINA['kuze']))]
@@ -305,6 +372,9 @@ def obalka_z_bpy(b, telo, topo0, kusy, slozeni):
     t, s, u, _ = kusy_mh.nejblizsi_trojuhelniky(P_a, P_z, troj_z)
     W53 = kusy_mh.interpoluj(W_z, troj_z, t, np.stack([s, u], axis=1))
     skupina = kusy_mh.skupina_obalky(P_a, troj, P_z, troj_z, skupina_z)
+    if jmena is not None:
+        ruka = vaha_ruky(W53, jmena)[troj].mean(axis=1) > RUKA_NE_KALHOTY
+        skupina[ruka & (skupina == kusy_mh.SKUPINA['kalhoty'])] = kusy_mh.SKUPINA['kuze']
     return Sit(telo.klid(P_a, W53), troj, None, skupina, W53)
 
 
@@ -316,13 +386,14 @@ def telo_sit(telo, topologie, tela_npz, uroven):
     return Sit(P, topo.troj, uv, np.full(len(topo.troj), kusy_mh.SKUPINA['kuze'], dtype=np.int64), topo.W53)
 
 
-def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print):
+def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print, jmena=None):
     """Sítě varianty po úrovních: {úroveň: {kus: Sit}} a zpráva s počty."""
     slozeni = SLOZENI[varianta]
     smery = smery_pohledu()
     vysledek, zprava = {}, {'smeru_pohledu': len(smery)}
     for uroven in ('L0', 'L1'):
         site = {'telo': telo_sit(telo, topologie, tela_npz, uroven)}
+        otoceno = {}
         for k in slozeni:
             site[k] = sit_z_bpy(bpy[k], uroven, kusy[k], telo)
         posunuto = {}
@@ -332,6 +403,10 @@ def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print):
                                        site['telo'].polohy, site['telo'].troj)
                 site[k].polohy = P
                 posunuto[k] = n
+        # lícem ven až po posunu pod bundu (posun mění, ze které strany je trojúhelník vidět)
+        for k in slozeni:
+            if KUSY[k][1] in OTACET:
+                otoceno[k] = otoc_ven(site[k], site['telo'].polohy, site['telo'].troj)
         # vlasové karty L0 jsou průhledné: nezakrývají, ale vidět jsou
         poradi = ['telo'] + list(slozeni)
         casti = [(site[k].polohy, site[k].troj) for k in poradi]
@@ -343,20 +418,31 @@ def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print):
                                                  PIXEL_VIDITELNOSTI[uroven])))
             for k in bez_vlasu:
                 vid[k] |= vid2[k]
+        pod_latkou = np.zeros(len(site['telo'].troj), dtype=bool)
+        if uroven in SKRYT_POD_LATKOU:
+            topo = topologie['muz', uroven]
+            for k in slozeni:
+                if KUSY[k][1] == 'obleceni':
+                    dv = kusy_mh.skryte_podle_deleteverts(topo.proxy, kusy[k].skryte_hm08, topo.troj)
+                    pod_latkou |= telo_pod_latkou(site['telo'].polohy, site['telo'].troj, dv, site[k].polohy,
+                                                  site[k].troj)
         smazano = {}
         for k in poradi:
             if k in MAZAT:
                 maska = rozsir(site[k].troj, vid[k], OKOLI_VIDITELNOSTI[uroven])
+                if k == 'telo':
+                    maska &= ~pod_latkou
                 smazano[k] = int((~maska).sum())
                 site[k] = site[k].vyber(maska)
         vysledek[uroven] = site
         pocty = {k: len(s.troj) for k, s in site.items()}
         obleceni = sum(n for k, n in pocty.items() if KUSY.get(k, ('', ''))[1] == 'obleceni')
         zprava[uroven] = {'trojuhelniku': sum(pocty.values()), 'kusy': pocty, 'obleceni': obleceni,
-                          'smazano_neviditelnych': smazano, 'posunuto_pod_bundu': posunuto}
+                          'smazano_neviditelnych': smazano, 'posunuto_pod_bundu': posunuto, 'otoceno': otoceno,
+                          'telo_pod_latkou': int(pod_latkou.sum())}
         vypis(f'hrdina {varianta} {uroven}: {sum(pocty.values())} trojúhelníků ' + json.dumps(pocty))
     topo0 = topologie['muz', 'L0']
-    site = {'obalka': obalka_z_bpy(bpy[f'obalka-{varianta}'], telo, topo0, kusy, slozeni),
+    site = {'obalka': obalka_z_bpy(bpy[f'obalka-{varianta}'], telo, topo0, kusy, slozeni, jmena),
             'vlasy': sit_z_bpy(bpy['vlasy'], 'L2', kusy['vlasy'], telo)}
     vysledek['L2'] = site
     pocty = {k: len(s.troj) for k, s in site.items()}
@@ -365,6 +451,9 @@ def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print):
     for uroven, strop in STROPY.items():
         zprava[uroven]['strop'] = strop
         zprava[uroven]['v_mezich'] = zprava[uroven]['trojuhelniku'] <= strop
+    for uroven, strop in STROP_OBLECENI.items():
+        zprava[uroven]['strop_obleceni'] = strop
+        zprava[uroven]['v_mezich'] &= zprava[uroven]['obleceni'] <= strop
     return vysledek, zprava
 
 

@@ -732,6 +732,32 @@ class UrovneSynteticky(unittest.TestCase):
         rub, = kusy.viditelne_kandidaty([(P_ruka, [P_r])], troj_ruka, [t_r[:, ::-1]], [kandidati], 0.004)
         self.assertTrue(rub[kandidati].all())
 
+    def test_kuze_pod_vlasy(self):
+        # hlava r = 10 cm, skořápka vlasů r = 11,5 cm jen nad rovinou y = 0,02 (temeno a týl)
+        P, troj = koule(0.1, useku=24, pasu=16)
+        Ps, ts = koule(0.115, useku=24, pasu=16)
+        ts = ts[Ps[ts].mean(axis=1)[:, 1] > 0.02]
+        hlava = np.full(len(troj), kusy.JEMNE_DILY.index('hlava'))
+        c = P[troj].mean(axis=1)
+        maska = kusy.kuze_pod_vlasy(P, troj, hlava, Ps, ts, oci_y=-0.5)
+        self.assertTrue(maska[c[:, 1] > 0.04].all())
+        self.assertFalse(maska[c[:, 1] < 0.0].any())
+        # obličej (dopředu, pod úrovní očí + 2 cm) se nepočítá, týl ano; jiný díl těla také ne
+        maska = kusy.kuze_pod_vlasy(P, troj, hlava, Ps, ts, oci_y=0.05)
+        n = np.cross(P[troj[:, 1]] - P[troj[:, 0]], P[troj[:, 2]] - P[troj[:, 0]])
+        n /= np.linalg.norm(n, axis=1)[:, None]
+        self.assertFalse(maska[(c[:, 1] < 0.07) & (n[:, 2] > -0.3)].any())
+        self.assertTrue(maska[(c[:, 1] > 0.04) & (n[:, 2] < -0.3)].all())
+        self.assertFalse(kusy.kuze_pod_vlasy(P, troj, hlava * 0, Ps, ts, oci_y=-0.5).any())
+        # maska se uloží do npz a načte zpět
+        u = kusy.Uroven(polohy=P, normaly=P, uv=np.zeros((len(P), 2)), troj=troj, skupina=np.zeros(len(troj), int),
+                        W53=None, vazba=None, zdroj_troj=np.zeros(len(P), int), zdroj_bary=np.zeros((len(P), 2)),
+                        ostrov=np.zeros(len(troj), int), kuze_vlasy=maska)
+        pole = {}
+        if u.kuze_vlasy is not None:
+            pole['L0_kuze_vlasy'] = kusy.bitova_maska(u.kuze_vlasy)
+        self.assertTrue(np.array_equal(kusy.z_bitove_masky(pole['L0_kuze_vlasy'], len(maska)), maska))
+
     def test_zakryti_po_skryti(self):
         H = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         Hk = np.array([-np.inf, 0.01, -0.01, -0.01, -0.05, -0.05])
@@ -1216,9 +1242,9 @@ class UrovneZDat(unittest.TestCase):
     # Neshoda paprsků L1 proti L0 (zadání 1 %): zbytek tvoří obrysy sukní, vlasů a bot mezi dvěma úrovněmi
     # zjednodušení a látka L1 odsunutá 3 mm od těla proxy741; kůže pod látkou (prosvítání) drží 0,5 %.
     NESHODA_KUSU = {'M': 0.016, 'Z': 0.023}  # max změřeno 1,36 % a 1,95 %
-    # medián 0,66 % a 1,78 %; u žen od ověření masek víc, protože kůže vrácená u lemů rukávů a v podpaží
-    # se na L0 a L1 kreslí jinak (dřív 1,50 % se skrytými trojúhelníky a dírami v masce)
-    NESHODA_KUSU_MEDIAN = {'M': 0.01, 'Z': 0.018}
+    # medián 0,70 % a 1,59 % (krok 5, po opravě masek a ponožek); u žen víc, protože kůže vrácená u lemů
+    # rukávů a v podpaží se na L0 a L1 kreslí jinak
+    NESHODA_KUSU_MEDIAN = {'M': 0.01, 'Z': 0.016}
     NESHODA_CELKEM = {'M': 0.021, 'Z': 0.035}  # i obrys těla proxy741; max 1,47 % a 3,01 %
     # Viditelné tělo nejhorší podoby proti zadání 2 300 a 850: max 2 655 a 987. Ověření masek vrací do kreslení
     # trojúhelníky, které jsou odněkud vidět bez látky (pod lemy rukávů, v podpaží, rozkroku); jejich skrytí

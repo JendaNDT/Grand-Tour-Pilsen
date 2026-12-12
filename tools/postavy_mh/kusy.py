@@ -1589,6 +1589,7 @@ class Uroven:
     skryti_bot: np.ndarray = None  # (T bot,) u oblečení: trojúhelníky jeho bot stejné úrovně pod nohavicí
     cast: np.ndarray = None  # (T,) část doplňku
     otoceno: np.ndarray = None  # (T,) bool, trojúhelník otočený lícem ven proti Blenderu (jen v paměti)
+    kuze_vlasy: np.ndarray = None  # (T těla L0,) u vlasů L0: kůže hlavy pod vlasy, kreslí se barvou vlasů
 
 
 def rozdel_podle_uv(troj, uv_rohy):
@@ -1996,6 +1997,20 @@ def uroven_kusu(z, polozka, uroven, bpy_pole, telo_ref, topo, jmena, presne=None
     return u
 
 
+def doorientuj(u, telo_ref, topo0):
+    """Otočí lícem ven trojúhelníky, které po odsunech (od rukou, nad tělo, od bot) míří rubem ven.
+
+    uroven_kusu otáčí podle geometrie z Blenderu; odsun o několik milimetrů ale vytlačí třeba vnitřní lem
+    manžety casualsuit03 nad vnější vrstvu a z rozparku rukávu je pak vidět rub. Hlasuje se znovu nad
+    konečnými polohami (otocit_ven) a příznak u.otoceno se upraví, aby kontrola UV čekala opačnou
+    orientaci. Vrací počet otočených trojúhelníků.
+    """
+    otocit = otocit_ven(u.polohy, u.troj, telo_ref.L0, topo0.troj)
+    u.troj = np.where(otocit[:, None], u.troj[:, ::-1], u.troj)
+    u.otoceno = otocit if u.otoceno is None else u.otoceno ^ otocit
+    return int(otocit.sum())
+
+
 def tuhe_prilozeni(X, Y):
     """Body X po nejlepším tuhém přiložení (otočení a posun, Kabschův postup) na body Y."""
     cx, cy = X.mean(axis=0), Y.mean(axis=0)
@@ -2071,6 +2086,31 @@ def uroven_obalky(bpy_pole, telo_ref, topo, zdroje_a, jmena):
                     np.full(len(troj), -1, dtype=np.int64), telo_ref, topo, jmena)
 
 
+DOSAH_VLASU = 0.04  # skořápka vlasů L1 nejvýš 4 cm nad kůží hlavy
+
+
+def kuze_pod_vlasy(P_telo, troj_telo, jemny_troj, P_skorapka, troj_skorapka, oci_y, dosah=DOSAH_VLASU):
+    """Trojúhelníky kůže hlavy pod vlasy: paprsek z těžiště podél normály trefí skořápku vlasů L1 do `dosah`.
+
+    Karty vlasů L0 jsou průhledné a mezi prameny (třeba na temeni short03) prosvítá růžová kůže. Skořápka L1
+    mezery nemá, proto určí kůži, která se kreslí barvou vlasů (maska kůže). Obličej pod úrovní 2 cm nad očima
+    (`oci_y`) se nepočítá, pokud nemíří dozadu: vlasy visící vedle tváře by ji jinak obarvily.
+    Vrací pole bool (T těla,).
+    """
+    a, e1, e2, _, _, n = ramec(P_telo, troj_telo)
+    teziste = a + (e1 + e2) / 3.0
+    hlava = (np.asarray(jemny_troj) == JEMNE_DILY.index('hlava')) & ((teziste[:, 1] > oci_y + 0.02) | (n[:, 2] < -0.3))
+    maska = np.zeros(len(troj_telo), dtype=bool)
+    idx = np.nonzero(hlava)[0]
+    if not len(idx) or not len(troj_skorapka):
+        return maska
+    pocatky = teziste[idx] + 0.001 * n[idx]
+    S = P_skorapka[troj_skorapka]
+    t, _ = vrhni_paprsky(pocatky, n[idx], S[:, 0], S[:, 1], S[:, 2])
+    maska[idx] = np.isfinite(t) & (t < dosah)
+    return maska
+
+
 def masky_urovne(u, druh, uroven, skryte_hm08, telo_ref, topologie, pohlavi):
     """Doplní kandidáty masky skrytých trojúhelníků těla stejné úrovně (jen kusy, které tělo zakrývají).
 
@@ -2111,6 +2151,9 @@ def pole_kusu(urovne, jmena, meta):
             pole[f'{p}skryti_bot_pocet'] = np.array(len(u.skryti_bot), dtype=np.int64)
         if u.cast is not None:
             pole[f'{p}cast'] = u.cast.astype(np.uint8)
+        if u.kuze_vlasy is not None:
+            pole[f'{p}kuze_vlasy'] = bitova_maska(u.kuze_vlasy)
+            pole[f'{p}kuze_vlasy_pocet'] = np.array(len(u.kuze_vlasy), dtype=np.int64)
     return pole
 
 
@@ -2121,7 +2164,9 @@ def kus_z_npz(d):
         p = f'{uroven}_'
         if f'{p}troj' not in d:
             continue
-        skryti = skryti_bot = None
+        skryti = skryti_bot = kuze_vlasy = None
+        if f'{p}kuze_vlasy' in d:
+            kuze_vlasy = z_bitove_masky(d[f'{p}kuze_vlasy'], int(d[f'{p}kuze_vlasy_pocet']))
         if f'{p}skryti' in d:
             skryti = z_bitove_masky(d[f'{p}skryti'], int(d[f'{p}skryti_pocet']))
         if f'{p}skryti_bot' in d:
@@ -2130,7 +2175,7 @@ def kus_z_npz(d):
                                 troj=d[f'{p}troj'].astype(np.int64), skupina=d[f'{p}skupina'].astype(np.int64),
                                 W53=None, vazba=vazba_z_npz(d, p), zdroj_troj=d[f'{p}zdroj_troj'].astype(np.int64),
                                 zdroj_bary=d[f'{p}zdroj_bary'], ostrov=d[f'{p}ostrov'].astype(np.int64),
-                                skryti=skryti, skryti_bot=skryti_bot, cast=d.get(f'{p}cast'))
+                                skryti=skryti, skryti_bot=skryti_bot, cast=d.get(f'{p}cast'), kuze_vlasy=kuze_vlasy)
     return urovne
 
 

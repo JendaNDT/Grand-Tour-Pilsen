@@ -390,7 +390,14 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
                                        topologie[z.pohlavi, 'L0'], topologie[z.pohlavi, uroven].troj, uroven,
                                        strop=kusy_mh.MAX_NAD_TELEM_BOT if boty_l0 else None,
                                        dolu=kusy_mh.CHODIDLO_DOLU if boty_l0 else None, jen_lic=boty_l0)
+            if z.druh in ('obleceni', 'boty') and uroven != 'L2':
+                kusy_mh.doorientuj(u, ref, topologie[z.pohlavi, 'L0'])
             urovne[uroven] = u
+        if z.druh == 'vlasy' and 'L1' in urovne:
+            topo0 = topologie[z.pohlavi, 'L0']
+            urovne['L0'].kuze_vlasy = kusy_mh.kuze_pod_vlasy(ref.L0, topo0.troj, topo0.jemny_troj,
+                                                             urovne['L1'].polohy, urovne['L1'].troj,
+                                                             ref.kostra['oko1'][1])
         kusy[jmeno], druhy[jmeno], zdroje[jmeno] = urovne, z.druh, z
         vypis(f'{jmeno:22s} ' + ', '.join(f'{u} {len(v.troj)}' for u, v in sorted(urovne.items()))
               + f' ({time.time() - zacatek:.0f} s)')
@@ -702,8 +709,13 @@ def site_postavy(podoba, uroven, typ, telo, topologie, tela_npz, kusy, druhy, po
         topo = topologie[podoba.pohlavi, uroven]
         skryte = kusy_mh.skryte_telo(podoba, uroven, kusy, len(topo.troj))
         uv = tela_npz[f'{proxy}_uv'][tela_npz[f'{proxy}_troj_uv'].astype(np.int64)]
-        site.append((telo.L0 if uroven == 'L0' else telo.L1, topo.troj[~skryte], uv[~skryte], None,
-                     textura_kuze(typ), False))
+        pod_vlasy = kuze_vlasu(podoba, uroven, kusy, len(topo.troj)) & ~skryte
+        site.append((telo.L0 if uroven == 'L0' else telo.L1, topo.troj[~skryte & ~pod_vlasy],
+                     uv[~skryte & ~pod_vlasy], None, textura_kuze(typ), False))
+        if pod_vlasy.any():
+            barva = prumery(textura_kusu(polozky[podoba.vlasy]))
+            site.append((telo.L0, topo.troj[pod_vlasy], None, np.tile(barva, (int(pod_vlasy.sum()), 1)), None,
+                         False))
         jmena = kusy_mh.kusy_podoby(podoba)
     else:
         jmena = [f'obalka-{podoba.obleceni}', podoba.vlasy] + ([podoba.doplnek] if podoba.doplnek else [])
@@ -729,6 +741,13 @@ def site_postavy(podoba, uroven, typ, telo, topologie, tela_npz, kusy, druhy, po
                 troj = troj[~kusy_mh.skryte_boty(podoba, uroven, kusy)]  # lem ponožky pod nohavicí
             site.append((P, troj, u.uv[troj], None, textura, druh == 'vlasy'))
     return site
+
+
+def kuze_vlasu(podoba, uroven, kusy, pocet):
+    """Maska kůže hlavy pod vlasy podoby (kreslí se barvou vlasů); jen L0."""
+    u = kusy[podoba.vlasy].get(uroven)
+    maska = getattr(u, 'kuze_vlasy', None)
+    return np.zeros(pocet, dtype=bool) if maska is None else maska
 
 
 def barvy_obalky(u, podoba, typ, telo, topologie, tela_npz, kusy, polozky, obrazky):
@@ -869,6 +888,23 @@ def barvy_palety(paleta, rukav_jako_vrsek=True):
     barvy = {g: np.asarray(c, dtype=np.float64) for g, c in enumerate(paleta)}
     if rukav_jako_vrsek:
         barvy[kusy_mh.SKUPINA['rukav']] = barvy[kusy_mh.SKUPINA['vrsek']]
+    return barvy
+
+
+# Oblek (elegantsuit01) nemá v paletách modelLook vlastní barvu: E137 kreslí jen tričko a kalhoty. Náhledy
+# proto dají saku, rukávům i kalhotám jednu tmavou barvu obleku a košili (lem) světlou; do hry to doplní krok 7.
+OBLEKY = ('elegantsuit01',)
+TMAVE_OBLEKY = ((0x22, 0x2a, 0x33), (0x2b, 0x3a, 0x55), (0x3a, 0x3a, 0x3a), (0x1f, 0x29, 0x33))
+KOSILE_OBLEKU = (0xe6, 0xe2, 0xda)
+
+
+def barvy_obleku(barvy, varianta):
+    """Barvy palety pro oblek: sako, rukávy a kalhoty v tmavé barvě podle varianty, světlá košile."""
+    barvy = dict(barvy)
+    oblek = na_linearni(np.asarray(TMAVE_OBLEKY[varianta % len(TMAVE_OBLEKY)]) / 255.0)
+    for g in ('vrsek', 'rukav', 'kalhoty'):
+        barvy[kusy_mh.SKUPINA[g]] = oblek
+    barvy[kusy_mh.SKUPINA['lem']] = na_linearni(np.asarray(KOSILE_OBLEKU) / 255.0)
     return barvy
 
 
@@ -1058,7 +1094,7 @@ def sestav_hrdinu(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
     jmena = list(podklady.rig.jmena)
     zprava, vysledky = {'verze': 'hrdina-1', 'varianty': {}}, {}
     for varianta in hrdina_mh.VARIANTY:
-        vysledek, z = hrdina_mh.sloz_variantu(varianta, telo, topologie, tela_npz, kusy_zdroj, bpy, vypis)
+        vysledek, z = hrdina_mh.sloz_variantu(varianta, telo, topologie, tela_npz, kusy_zdroj, bpy, vypis, jmena)
         npz.uloz_npz(mezi / f'hrdina-{varianta}.npz', hrdina_mh.pole_varianty(vysledek, jmena))
         zprava['varianty'][varianta] = z
         vysledky[varianta] = vysledek
@@ -1096,9 +1132,13 @@ def site_chodce(podoba, typ, telo, topologie, tela_npz, kusy, druhy, polozky_k, 
     topo0 = topologie[podoba.pohlavi, 'L0']
     proxy = kratke_jmeno(tela_mh.PROXY[podoba.pohlavi]['L0'])
     skryte = kusy_mh.skryte_telo(podoba, 'L0', kusy, len(topo0.troj))
+    pod_vlasy = kuze_vlasu(podoba, 'L0', kusy, len(topo0.troj)) & ~skryte
     uv = tela_npz[f'{proxy}_uv'][tela_npz[f'{proxy}_troj_uv'].astype(np.int64)]
-    site = [{'P': telo.L0, 'troj': topo0.troj[~skryte], 'uv': uv[~skryte],
+    site = [{'P': telo.L0, 'troj': topo0.troj[~skryte & ~pod_vlasy], 'uv': uv[~skryte & ~pod_vlasy],
              'textura': textury.kuze(textura_kuze(typ), klic, uv, barvy[kusy_mh.SKUPINA['kuze']])}]
+    if pod_vlasy.any():
+        site.append({'P': telo.L0, 'troj': topo0.troj[pod_vlasy],
+                     'barvy': np.tile(barvy[kusy_mh.SKUPINA['vlasy']], (int(pod_vlasy.sum()), 1))})
     for k in kusy_mh.kusy_podoby(podoba):
         u = kusy[k]['L0']
         P, _ = kusy_mh.umisti(u.vazba, telo.L0, topo0.troj)
@@ -1157,6 +1197,8 @@ def nahledy_barvy(data, mezi, cil, manifest=MANIFEST, bpy_python=None, vypis=pri
             varianta = (zaklad + 8 * i + (i % 4)) % 40
             look = palety['ped'][varianta]
             barvy = barvy_palety(look['palette'])
+            if p.obleceni in OBLEKY:
+                barvy = barvy_obleku(barvy, varianta)
             karty = karty_obliceje(data, overene, podklady, tela[p.typ])
             site = site_chodce(p, typ_podle_id[p.typ], tela[p.typ], topologie, tela_npz, kusy, druhy, polozky_k,
                                textury, barvy, f'v{varianta}', karty, zdroj)
