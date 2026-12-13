@@ -1,6 +1,6 @@
 // Procedurální nízkopolygonové modely aut, MHD, postav a vrtulníku.
 import * as THREE from 'three/webgpu';
-import { materialColor, mix, positionLocal, sRGBTransferEOTF, step, vertexColor } from 'three/tsl';
+import { materialColor, mix, positionLocal, step, vertexColor } from 'three/tsl';
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { parts as PARTS_E137 } from '../physics/ragdoll.js';
@@ -34,12 +34,20 @@ import {
   podobaHrdiny,
   validMhModel,
 } from './character-mh.js';
+import {
+  characterAtlasReady,
+  characterAtlasSize,
+  characterMaterial,
+  characterMaterialSpec,
+  characterSwitches,
+  loadCharacterAtlas,
+} from './character-material.js';
 import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
 import { onCarDamage } from './damage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { burnt, carPaint, carLenses, charColor } from './car-appearance.js';
-import { PARAMS, QUALITY } from '../config.js';
+import { IS_MOBILE, PARAMS, QUALITY } from '../config.js';
 import {
   fabiaNose,
   fabiaHood,
@@ -935,9 +943,10 @@ const PANTS = [0x2b3a55, 0x3a3a3a, 0x5a4a3a, 0x1f2933, 0x6a6f75].map(lin);
 // Duhovky (E137): hnědá, modrá, oříšková, zelená a šedá; tmavší pleť má hnědé oči.
 const IRIS = [0x5a3a22, 0x4a7aa8, 0x7a5a32, 0x5c7a45, 0x7a8288].map(lin);
 let pedMat = null;
-// Realistické postavy (E144, krok 7 na zkoušku): stejný Lambertův materiál, barva vrcholů je sRGB v u8
-// (alfa nese drsnost pro materiál kroku 9) a převádí se na lineární v uzlu barvy.
-let mhMat = null;
+// Realistické postavy (E144, krok 9): materiál s atlasem, světlem oblohy a stíny (character-material.js).
+// Do kroku 10 jsou všichni na úrovni L1. ?textury-postav=0 a ?stiny-postav=0 viz characterSwitches.
+const MH_SWITCHES = characterSwitches((name) => PARAMS.get(name));
+const MH_LEVEL = 'L1';
 const pedGeoCache = new Map();
 // Model postav z Blenderu (E136); bez něj, s ?modely=0 nebo s ?postava=puvodni zůstanou postavy z kódu.
 let characterModel = null;
@@ -959,6 +968,37 @@ export function installCharacterModel(model, mhModel = null, style = CHARACTER_S
 }
 
 export const characterModelActive = () => characterModel !== null || characterModelMh !== null;
+
+/**
+ * Načte atlas realistických postav ve velikosti podle předvolby (souběžně se startem a po změně
+ * předvolby). Bez realistických postav a s ?textury-postav=0 nic nestahuje.
+ */
+export function updateCharacterAtlas() {
+  if (!characterModelMh) return Promise.resolve(false);
+  return loadCharacterAtlas(MH_SWITCHES.textures ? characterAtlasSize(QUALITY.name, IS_MOBILE) : null);
+}
+
+/**
+ * Sítě pro zahřátí pipeline realistických postav při startu (warmup.js): hlavní postava s materiálem L0
+ * (jen s texturami) a L1, aby první chodec na L0 ani první pád neztratil snímek kompilací shaderu.
+ */
+export function characterWarmupMeshes() {
+  if (!characterModelMh) return [];
+  return (MH_SWITCHES.textures ? ['L0', 'L1'] : ['L1']).map((level) => {
+    const spec = characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: true });
+    const mesh = makePedMesh(0, true);
+    mesh.material = characterMaterial(spec);
+    mesh.castShadow = spec.castShadow;
+    mesh.receiveShadow = spec.receiveShadow;
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+}
+
+/** Materiál a stín úrovně realistické postavy podle přepínačů a stavu atlasu (viz characterMaterialSpec). */
+export function mhMaterialSpec(level) {
+  return characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: characterAtlasReady() });
+}
 /** Kreslí postavy realistický model MakeHuman (E144)? */
 export const characterModelMhActive = () => characterModelMh !== null;
 
@@ -1061,7 +1101,8 @@ function modelShape(variant, hero) {
 function mhShape(variant, hero) {
   const look = modelLook(variant, hero);
   const podoba = hero ? podobaHrdiny() : { ...podobaChodce(variant), telefon: !!look.phone };
-  const c = composeMh(characterModelMh, podoba, 'L1', mhPalette(look.palette, podoba));
+  // Oči nesou ve vrcholu 0,5 a skutečnou barvu v atlasu; zastínění characterOcclusion se nepeče.
+  const c = composeMh(characterModelMh, podoba, MH_LEVEL, mhPalette(look.palette, podoba), { atlas: true });
   const body = new THREE.BufferGeometry();
   body.setAttribute('position', new THREE.BufferAttribute(c.position, 3));
   body.setAttribute('normal', new THREE.BufferAttribute(c.normal, 3));
@@ -1080,14 +1121,6 @@ function mhShape(variant, hero) {
     phonePivot: mhPhonePivot(characterModelMh, podoba.typ),
     ...characterSkeleton(mhSkeleton(characterModelMh, podoba.typ)),
   };
-}
-
-function mhMaterial() {
-  if (!mhMat) {
-    mhMat = new THREE.MeshLambertNodeMaterial();
-    mhMat.colorNode = sRGBTransferEOTF(vertexColor().rgb);
-  }
-  return mhMat;
 }
 
 // Kostra postavy (E144): tabulka, díly fyzikální postavy, počátky kostí a čísla póz. Počítá se jednou
@@ -1182,7 +1215,8 @@ export function makePedMesh(variant, hero = false) {
   pedMat ??= new THREE.MeshLambertMaterial({ vertexColors: true });
   const geo = pedestrianShape(variant, hero);
   const { joints, parts } = geo;
-  const mesh = new THREE.SkinnedMesh(geo.body, geo.mh ? mhMaterial() : pedMat);
+  const spec = geo.mh ? mhMaterialSpec(MH_LEVEL) : null;
+  const mesh = new THREE.SkinnedMesh(geo.body, spec ? characterMaterial(spec) : pedMat);
   // kosti leží v kloubech kostry postavy (pánev v kořeni), v klidu bez natočení
   const bones = parts.map(() => new THREE.Bone());
   parts.forEach(({ name, parent }, i) => {
@@ -1204,7 +1238,8 @@ export function makePedMesh(variant, hero = false) {
   }
   mesh.bind(new THREE.Skeleton(bones));
   if (geo.model) bones[PHONE_BONE].scale.setScalar(0);
-  mesh.castShadow = true;
+  mesh.castShadow = spec ? spec.castShadow : true;
+  mesh.receiveShadow = spec ? spec.receiveShadow : false;
   // Sdílená mez zahrnuje krajní polohy rukou, nohou i čepice; u typů MakeHuman úměrně výšce.
   const radius = geo.kostra === KOSTRA_E137 ? 1.14 : boundRadius(geo.kostra);
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...geo.kostra.body.panev), radius);
@@ -1239,7 +1274,8 @@ export function makeFallenMesh(walkingMesh) {
     bones.push(phone);
     inverses.push(new THREE.Matrix4());
     const mesh = new THREE.SkinnedMesh(walkingMesh.geometry, material);
-    mesh.castShadow = true;
+    mesh.castShadow = walkingMesh.castShadow;
+    mesh.receiveShadow = walkingMesh.receiveShadow;
     mesh.frustumCulled = false; // kosti se pohybují ve světě, pevná mez sítě by neplatila
     bones[0].add(mesh);
     group.updateMatrixWorld(true);

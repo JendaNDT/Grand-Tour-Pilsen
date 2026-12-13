@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { QUALITY } from '../config.js';
+import { characterWarmupMeshes } from '../entities/models.js';
 
 export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
   const view = QUALITY.view;
@@ -14,6 +15,13 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
     rotation: game.camera.quaternion.clone(),
   };
   game.env.update(game.camera);
+  // Materiály realistických postav (E144) se připraví spolu se světem: dočasné postavy před kamerou.
+  const characters = characterWarmupMeshes();
+  for (const [i, mesh] of characters.entries()) {
+    mesh.position.copy(game.camera.position).addScaledVector(game.camera.getWorldDirection(new THREE.Vector3()), 4);
+    mesh.position.x += i;
+    game.scene.add(mesh);
+  }
   loadText.textContent = 'Připravuji vykreslování…';
   await game.env.prepareSkyLight();
   if (game.postfx) await game.postfx.prepare();
@@ -31,6 +39,10 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
     if (hasFailed()) return;
   }
   await renderer.backend.device?.queue.onSubmittedWorkDone();
+  for (const mesh of characters) {
+    mesh.removeFromParent();
+    mesh.skeleton.dispose();
+  }
   if (hasFailed()) return;
   game.camera.quaternion.copy(facing);
   if (initialCamera) {

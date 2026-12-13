@@ -309,3 +309,12 @@ nestahuje). Čte ho `src/entities/character-mh.js` (podoby chodců, kontrola sou
 chybí nebo neprojde kontrolou otisku a obsahu, nastoupí model E137. Zlaté vzorky pro test skládání v Node
 (`tests/fixtures/postavy-mh-vzorky.json`, pár vrcholů z každé sítě, CC0) zapíše po změně modelu
 `python3 -I tools/postavy_mh/vzorky_hry.py`; volba `--kontrola` jen ověří, že k modelu patří.
+
+Realistické postavy kreslí materiál `src/entities/character-material.js` (E144, krok 9): barva = atlas ×
+barva vrcholu (sRGB převedená na lineární) × 2 × kalibrace jasu, drsnost z alfy barvy vrcholu, světlo oblohy
+a stíny domů. Atlas se stahuje souběžně se startem přes kontrolu otisku v `public/graphics-manifest.json`:
+plný (`atlas.webp`) pro ultra, vysokou a střední předvolbu na počítači, poloviční (`atlas-pul.webp`) pro
+střední na telefonu a pro nízkou. Do načtení a při chybě mají postavy jen barvy palety. Přepínače adresy:
+
+- `?textury-postav=0` atlas nestáhne, postavy mají jen barvy palety a nepoužijí úroveň L0,
+- `?stiny-postav=0` vypne příjem stínů na postavách (stín dál vrhají).

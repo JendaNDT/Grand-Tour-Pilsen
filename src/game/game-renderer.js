@@ -3,7 +3,7 @@ import { NightLights } from '../world/night-lights.js';
 import { QUALITY, IS_MOBILE, PARAMS, DEFAULT_QUALITY, applyQualityProfile } from '../config.js';
 import { Environment } from '../world/scene.js';
 import { createPostFX } from '../world/postfx.js';
-import { addCarLight, setCarAppearanceQuality } from '../entities/models.js';
+import { addCarLight, setCarAppearanceQuality, updateCharacterAtlas } from '../entities/models.js';
 import { adaptiveResolutionEnabled, automaticQuality, PROFILES, resolutionScale } from './graphics-quality.js';
 import { canvasPixelRatio } from '../world/image-quality.js';
 import { setFoliageEffects } from '../world/vegetation.js';
@@ -135,6 +135,7 @@ export async function rebuildGraphics(game, profile) {
     ? new NightLights(game.renderer, game.scene, QUALITY.pointLights, QUALITY.headLights)
     : null;
   game.falls.limit(QUALITY.ragdolls);
+  updateCharacterAtlas(); // nízká a střední na telefonu mají poloviční atlas postav (E144)
   game.renderer.shadowMap.enabled = QUALITY.shadows;
   game.camera.far = QUALITY.view * 1.35;
   game.camera.updateProjectionMatrix();
