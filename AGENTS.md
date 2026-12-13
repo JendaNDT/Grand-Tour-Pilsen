@@ -38,6 +38,10 @@ npm run test:e2e     # testy v Chromiu nad dist/ (nejdřív npm run build)
 ```
 
 - Prohlížečové testy spouštěj s `--trace off`, pokud nehledáš konkrétní chybu.
+- Prohlížečové testy spouštěj jen jednou na konci etapy (rozhodnutí autora z 13. 12. 2026), ne po
+  každém kroku. Spusť sadu `--grep @zaklad` a specs, kterých se etapa týká. Co se nespustilo, uveď
+  v protokolu. Plnou kontrolu dělá GitHub (`prohlizec`) před sloučením do `main`. Během kroků ověřuj
+  vzhled snímky ze hry, jen když je krok mění.
 - Kontroly spouštěj místně. Výsledky před nahráním změn zapiš do stavu etapy.
 - Pull request sluč do `main` až po úspěchu kontrol `rychle` a `prohlizec` na GitHubu.
   Při červené kontrole oprav příčinu a spusť ji znovu. Zachovej očekávání platných testů.
@@ -76,7 +80,7 @@ npm run test:e2e     # testy v Chromiu nad dist/ (nejdřív npm run build)
 3. **Nesnižuj očekávání testů jen proto, aby prošly.** Když nové chování oprávněně mění
    výsledek, uprav test a důvod zapiš do protokolu. Ke každé nové funkci přidej test.
 4. Před commitem spusť `npm test` a `npm run build`. Po změně v `tools/` spusť i
-   `npm run test:python`, po změně běhu hry i `npm run test:e2e`.
+   `npm run test:python`. Prohlížečové testy patří až na konec etapy (viz Příkazy).
 5. Distribuovaná data v `public/` měň jen skripty z `tools/`. Surová a pracovní data patří
    do `data-raw/`, která není v gitu. Nová data nejdřív sestav do `data-raw/kandidat/`,
    porovnej a teprve potom převezmi.
