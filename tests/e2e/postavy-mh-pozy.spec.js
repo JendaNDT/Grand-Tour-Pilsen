@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { gameUrl } from './game-url.js';
 import { waitForGame } from './ready.js';
 
-// E144, krok 8: pózy realistických postav podle proporcí typů (?postava=realisticka). Hrdina na kole
-// (sedlo podle výšky, ruce na řídítkách, nohy na pedálech), s krabicí pizzy a ve vodě, pád chodce,
-// chodci s telefonem a s rukama v bok a cestující taxi. Snímky jdou do výstupu testu; s proměnnou
+// E144, krok 8: pózy realistických postav podle proporcí typů (od kroku 11 výchozí hra, předtím
+// ?postava=realisticka). Hrdina na kole (sedlo podle výšky, ruce na řídítkách, nohy na pedálech), s krabicí
+// pizzy a ve vodě, pád chodce, chodci s telefonem a s rukama v bok a cestující taxi. Snímky jdou do výstupu testu; s proměnnou
 // NAHLEDY_POSTAV=<adresář> (např. data-raw/kandidat/nahledy) i tam jako poza-*.jpg.
 
 const NAHLEDY = process.env.NAHLEDY_POSTAV;
@@ -19,7 +19,7 @@ async function start(page) {
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(gameUrl('/?debug&adapt=0&quality=high&view=350&date=2026-06-10&hour=11&postava=realisticka'));
+  await page.goto(gameUrl('/?debug&adapt=0&quality=high&view=350&date=2026-06-10&hour=11'));
   await waitForGame(page);
   await page.locator('#btn-play').click();
   await page.evaluate(() => {

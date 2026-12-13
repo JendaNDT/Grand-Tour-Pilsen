@@ -961,14 +961,16 @@ const l0Cache = new L0Cache({
 export const characterInstallStats = { composeMs: 0, tuningMs: 0, shapes: 0 };
 // Model postav z Blenderu (E136); bez něj, s ?modely=0 nebo s ?postava=puvodni zůstanou postavy z kódu.
 let characterModel = null;
-// Realistické postavy z MakeHuman (E144) jen s ?postava=realisticka; řetěz náhrad MakeHuman → E137 → kód.
+// Realistické postavy z MakeHuman (E144) jsou výchozí (?postava=stylizovana vrátí E137); řetěz náhrad
+// MakeHuman → E137 → kód.
 let characterModelMh = null;
 const CHARACTER_STYLE = characterStyle(PARAMS.get('postava'));
 
 /**
  * Nastaví modely postav (nebo null). Volá se před vytvořením hráče a chodců. Realistický model
- * (mhModel) se použije jen ve stylu 'realisticka' a když projde kontrolou; jinak model E137, a když
- * ani ten není v pořádku, postava z kódu. Vrací true, když postavy kreslí některý z modelů.
+ * (mhModel) se použije ve výchozím stylu 'realisticka', když se stáhl a projde kontrolou; jinak model
+ * E137 (chybějící, poškozený nebo podvržený model MakeHuman), a když ani ten není v pořádku, postava
+ * z kódu. Vrací true, když postavy kreslí některý z modelů.
  */
 export function installCharacterModel(model, mhModel = null, style = CHARACTER_STYLE) {
   characterModelMh =

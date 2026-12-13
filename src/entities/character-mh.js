@@ -26,16 +26,16 @@ const FLAG_THROUGH = 1; // vrchol nese 0,5 a atlas skutečnou barvu (oči)
 // ------------------------------------------------------------------------- přepínače ---
 
 /**
- * Styl postav podle parametru ?postava=…: 'realisticka' (MakeHuman, do kroku 10 etapy E144 jen na
- * zkoušku), 'puvodni' (kvádry) a jinak 'stylizovana' (model E137, výchozí).
+ * Styl postav podle parametru ?postava=…: výchozí 'realisticka' (MakeHuman, od kroku 11 etapy E144),
+ * 'stylizovana' (model E137 s jeho materiálem) a 'puvodni' (kvádry). Neznámá hodnota dá výchozí styl.
  */
 export function characterStyle(value) {
-  return value === 'realisticka' || value === 'puvodni' ? value : 'stylizovana';
+  return value === 'stylizovana' || value === 'puvodni' ? value : 'realisticka';
 }
 
 /**
- * Stahuje se model realistických postav? Jen s ?postava=realisticka a bez ?modely=0, takže výchozí hra
- * nestahuje nic navíc. get(jméno) vrací hodnotu parametru adresy (nebo null).
+ * Stahuje se model realistických postav? Ve výchozím stylu ano, s ?postava=stylizovana, ?postava=puvodni
+ * a ?modely=0 ne. get(jméno) vrací hodnotu parametru adresy (nebo null).
  */
 export function loadsMhModel(get) {
   return characterStyle(get('postava')) === 'realisticka' && get('modely') !== '0';

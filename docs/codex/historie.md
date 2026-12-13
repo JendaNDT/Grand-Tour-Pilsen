@@ -1,3 +1,22 @@
+# E144 · Realističtí chodci a hlavní postava z MakeHuman
+
+Hráč i chodci jsou od kroku 11 výchozí realistické postavy z dat MakeHuman (CC0 1.0: anny 0.6.2 s daty
+MPFB2 a ara3d-data 1.3.0, archivy i 654 souborů připnuté sha256 v `tools/postavy-mh.json`). Čistý Python
+`tools/postavy_mh/` a Blender (`postavy_mh_urovne.py`) staví 12 typů těl a hrdinu (1,60–1,90 m, 25–75 let),
+9 oblečení, 3 boty, 7 účesů a oči navázané na trojúhelníky těla, masky skrytého těla, úrovně L0/L1/L2;
+`postavy-mh.glb` 2 195 648 B, atlas 2048² bez log 374 kB (poloviční 130 kB, volno 24,6 % pro E145).
+Kostra, pózy, kolo, pizza, plavání a ragdoll se počítají z tabulky typu (`character-skeleton.js`), pro E137
+bitově shodně. Materiál s atlasem, světlem oblohy a stíny (`character-material.js`, jas hrdiny proti E137
+0,905/1,000/1,035), úrovně podle vzdálenosti s hysterezí a stropy, L0 líně (`character-lod.js`). Dav na
+náměstí má o 36–41 % méně trojúhelníků a nejvýš stejně volání jako E137, `budgets-e17.json` beze změny;
+práce snímku 49,6 proti 66,3 ms (SwiftShader), GPU nezměřeno. Řetěz náhrad MakeHuman → E137 → kód,
+přepínače `?postava=stylizovana|puvodni`, `?textury-postav=0`, `?stiny-postav=0`, `?urovne-postav=0`.
+Odchylky: stín ≤ 60 % nahrazen srovnáním s dlažbou, složení L0 až 7,6 ms, halenka L1, mávání pod temenem,
+krabice pizzy mimo dlaně, zaparkovaná kola s rámem E137. Node 1 030/1 030, Python 306 (11 přeskočeno), prohlížeč v kroku 11
+zúženě 43 zkoušek (`@zaklad`, otisk simulace, rozpočty, paměť, postavy-mh, uložená hra), ostatních 116
+souborů nespuštěno.
+[Protokol](../E144.md)
+
 # E143 · Skřípění plechu
 
 Auto, které se otírá o zeď, svodidlo, zábradlí, jiné auto nebo MHD, skřípe; vrak na střeše nebo na boku

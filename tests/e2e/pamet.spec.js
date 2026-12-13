@@ -91,14 +91,14 @@ test('E93 – tři cesty do Dobříva a zpět uvolní prostředky všech dlaždi
   }
 });
 
-// E144, krok 10: realistické postavy (?postava=realisticka). Geometrie postav v paměti (L1 a L2 všech podob
+// E144, krok 10: realistické postavy (od kroku 11 výchozí hra). Geometrie postav v paměti (L1 a L2 všech podob
 // složené při instalaci a mezipaměť L0) nejvýš 8 MB; telefon a nízká předvolba stáhnou jen poloviční atlas.
 // Hra s davem běží v emulaci telefonu i v nízké předvolbě bez chyb v konzoli.
 const ATLAS = /\/textures\/postavy\/(atlas(?:-pul)?)\.webp$/;
 const MB = 1024 * 1024;
 
 async function realisticCrowd(page, quality, phone) {
-  const { errors, requests } = await openCrowdGame(page, quality, '&postava=realisticka');
+  const { errors, requests } = await openCrowdGame(page, quality);
   await page.waitForFunction(() => __game.player.mesh.material.userData.atlas?.value.name === 'postavy-atlas', null, {
     timeout: 60_000,
   });

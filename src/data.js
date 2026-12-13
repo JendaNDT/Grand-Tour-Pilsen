@@ -119,7 +119,7 @@ const FILES = [
   ['heritage', 'detail/city/index.json', 75_000],
   ['shelterModel', SHELTER_MODEL_URL, 37_000],
   ['characterModel', CHARACTER_MODEL_URL, 275_000],
-  // realistické postavy (E144) jen s ?postava=realisticka, viz loadAll
+  // realistické postavy (E144), výchozí; s ?postava=stylizovana|puvodni a ?modely=0 se nestahují, viz loadAll
   ['characterModelMh', MH_MODEL_URL, 2_198_000],
   ['carModel', CAR_MODEL_URL, 689_000],
   ['transitModel', TRANSIT_MODEL_URL, 1_349_000],
@@ -435,7 +435,8 @@ export async function loadAll(onProgress, request = fetch, options = {}) {
     (name === 'roadSurfaces' && searchParam('povrchy') === '0') ||
     // ?modely=0 modely z Blenderu nenačte: přístřešky zůstanou z kvádrů, postavy, auta a MHD z kódu.
     (['shelterModel', 'characterModel', 'carModel', 'transitModel'].includes(name) && searchParam('modely') === '0') ||
-    // Model realistických postav (E144) se stahuje jen s ?postava=realisticka (a bez ?modely=0).
+    // Model realistických postav (E144) se stahuje ve výchozím stylu, ne s ?postava=stylizovana|puvodni
+    // a ?modely=0. Při chybě zůstane model E137 (characterModel), který se stahuje vždy jako náhrada.
     (name === 'characterModelMh' && !loadsMhModel(searchParam)) ||
     // ?auta=puvodni a ?obraz=puvodni model aut (E138) nenačtou.
     (name === 'carModel' && (searchParam('auta') === 'puvodni' || searchParam('obraz') === 'puvodni')) ||

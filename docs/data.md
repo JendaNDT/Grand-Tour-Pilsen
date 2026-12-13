@@ -304,8 +304,9 @@ hlavička glb.py a [zadání E144](codex/E144.md). Stejné vstupy dají bajtově
 obnoví otisky v `public/graphics-manifest.json`. Kontroluje `tests/test_postavy_mh_atlas.py`: syntetické
 testy běží v CI bez dat, testy kandidáta se bez něj přeskočí.
 
-Hra model zatím načítá jen s `?postava=realisticka` (na zkoušku, o výchozí postavě se rozhodne po etapě
-E144; výchozí hra ho nestahuje). Čte ho `src/entities/character-mh.js` (podoby chodců, kontrola souboru a skládání sítí); když
+Od kroku 11 etapy E144 jsou realistické postavy výchozí (do kroku 10 jen s `?postava=realisticka`).
+`?postava=stylizovana` vrátí model E137 a nový model nestáhne, `?postava=puvodni` kvádry, `?modely=0`
+postavu z kódu. Model E137 se ve výchozí hře stahuje dál jako náhrada. Čte ho `src/entities/character-mh.js` (podoby chodců, kontrola souboru a skládání sítí); když
 chybí nebo neprojde kontrolou otisku a obsahu, nastoupí model E137. Zlaté vzorky pro test skládání v Node
 (`tests/fixtures/postavy-mh-vzorky.json`, pár vrcholů z každé sítě, CC0) zapíše po změně modelu
 `python3 -I tools/postavy_mh/vzorky_hry.py`; volba `--kontrola` jen ověří, že k modelu patří.

@@ -347,21 +347,23 @@ test('palety: modelLook beze změny, oblek je tmavý se světlou košilí, ruká
   assert.equal(JSON.stringify(modelLook(0, true)), hero);
 });
 
-test('přepínače ?postava=… a stahování modelu jen s ?postava=realisticka', () => {
-  assert.equal(characterStyle(null), 'stylizovana');
+test('přepínače ?postava=…: realistické postavy výchozí, E137 a kvádry jen na přání', () => {
+  // do kroku 10 etapy E144 byl výchozí styl 'stylizovana', od kroku 11 'realisticka'
+  assert.equal(characterStyle(null), 'realisticka');
   assert.equal(characterStyle('stylizovana'), 'stylizovana');
   assert.equal(characterStyle('realisticka'), 'realisticka');
   assert.equal(characterStyle('puvodni'), 'puvodni');
-  assert.equal(characterStyle('jina'), 'stylizovana');
+  assert.equal(characterStyle('jina'), 'realisticka');
   const params = (search) => {
     const p = new URLSearchParams(search);
     return (name) => p.get(name);
   };
-  assert.equal(loadsMhModel(params('')), false);
+  assert.equal(loadsMhModel(params('')), true);
   assert.equal(loadsMhModel(params('?postava=stylizovana')), false);
   assert.equal(loadsMhModel(params('?postava=puvodni')), false);
   assert.equal(loadsMhModel(params('?postava=realisticka')), true);
   assert.equal(loadsMhModel(params('?postava=realisticka&modely=0')), false);
+  assert.equal(loadsMhModel(params('?modely=0')), false);
 });
 
 function mockFiles(t, change = (url, bytes) => bytes) {
@@ -373,22 +375,23 @@ function mockFiles(t, change = (url, bytes) => bytes) {
   return urls;
 }
 
-test('hra stáhne model MakeHuman jen s ?postava=realisticka a podvržený odmítne', async (t) => {
+test('výchozí hra stáhne model MakeHuman, ?postava=stylizovana ne a podvržený odmítne', async (t) => {
   t.after(() => delete globalThis.location);
+  // do kroku 10 etapy E144 stahovala model jen adresa ?postava=realisticka, od kroku 11 výchozí hra
   let urls = mockFiles(t);
-  const plain = await loadAll(() => {}, undefined, { canopy: false });
-  assert.equal(plain.characterModelMh, undefined);
-  assert.ok(plain.characterModel);
-  assert.ok(!urls.some((url) => url.endsWith(MH_MODEL_URL)), 'výchozí hra nestahuje nový model');
-
-  globalThis.location = { search: '?postava=realisticka' };
-  urls.length = 0;
   const real = await loadAll(() => {}, undefined, { canopy: false });
   assert.ok(validMhModel(real.characterModelMh));
   assert.ok(real.characterModel, 'model E137 se stáhne jako náhrada');
   assert.ok(urls.some((url) => url.endsWith(MH_MODEL_URL)));
 
-  globalThis.location = { search: '?postava=realisticka&modely=0' };
+  globalThis.location = { search: '?postava=stylizovana' };
+  urls.length = 0;
+  const plain = await loadAll(() => {}, undefined, { canopy: false });
+  assert.equal(plain.characterModelMh, undefined);
+  assert.ok(plain.characterModel);
+  assert.ok(!urls.some((url) => url.endsWith(MH_MODEL_URL)), 'postavy E137 nestahují nový model');
+
+  globalThis.location = { search: '?modely=0' };
   urls.length = 0;
   const none = await loadAll(() => {}, undefined, { canopy: false });
   assert.equal(none.characterModelMh, undefined);
@@ -397,7 +400,7 @@ test('hra stáhne model MakeHuman jen s ?postava=realisticka a podvržený odmí
   t.mock.restoreAll();
   const warnings = [];
   t.mock.method(console, 'warn', (message) => warnings.push(message));
-  globalThis.location = { search: '?postava=realisticka' };
+  delete globalThis.location;
   urls = mockFiles(t, (url, bytes) => {
     if (!url.endsWith(MH_MODEL_URL)) return bytes;
     const copy = new Uint8Array(bytes);

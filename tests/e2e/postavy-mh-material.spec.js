@@ -3,10 +3,11 @@ import { gameUrl } from './game-url.js';
 import { waitForGame } from './ready.js';
 import { findSpot, heroStats, heroView } from './hero-light.js';
 
-// E144, krok 9: materiál realistických postav s atlasem, světlem oblohy a stíny (?postava=realisticka).
+// E144, krok 9: materiál realistických postav s atlasem, světlem oblohy a stíny (od kroku 11 výchozí hra,
+// do kroku 10 ?postava=realisticka).
 // Referenční pohled: hrdina zepředu ze 2,4 m, obličejem ke slunci, náměstí Republiky 10. 6. 2026 v 10 h,
 // předvolba vysoká. Jas je průměrný jas pixelů (sRGB po tónování) bundy, kalhot a obličeje; porovnává se
-// s postavou E137 (výchozí hra) ve stejném pohledu. Snímky jdou do výstupu testu; s proměnnou
+// s postavou E137 (?postava=stylizovana, do kroku 10 výchozí hra) ve stejném pohledu. Snímky jdou do výstupu testu; s proměnnou
 // NAHLEDY_POSTAV=<adresář> (např. data-raw/kandidat/nahledy) i tam jako material-*.jpg.
 
 const NAHLEDY = process.env.NAHLEDY_POSTAV;
@@ -74,8 +75,8 @@ test('E144 – barvy a jas hrdiny na slunci do ±15 % proti E137', { tag: '@webg
   test.setTimeout(900_000);
   const measured = {};
   for (const [style, query] of [
-    ['e137', ''],
-    ['mh', '&postava=realisticka'],
+    ['e137', '&postava=stylizovana'],
+    ['mh', ''],
   ]) {
     const page = await browser.newPage();
     const { errors } = await start(page, query, { atlas: style === 'mh' });
@@ -112,7 +113,7 @@ test('E144 – barvy a jas hrdiny na slunci do ±15 % proti E137', { tag: '@webg
 
 test('E144 – hrdina a chodci přijímají stín domu jako dlažba', { tag: '@webgpu' }, async ({ page }) => {
   test.setTimeout(900_000);
-  const { errors } = await start(page, '&postava=realisticka', { atlas: true });
+  const { errors } = await start(page, '', { atlas: true });
   const sun = await findSpot(page, true),
     shade = await findSpot(page, false);
   // poměr jasu s příjmem stínu a bez něj na stejném místě
@@ -172,7 +173,7 @@ test('E144 – hrdina a chodci přijímají stín domu jako dlažba', { tag: '@w
 test('E144 – atlas postav 404: barvy palety a bez chyby', { tag: '@webgpu' }, async ({ page }) => {
   test.setTimeout(600_000);
   await page.route(ATLAS, (route) => route.fulfill({ status: 404, body: '' }));
-  const { errors, warnings, requests } = await start(page, '&postava=realisticka');
+  const { errors, warnings, requests } = await start(page);
   expect(requests.some((url) => /atlas\.webp$/.test(url))).toBe(true);
   await expect.poll(() => warnings.some((text) => text.includes('Atlas postav'))).toBe(true);
   expect(await page.evaluate(atlasName)).toBe('postavy-neutralni');
@@ -183,7 +184,7 @@ test('E144 – atlas postav 404: barvy palety a bez chyby', { tag: '@webgpu' }, 
 
 test('E144 – ?textury-postav=0 a ?stiny-postav=0 bez chyb', { tag: '@webgpu' }, async ({ page }) => {
   test.setTimeout(600_000);
-  const { errors, requests } = await start(page, '&postava=realisticka&textury-postav=0&stiny-postav=0');
+  const { errors, requests } = await start(page, '&textury-postav=0&stiny-postav=0');
   const result = await page.evaluate(async () => {
     const g = __game,
       p = g.player;

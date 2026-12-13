@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { gameUrl } from './game-url.js';
 import { waitForGame } from './ready.js';
 
-// E144, krok 7: realistické postavy z MakeHuman na zkoušku za ?postava=realisticka. Výchozí hra zůstává
-// s modelem E137 a nový model nestahuje; bez modelu MakeHuman nastoupí E137.
+// E144, krok 7 (od kroku 11 výchozí): realistické postavy z MakeHuman. ?postava=stylizovana vrátí model
+// E137 a nový model nestahuje; bez modelu MakeHuman nastoupí E137.
 
 const MH = /\/models\/postavy-mh\.glb$/;
 
@@ -52,21 +52,27 @@ function inspect(page) {
   });
 }
 
-test('E144 – výchozí hra má postavy E137 a model MakeHuman nestahuje', { tag: '@webgpu' }, async ({ page }) => {
-  const { errors, requests } = await start(page);
-  const result = await inspect(page);
-  expect(requests.some((url) => MH.test(url))).toBe(false);
-  expect(result.player.mh).toBe(false);
-  expect(result.player.model).toBe(true);
-  expect(result.player.panev).toEqual([0, 0.91, 0]);
-  expect(result.player.bones).toHaveLength(12);
-  expect(result.fallChildren).toBe(11);
-  expect(errors).toEqual([]);
-});
+test(
+  'E144 – s ?postava=stylizovana má hra postavy E137 a model MakeHuman nestahuje',
+  { tag: '@webgpu' },
+  async ({ page }) => {
+    // do kroku 10 výchozí hra; od kroku 11 jsou výchozí realistické postavy a E137 vrací ?postava=stylizovana
+    const { errors, requests } = await start(page, '&postava=stylizovana');
+    const result = await inspect(page);
+    expect(requests.some((url) => MH.test(url))).toBe(false);
+    expect(result.player.mh).toBe(false);
+    expect(result.player.model).toBe(true);
+    expect(result.player.panev).toEqual([0, 0.91, 0]);
+    expect(result.player.bones).toHaveLength(12);
+    expect(result.fallChildren).toBe(11);
+    expect(errors).toEqual([]);
+  },
+);
 
-test('E144 – s ?postava=realisticka chodí realistické postavy bez chyb', { tag: '@webgpu' }, async ({ page }) => {
+test('E144 – výchozí hra má realistické postavy bez chyb', { tag: '@webgpu' }, async ({ page }) => {
+  // do kroku 10 jen s ?postava=realisticka, od kroku 11 výchozí
   // ?urovne-postav=0: všichni na L1 (úrovně podrobnosti od kroku 10 hlídá budget-chodci.spec.js)
-  const { errors, requests } = await start(page, '&postava=realisticka&urovne-postav=0');
+  const { errors, requests } = await start(page, '&urovne-postav=0');
   const result = await inspect(page);
   expect(requests.some((url) => MH.test(url))).toBe(true);
   for (const who of [result.player, result.ped]) {
@@ -88,7 +94,8 @@ test('E144 – bez modelu MakeHuman nastoupí postavy E137', { tag: '@webgpu' },
   page.on('console', (message) => {
     if (message.type() === 'warning') warnings.push(message.text());
   });
-  const { errors } = await start(page, '&postava=realisticka');
+  // výchozí styl (do kroku 10 s ?postava=realisticka)
+  const { errors } = await start(page);
   const result = await inspect(page);
   expect(result.player.mh).toBe(false);
   expect(result.player.model).toBe(true);

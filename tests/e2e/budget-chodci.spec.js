@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 import { CROWD, crowdCost, openCrowdGame, placeCrowd } from './crowd.js';
 
 // E144, krok 10: rozpočet vykreslování davu na náměstí Republiky. Reference tests/budgets-e144.json
-// drží volání a trojúhelníky, které přidají postavy E137 (výchozí hra) ve stejném davu: hrdina a chodci
-// předvolby 3–95 m před kamerou, všechny průchody snímku (stíny i hlavní obraz). Realistické postavy
-// (?postava=realisticka) s úrovněmi podrobnosti nesmí v žádné předvolbě přidat víc. Obnovení reference
-// (měří postavy E137): UPDATE_BUDGETS=1.
+// drží volání a trojúhelníky, které přidají postavy E137 (?postava=stylizovana, do kroku 10 výchozí hra)
+// ve stejném davu: hrdina a chodci předvolby 3–95 m před kamerou, všechny průchody snímku (stíny i hlavní
+// obraz). Realistické postavy (od kroku 11 výchozí) s úrovněmi podrobnosti nesmí v žádné předvolbě přidat
+// víc. Obnovení reference (měří postavy E137): UPDATE_BUDGETS=1.
 
 const budgetFile = new URL('../budgets-e144.json', import.meta.url);
 
@@ -18,7 +18,7 @@ for (const quality of ['ultra', 'high', 'medium', 'low']) {
       test.setTimeout(600_000);
       const update = process.env.UPDATE_BUDGETS === '1';
       await page.setViewportSize({ width: 1280, height: 720 });
-      const { errors } = await openCrowdGame(page, quality, update ? '' : '&postava=realisticka');
+      const { errors } = await openCrowdGame(page, quality, update ? '&postava=stylizovana' : '');
       if (!update)
         await page.waitForFunction(
           () => __game.player.mesh.material.userData.atlas?.value.name === 'postavy-atlas',
