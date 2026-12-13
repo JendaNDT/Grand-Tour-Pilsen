@@ -3,7 +3,8 @@ import * as THREE from 'three/webgpu';
 import { materialColor, mix, positionLocal, step, vertexColor } from 'three/tsl';
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
-import { parts as ragdollParts } from '../physics/ragdoll.js';
+import { parts as PARTS_E137 } from '../physics/ragdoll.js';
+import { KOSTRA_E137, boneJoints, poseTuning, ragdollParts } from './character-skeleton.js';
 import {
   CHARACTER_SHADING,
   HAIR_STYLES,
@@ -22,12 +23,32 @@ import {
   phonePivot,
   validCharacterModel,
 } from './character-model.js';
+import {
+  boundRadius,
+  characterStyle,
+  composeMh,
+  mhPalette,
+  mhPhonePivot,
+  mhSkeleton,
+  podobaChodce,
+  podobaHrdiny,
+  validMhModel,
+} from './character-mh.js';
+import {
+  characterAtlasReady,
+  characterAtlasSize,
+  characterMaterial,
+  characterMaterialSpec,
+  characterSwitches,
+  loadCharacterAtlas,
+} from './character-material.js';
+import { L0Cache, L0_CACHE_LIMIT, LOD_INTERVAL, characterLevels, characterLodEnabled } from './character-lod.js';
 import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
 import { onCarDamage } from './damage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { burnt, carPaint, carLenses, charColor } from './car-appearance.js';
-import { PARAMS, QUALITY } from '../config.js';
+import { IS_MOBILE, PARAMS, QUALITY } from '../config.js';
 import {
   fabiaNose,
   fabiaHood,
@@ -923,18 +944,94 @@ const PANTS = [0x2b3a55, 0x3a3a3a, 0x5a4a3a, 0x1f2933, 0x6a6f75].map(lin);
 // Duhovky (E137): hnědá, modrá, oříšková, zelená a šedá; tmavší pleť má hnědé oči.
 const IRIS = [0x5a3a22, 0x4a7aa8, 0x7a5a32, 0x5c7a45, 0x7a8288].map(lin);
 let pedMat = null;
+// Realistické postavy (E144, krok 9): materiál s atlasem, světlem oblohy a stíny (character-material.js).
+// ?textury-postav=0 a ?stiny-postav=0 viz characterSwitches.
+const MH_SWITCHES = characterSwitches((name) => PARAMS.get(name));
+// Úrovně podrobnosti (E144, krok 10, character-lod.js): postava začíná na L1, ?urovne-postav=0 nechá všechny na L1.
+const MH_LOD = characterLodEnabled((name) => PARAMS.get(name));
+const MH_LEVEL = 'L1';
 const pedGeoCache = new Map();
+// Geometrie L0 se skládají líně (nejvýš jedna za snímek) do mezipaměti LRU s počítáním odkazů.
+const l0Cache = new L0Cache({
+  limit: MH_LOD ? (L0_CACHE_LIMIT[QUALITY.name] ?? 0) : 0,
+  build: (key) => mhGeometry(composeMhLevel(pedGeoCache.get(key), 'L0')),
+  dispose: (geometry) => geometry.dispose(),
+});
+/** Časy přípravy realistických postav při instalaci modelu (ms): složení L1 a L2, čísla póz. */
+export const characterInstallStats = { composeMs: 0, tuningMs: 0, shapes: 0 };
 // Model postav z Blenderu (E136); bez něj, s ?modely=0 nebo s ?postava=puvodni zůstanou postavy z kódu.
 let characterModel = null;
+// Realistické postavy z MakeHuman (E144) jsou výchozí (?postava=stylizovana vrátí E137); řetěz náhrad
+// MakeHuman → E137 → kód.
+let characterModelMh = null;
+const CHARACTER_STYLE = characterStyle(PARAMS.get('postava'));
 
-/** Nastaví model postav z Blenderu (nebo null). Volá se před vytvořením hráče a chodců. */
-export function installCharacterModel(model) {
-  characterModel = !ORIGINAL_CHARACTER && validCharacterModel(model) ? model : null;
+/**
+ * Nastaví modely postav (nebo null). Volá se před vytvořením hráče a chodců. Realistický model
+ * (mhModel) se použije ve výchozím stylu 'realisticka', když se stáhl a projde kontrolou; jinak model
+ * E137 (chybějící, poškozený nebo podvržený model MakeHuman), a když ani ten není v pořádku, postava
+ * z kódu. Vrací true, když postavy kreslí některý z modelů.
+ */
+export function installCharacterModel(model, mhModel = null, style = CHARACTER_STYLE) {
+  characterModelMh =
+    !ORIGINAL_CHARACTER && style === 'realisticka' && mhModel && validMhModel(mhModel) ? mhModel : null;
+  characterModel = !ORIGINAL_CHARACTER && !characterModelMh && validCharacterModel(model) ? model : null;
   pedGeoCache.clear();
-  return characterModel !== null;
+  l0Cache.clear();
+  if (characterModelMh) prepareMhShapes();
+  return characterModel !== null || characterModelMh !== null;
 }
 
-export const characterModelActive = () => characterModel !== null;
+/**
+ * Při instalaci realistického modelu složí L1 a L2 (bez úrovní jen L1) všech 40 podob chodců a hrdiny
+ * a spočítá čísla póz (poseTuning) všech typů těl, aby první chodec daného typu neztratil snímek.
+ */
+function prepareMhShapes() {
+  const start = performance.now();
+  for (const typ of Object.keys(characterModelMh.extras.typy)) characterSkeleton(mhSkeleton(characterModelMh, typ));
+  const tuned = performance.now();
+  for (let variant = 0; variant < 40; variant++) pedestrianShape(variant, false);
+  pedestrianShape(0, true);
+  characterInstallStats.tuningMs = tuned - start;
+  characterInstallStats.composeMs = performance.now() - tuned;
+  characterInstallStats.shapes = pedGeoCache.size;
+}
+
+export const characterModelActive = () => characterModel !== null || characterModelMh !== null;
+
+/**
+ * Načte atlas realistických postav ve velikosti podle předvolby (souběžně se startem a po změně
+ * předvolby). Bez realistických postav a s ?textury-postav=0 nic nestahuje.
+ */
+export function updateCharacterAtlas() {
+  if (!characterModelMh) return Promise.resolve(false);
+  l0Cache.setLimit(MH_LOD ? (L0_CACHE_LIMIT[QUALITY.name] ?? 0) : 0);
+  return loadCharacterAtlas(MH_SWITCHES.textures ? characterAtlasSize(QUALITY.name, IS_MOBILE) : null);
+}
+
+/**
+ * Sítě pro zahřátí pipeline realistických postav při startu (warmup.js): hlavní postava s materiálem L0
+ * (jen s texturami) a L1, aby první chodec na L0 ani první pád neztratil snímek kompilací shaderu.
+ */
+export function characterWarmupMeshes() {
+  if (!characterModelMh) return [];
+  return (MH_SWITCHES.textures ? ['L0', 'L1'] : ['L1']).map((level) => {
+    const spec = characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: true });
+    const mesh = makePedMesh(0, true);
+    mesh.material = characterMaterial(spec);
+    mesh.castShadow = spec.castShadow;
+    mesh.receiveShadow = spec.receiveShadow;
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+}
+
+/** Materiál a stín úrovně realistické postavy podle přepínačů a stavu atlasu (viz characterMaterialSpec). */
+export function mhMaterialSpec(level) {
+  return characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: characterAtlasReady() });
+}
+/** Kreslí postavy realistický model MakeHuman (E144)? */
+export const characterModelMhActive = () => characterModelMh !== null;
 
 const scale = (rgb, k) => rgb.map((c) => Math.min(1, c * k));
 
@@ -1011,7 +1108,7 @@ export function modelLook(variant, hero = false) {
 function modelShape(variant, hero) {
   const look = modelLook(variant, hero);
   const shade = CHARACTER_SHADING
-    ? (part, x, y, z, nx, ny, nz) => characterOcclusion(ragdollParts[part].name, x, y, z, nx, ny, nz)
+    ? (part, x, y, z, nx, ny, nz) => characterOcclusion(PARTS_E137[part].name, x, y, z, nx, ny, nz)
     : null;
   const c = composeCharacter(characterModel, characterPieces(look), look.palette, shade);
   const body = new THREE.BufferGeometry();
@@ -1022,15 +1119,78 @@ function modelShape(variant, hero) {
   body.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4));
   body.setIndex(new THREE.BufferAttribute(c.position.length / 3 > 65535 ? c.index : Uint16Array.from(c.index), 1));
   body.computeBoundingSphere();
-  return { body, model: true, look, phonePivot: phonePivot(characterModel, look.body) };
+  return {
+    body,
+    model: true,
+    look,
+    phonePivot: phonePivot(characterModel, look.body),
+    ...characterSkeleton(KOSTRA_E137),
+  };
 }
 
-const joints = ragdollParts.map((part) => part.joint ?? [part.x, part.y]);
-const jointIndex = new Map(ragdollParts.map((part, i) => [part.name, i]));
+// Realistická postava (E144, kroky 7 a 10): typ těla a kusy podle podoby, kostra typu. Geometrie L1 a L2
+// vznikají hned (L2 jen s úrovněmi), L0 až na žádost v l0Cache.
+function mhShape(variant, hero) {
+  const look = modelLook(variant, hero);
+  const podoba = hero ? podobaHrdiny() : { ...podobaChodce(variant), telefon: !!look.phone };
+  const geo = { look, podoba, paleta: mhPalette(look.palette, podoba) };
+  const levels = { L1: mhGeometry(composeMhLevel(geo, 'L1')) };
+  if (MH_LOD) levels.L2 = mhGeometry(composeMhLevel(geo, 'L2'));
+  return Object.assign(geo, {
+    body: levels.L1,
+    levels,
+    key: hero ? 'hero' : variant,
+    model: true,
+    mh: true,
+    phonePivot: mhPhonePivot(characterModelMh, podoba.typ),
+    ...characterSkeleton(mhSkeleton(characterModelMh, podoba.typ)),
+  });
+}
+
+// Oči nesou ve vrcholu 0,5 a skutečnou barvu v atlasu; zastínění characterOcclusion se nepeče.
+const composeMhLevel = (geo, level) => composeMh(characterModelMh, geo.podoba, level, geo.paleta, { atlas: true });
+
+function mhGeometry(c) {
+  const body = new THREE.BufferGeometry();
+  body.setAttribute('position', new THREE.BufferAttribute(c.position, 3));
+  body.setAttribute('normal', new THREE.BufferAttribute(c.normal, 3));
+  body.setAttribute('uv', new THREE.BufferAttribute(c.uv, 2, true));
+  body.setAttribute('color', new THREE.BufferAttribute(c.color, 4, true));
+  body.setAttribute('skinIndex', new THREE.BufferAttribute(c.skinIndex, 4));
+  body.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4, true));
+  body.setIndex(new THREE.BufferAttribute(c.index, 1));
+  body.computeBoundingSphere();
+  return body;
+}
+
+// Kostra postavy (E144): tabulka, díly fyzikální postavy, počátky kostí a čísla póz. Počítá se jednou
+// pro každou tabulku a sítě ji nesou v userData.geo (kostra, parts, joints, tuning).
+const skeletons = new WeakMap();
+function characterSkeleton(kostra) {
+  let skeleton = skeletons.get(kostra);
+  if (!skeleton) {
+    skeleton = {
+      kostra,
+      parts: kostra === KOSTRA_E137 ? PARTS_E137 : ragdollParts(kostra),
+      joints: boneJoints(kostra),
+      tuning: poseTuning(kostra),
+    };
+    skeletons.set(kostra, skeleton);
+  }
+  return skeleton;
+}
+// Pořadí kostí je pro všechny kostry stejné.
+const jointIndex = new Map(PARTS_E137.map((part, i) => [part.name, i]));
+const ORIGIN = [0, 0, 0];
 
 function pedestrianShape(variant, hero) {
   const key = hero ? 'hero' : variant % 40;
   if (pedGeoCache.has(key)) return pedGeoCache.get(key);
+  if (characterModelMh) {
+    const geo = mhShape(key === 'hero' ? 0 : key, hero);
+    pedGeoCache.set(key, geo);
+    return geo;
+  }
   if (characterModel) {
     const geo = modelShape(key === 'hero' ? 0 : key, hero);
     pedGeoCache.set(key, geo);
@@ -1054,7 +1214,9 @@ function pedestrianShape(variant, hero) {
     hairStyle: hero ? 0 : (variant >> 3) % HAIR_STYLES.length,
     style,
   };
-  const fallen = ragdollParts.map((part) => {
+  // postava z kódu i ?postava=puvodni mají vždy kostru dnešních postav
+  const skeleton = characterSkeleton(KOSTRA_E137);
+  const fallen = skeleton.parts.map((part) => {
     if (stylized) return stylizedPart(new Parts(), part, stylized).geometry();
     const p = new Parts(),
       name = part.name;
@@ -1071,8 +1233,8 @@ function pedestrianShape(variant, hero) {
     return p.geometry();
   });
   const walking = fallen.map((geometry, i) => {
-    const part = ragdollParts[i],
-      g = geometry.clone().translate(part.x, part.y, 0);
+    const part = skeleton.parts[i],
+      g = geometry.clone().translate(part.x, part.y, part.z);
     const n = g.attributes.position.count;
     const indices = new Uint16Array(n * 4),
       weights = new Float32Array(n * 4);
@@ -1084,7 +1246,7 @@ function pedestrianShape(variant, hero) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
     return g;
   });
-  const geo = { body: mergeGeometries(walking), fallen };
+  const geo = { body: mergeGeometries(walking), fallen, ...skeleton };
   pedGeoCache.set(key, geo);
   return geo;
 }
@@ -1092,13 +1254,16 @@ function pedestrianShape(variant, hero) {
 export function makePedMesh(variant, hero = false) {
   pedMat ??= new THREE.MeshLambertMaterial({ vertexColors: true });
   const geo = pedestrianShape(variant, hero);
-  const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
-  const bones = ragdollParts.map(() => new THREE.Bone());
-  ragdollParts.forEach(({ name, parent }, i) => {
+  const { joints, parts } = geo;
+  const spec = geo.mh ? mhMaterialSpec(MH_LEVEL) : null;
+  const mesh = new THREE.SkinnedMesh(geo.body, spec ? characterMaterial(spec) : pedMat);
+  // kosti leží v kloubech kostry postavy (pánev v kořeni), v klidu bez natočení
+  const bones = parts.map(() => new THREE.Bone());
+  parts.forEach(({ name, parent }, i) => {
     const start = joints[i],
-      base = joints[parent] ?? [0, 0];
+      base = joints[parent] ?? ORIGIN;
     bones[i].name = name;
-    bones[i].position.set(start[0] - base[0], start[1] - base[1], 0);
+    bones[i].position.set(start[0] - base[0], start[1] - base[1], start[2] - base[2]);
     (bones[parent] ?? mesh).add(bones[i]);
   });
   if (geo.model) {
@@ -1107,41 +1272,171 @@ export function makePedMesh(variant, hero = false) {
       hand = jointIndex.get('predlokti-1'),
       [px, py, pz] = geo.phonePivot;
     phone.name = 'telefon';
-    phone.position.set(px - joints[hand][0], py - joints[hand][1], pz);
+    phone.position.set(px - joints[hand][0], py - joints[hand][1], pz - joints[hand][2]);
     bones[hand].add(phone);
     bones.push(phone);
   }
   mesh.bind(new THREE.Skeleton(bones));
   if (geo.model) bones[PHONE_BONE].scale.setScalar(0);
-  mesh.castShadow = true;
-  // Sdílená mez zahrnuje krajní polohy rukou, nohou i čepice.
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.91, 0), 1.14);
+  mesh.castShadow = spec ? spec.castShadow : true;
+  mesh.receiveShadow = spec ? spec.receiveShadow : false;
+  // Sdílená mez zahrnuje krajní polohy rukou, nohou i čepice; u typů MakeHuman úměrně výšce.
+  const radius = geo.kostra === KOSTRA_E137 ? 1.14 : boundRadius(geo.kostra);
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...geo.kostra.body.panev), radius);
   mesh.userData.geo = geo;
+  if (geo.mh) mesh.userData.level = MH_LEVEL;
   return mesh;
 }
 
+/**
+ * Přepne realistickou postavu na úroveň: geometrii, sdílený materiál a stín (bez nové pipeline, materiály
+ * L0 a L1 se zahřívají při startu i po změně předvolby). L0 se použije, jen když je její geometrie hotová;
+ * jinak se zařadí do fronty skládání a postava zůstane na L1. Vrací použitou úroveň.
+ */
+export function setCharacterLevel(mesh, level) {
+  const { geo } = mesh.userData;
+  if (!geo?.mh) return null;
+  if (!geo.levels[level] && level !== 'L0') level = 'L1';
+  if (level === 'L0' && mhMaterialSpec('L0').level !== 'L0') level = 'L1'; // bez atlasu nebo textur
+  let geometry = geo.levels[level];
+  if (level === 'L0') {
+    geometry = mesh.userData.level === 'L0' ? mesh.geometry : l0Cache.acquire(geo.key);
+    if (!geometry) {
+      l0Cache.request(geo.key);
+      geometry = geo.levels.L1;
+      level = 'L1';
+    }
+  }
+  if (level === mesh.userData.level) return level;
+  if (mesh.userData.level === 'L0') l0Cache.release(geo.key);
+  const spec = mhMaterialSpec(level);
+  mesh.geometry = geometry;
+  mesh.material = characterMaterial(spec);
+  mesh.castShadow = spec.castShadow;
+  mesh.receiveShadow = spec.receiveShadow;
+  mesh.userData.level = level;
+  return level;
+}
+
+/** Uvolní odkaz postavy na geometrii L0 (chodec odchází ze scény). */
+export function releaseCharacterMesh(mesh) {
+  if (mesh.userData.level === 'L0') setCharacterLevel(mesh, 'L1');
+}
+
+const lodActors = [];
+const lodLevels = [];
+const lodState = { frame: 0 };
+/**
+ * Poslední výběr úrovní (pro ladění a testy): snímek, čas logiky v ms (výběr a výměna geometrie, bez
+ * skládání L0), nejdelší čas logiky, čas posledního složení L0, počty postav po úrovních a složených L0.
+ */
+/** Měření úrovní: totalMs/frames je průměrná logika na snímek, maxBuildMs nejdelší složení L0. */
+export const characterLodStats = {
+  frame: 0,
+  frames: 0,
+  ms: 0,
+  maxMs: 0,
+  totalMs: 0,
+  buildMs: 0,
+  maxBuildMs: 0,
+  levels: { L0: 0, L1: 0, L2: 0 },
+  built: 0,
+};
+
+/**
+ * Úrovně realistických postav v herní smyčce: každý snímek složí nejvýš jednu geometrii L0 z fronty,
+ * jednou za LOD_INTERVAL snímků vybere úrovně (characterLevels) podle vzdálenosti od kamery. actors:
+ * chodci (objekty s mesh), hero: síť hrdiny (nebo null). Skryté sítě (pád, vozidlo) si úroveň nechají.
+ */
+export function updateCharacterLevels(actors, hero, cameraPosition) {
+  if (!characterModelMh) return;
+  const built = performance.now();
+  if (l0Cache.step() !== null) {
+    characterLodStats.buildMs = performance.now() - built;
+    characterLodStats.maxBuildMs = Math.max(characterLodStats.maxBuildMs, characterLodStats.buildMs);
+  }
+  const start = performance.now();
+  if (lodState.frame++ % LOD_INTERVAL === 0) {
+    lodActors.length = 0;
+    if (hero?.userData.geo?.mh) pushLodActor(hero, cameraPosition, true);
+    for (const actor of actors) if (actor.mesh.userData.geo?.mh) pushLodActor(actor.mesh, cameraPosition, false);
+    characterLevels(lodActors, lodOptions(), lodLevels);
+    const counts = characterLodStats.levels;
+    counts.L0 = counts.L1 = counts.L2 = 0;
+    for (let i = 0; i < lodActors.length; i++) {
+      const mesh = lodActors[i].mesh;
+      const level = mesh.visible ? setCharacterLevel(mesh, lodLevels[i]) : mesh.userData.level;
+      counts[level]++;
+    }
+    characterLodStats.frame = lodState.frame;
+  }
+  characterLodStats.built = l0Cache.built;
+  characterLodStats.ms = performance.now() - start;
+  characterLodStats.maxMs = Math.max(characterLodStats.maxMs, characterLodStats.ms);
+  characterLodStats.totalMs += characterLodStats.ms;
+  characterLodStats.frames = lodState.frame;
+}
+
+const lodActorPool = [];
+function pushLodActor(mesh, camera, hero) {
+  const actor = (lodActorPool[lodActors.length] ??= { mesh: null, distance: 0, level: 'L1', hero: false });
+  actor.mesh = mesh;
+  actor.distance = mesh.position.distanceTo(camera);
+  actor.level = mesh.userData.level;
+  actor.hero = hero;
+  lodActors.push(actor);
+}
+
+const lodOptionsValue = { quality: 'high', enabled: true, textures: true, atlasReady: false };
+function lodOptions() {
+  lodOptionsValue.quality = QUALITY.name;
+  lodOptionsValue.enabled = MH_LOD;
+  lodOptionsValue.textures = MH_SWITCHES.textures;
+  lodOptionsValue.atlasReady = characterAtlasReady();
+  return lodOptionsValue;
+}
+
+/** Bajty atributů a indexů geometrií realistických postav v paměti (L1, L2 a mezipaměť L0). */
+export function characterGeometryBytes() {
+  let bytes = 0;
+  const count = (geometry) => {
+    for (const attribute of Object.values(geometry.attributes)) bytes += attribute.array.byteLength;
+    bytes += geometry.index?.array.byteLength ?? 0;
+  };
+  for (const geo of pedGeoCache.values()) if (geo.mh) Object.values(geo.levels).forEach(count);
+  for (const entry of l0Cache.entries.values()) count(entry.value);
+  return bytes;
+}
+
+/**
+ * Postava při pádu: skupina s 11 potomky v pořadí dílů fyzikální postavy, které falls.js posouvá
+ * podle těles ragdollu. Bere díly kostry, geometrii a materiál chodící sítě.
+ */
 export function makeFallenMesh(walkingMesh) {
   const group = new THREE.Group();
-  const geo = walkingMesh.userData.geo;
+  const geo = walkingMesh.userData.geo,
+    material = walkingMesh.material,
+    parts = geo.parts;
   if (geo.model) {
     // Model z Blenderu: jedna síť s kostmi, které při pádu kopírují díly fyzikální postavy. Potomci
     // skupiny jsou jako u postavy z kódu jen díly v pořadí ragdoll.js (falls.js je posouvá), tady kosti.
     // Síť visí na kosti pánve; v režimu attached se její vlastní poloha při ohýbání odečte.
-    const bones = ragdollParts.map((part) => {
+    const bones = parts.map((part) => {
       const bone = new THREE.Bone();
-      bone.position.set(part.x, part.y, 0);
+      bone.position.set(part.x, part.y, part.z);
       group.add(bone);
       return bone;
     });
-    const inverses = ragdollParts.map((part) => new THREE.Matrix4().makeTranslation(-part.x, -part.y, 0));
+    const inverses = parts.map((part) => new THREE.Matrix4().makeTranslation(-part.x, -part.y, -part.z));
     // Telefon při pádu není vidět: jeho kost visí na předloktí (skupina má dál jen 11 potomků) s nulovou velikostí.
     const phone = new THREE.Bone();
     phone.scale.setScalar(0);
     bones[jointIndex.get('predlokti-1')].add(phone);
     bones.push(phone);
     inverses.push(new THREE.Matrix4());
-    const mesh = new THREE.SkinnedMesh(geo.body, pedMat);
-    mesh.castShadow = true;
+    const mesh = new THREE.SkinnedMesh(walkingMesh.geometry, material);
+    mesh.castShadow = walkingMesh.castShadow;
+    mesh.receiveShadow = walkingMesh.receiveShadow;
     mesh.frustumCulled = false; // kosti se pohybují ve světě, pevná mez sítě by neplatila
     bones[0].add(mesh);
     group.updateMatrixWorld(true);
@@ -1149,7 +1444,7 @@ export function makeFallenMesh(walkingMesh) {
     return group;
   }
   for (const geometry of geo.fallen) {
-    const limb = new THREE.Mesh(geometry, pedMat);
+    const limb = new THREE.Mesh(geometry, material);
     limb.castShadow = true;
     group.add(limb);
   }
@@ -1163,12 +1458,13 @@ export function makeFallenMesh(walkingMesh) {
 export function poseCharacter(mesh, state) {
   if (ORIGINAL_CHARACTER)
     return animatePed(mesh, state.phase, Math.min(1, (state.speed ?? 0) / (state.calm ? 2.5 : 3)));
-  const pose = characterPose(state, !ORIGINAL_MOTION),
+  const { parts, tuning } = mesh.userData.geo;
+  const pose = characterPose(state, !ORIGINAL_MOTION, tuning),
     bones = mesh.skeleton.bones;
-  for (let i = 0; i < ragdollParts.length; i++) bones[i].rotation.set(...pose.joints[ragdollParts[i].name]);
+  for (let i = 0; i < parts.length; i++) bones[i].rotation.set(...pose.joints[parts[i].name]);
   const root = bones[0];
   root.rotation.set(pose.root.x, pose.root.yaw, pose.root.z);
-  root.position.y = joints[0][1] + pose.root.y;
+  root.position.y = tuning.root + pose.root.y;
   const phone = bones[PHONE_BONE];
   if (phone) {
     phone.scale.setScalar(pose.phone.scale);
@@ -1187,7 +1483,7 @@ export function animatePed(mesh, phase, amount) {
     bones[jointIndex.get('paze' + side)].rotation.x = -s * 0.58;
     bones[jointIndex.get('predlokti' + side)].rotation.x = -Math.max(0, s) * 0.32;
   }
-  bones[0].position.y = joints[0][1] + Math.abs(swing) * 0.025;
+  bones[0].position.y = mesh.userData.geo.tuning.root + Math.abs(swing) * 0.025;
 }
 
 // ------------------------------------------------------------- vrtulník ----

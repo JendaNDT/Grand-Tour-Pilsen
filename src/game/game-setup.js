@@ -38,7 +38,16 @@ import { GameAudio } from './audio.js';
 import { GameClock, parseDay } from './clock.js';
 import { roadWear } from '../world/road-surface.js';
 import { TrafficRhythm } from './traffic-rhythm.js';
-import { CAR_TYPES, installCarModel, installCharacterModel } from '../entities/models.js';
+import {
+  CAR_TYPES,
+  characterGeometryBytes,
+  characterInstallStats,
+  characterLodStats,
+  installCarModel,
+  installCharacterModel,
+  updateCharacterAtlas,
+  updateCharacterLevels,
+} from '../entities/models.js';
 import { installTransitModel } from '../entities/transit-models.js';
 import { onGlassBreak, restorePanels } from '../entities/damage.js';
 import { dentTransit, transitDentStrength } from '../entities/transit-damage.js';
@@ -184,7 +193,16 @@ export function initPopulation(game, data, physics) {
   game.atmosphereFxEnabled = true;
   game.fullscreenEnabled = true;
   // Model postav z Blenderu (E136) musí být nastavený dřív, než vznikne hráč a chodci.
-  installCharacterModel(data.characterModel ?? null);
+  installCharacterModel(data.characterModel ?? null, data.characterModelMh ?? null);
+  // Atlas realistických postav (E144) se stahuje souběžně se zbytkem startu; do načtení barvy palety.
+  updateCharacterAtlas();
+  // Úrovně podrobnosti realistických postav (E144): statistiky pro ladění a prohlížečové testy.
+  game.characterLod = {
+    stats: characterLodStats,
+    install: characterInstallStats,
+    geometryBytes: characterGeometryBytes,
+    update: () => updateCharacterLevels(game.peds.peds, game.player.mesh, game.camera.position),
+  };
   game.player = new Player(game.scene, game.world, physics, game.colliders);
   // vrtulníky: heliporty z mapy (FN Lochotín, pivovar, Bory) a jeden na náměstí Republiky
   game.helis = HELI_SITES.map((site, i) => {

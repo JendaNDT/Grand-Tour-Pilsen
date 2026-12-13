@@ -1,10 +1,19 @@
-// Čtení binárního glTF 2.0 (GLB) bez knihoven. Stačí na vlastní modely projektu z Blenderu:
-// sítě z trojúhelníků s polohami, normálami, indexy a barvou materiálu.
+// Čtení binárního glTF 2.0 (GLB) bez knihoven. Stačí na vlastní modely projektu z Blenderu
+// (sítě z trojúhelníků s polohami, normálami, indexy a barvou materiálu) a na model realistických
+// postav E144 (public/models/postavy-mh.glb) s kvantovanými atributy Int8 a Int16. Přístup vrací
+// syrová čísla; normalizaci (normalized) a měřítko si převádí čtenář modelu.
 
 const GLB_MAGIC = 0x46546c67; // „glTF“
 const CHUNK_JSON = 0x4e4f534a;
 const CHUNK_BIN = 0x004e4942;
-const COMPONENTS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+const COMPONENTS = {
+  5120: Int8Array,
+  5121: Uint8Array,
+  5122: Int16Array,
+  5123: Uint16Array,
+  5125: Uint32Array,
+  5126: Float32Array,
+};
 const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
 /** Rozdělí GLB na popis (JSON) a binární blok. Vyhodí chybu u poškozeného nebo zkráceného souboru. */

@@ -7,6 +7,7 @@
 // dozadu, u kolena a lokte je to ohnutí), y = natočení kolem svislé osy, z = do strany
 // (kladné z posune konec končetiny ke straně +x). Strana 1 leží na +x, strana −1 na −x.
 import { parts } from '../physics/ragdoll.js';
+import { ARM_REST, PHONE_LEAN, TUNING_E137 } from './character-skeleton.js';
 import { clamp } from '../util/math.js';
 
 const TAU = Math.PI * 2;
@@ -35,19 +36,20 @@ export const JOINT_LIMITS = Object.fromEntries(
 /**
  * Délka jednoho celého cyklu kroku (levá i pravá noha) v metrech podle rychlosti. Svižná chůze
  * 2,4 m/s má cyklus asi 0,8 s (150 kroků za minutu), běh 6,4 m/s asi 0,66 s (180 kroků).
+ * scale = násobek podle délky nohou (poseTuning(kostra).stride, u dnešních postav 1).
  */
-export function strideLength(speed) {
+export function strideLength(speed, scale = 1) {
   const s = Math.max(0, speed);
-  if (s <= WALK_SPEED) return mix(0.95, 1.9, s / WALK_SPEED);
-  return mix(1.9, 4.2, clamp((s - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0, 1.3));
+  if (s <= WALK_SPEED) return mix(0.95, 1.9, s / WALK_SPEED) * scale;
+  return mix(1.9, 4.2, clamp((s - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0, 1.3)) * scale;
 }
 
 /**
  * Přírůstek fáze kroku (radiány za sekundu). Za celý cyklus 2π urazí postava právě délku kroku,
- * takže boty po zemi neklouzají.
+ * takže boty po zemi neklouzají. scale viz strideLength().
  */
-export function phaseRate(speed) {
-  return speed > 0.02 ? (TAU * speed) / strideLength(speed) : 0;
+export function phaseRate(speed, scale = 1) {
+  return speed > 0.02 ? (TAU * speed) / strideLength(speed, scale) : 0;
 }
 
 /** Podíl běhu (0 = chůze, 1 = plný běh) podle rychlosti. */
@@ -94,9 +96,6 @@ export function idleActivity(idle, seed, hasPhone) {
   weights[name] = smooth(0, IDLE_BLEND, u) * (1 - smooth(length - IDLE_BLEND, length, u));
   return weights;
 }
-
-// Natočení kosti telefonu vůči předloktí, aby displej v ruce před hrudníkem mířil k očím.
-const PHONE_ROTATION = [-1.238, -0.946, -1.323];
 
 /** Váha reakce v čase t (s) od jejího začátku: náběh za rise, drží do hold, odezní do end. */
 export function reactionWeight(t, rise, hold, end) {
@@ -182,31 +181,39 @@ function gesturePose(pose, s, add) {
   }
 }
 
-/** Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. */
-function idlePose(pose, s, w, add) {
+/**
+ * Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. tuning = čísla póz podle
+ * kostry (poseTuning): paže a natočení telefonu v ruce a úhly rukou v bok.
+ */
+function idlePose(pose, s, w, add, tuning) {
   const time = s.time ?? 0,
     seed = s.seed ?? 0;
   if (w.telefon > 0) {
     const t = w.telefon,
       scroll = 0.04 * Math.sin(time * 2.7 + seed) * t;
-    // pravá paže dopředu a k tělu, loket pokrčený, telefon v dlani před hrudníkem, hlava skloněná
-    add('paze-1', -0.8 * t, 0.5 * t, 0.15 * t);
-    add('predlokti-1', -1.5 * t + scroll);
+    // pravá paže dopředu a k tělu, loket pokrčený, telefon v dlani před obličejem (u E137 úhly
+    // z modelu, u typů MakeHuman z IK), hlava skloněná
+    const { paze, predlokti } = tuning.phoneArm;
+    add('paze-1', paze[0] * t, paze[1] * t, paze[2] * t);
+    add('predlokti-1', predlokti * t + scroll);
     add('paze1', -0.08 * t, 0, -0.03 * t);
     add('predlokti1', -0.35 * t);
-    add('hlava', 0.3 * t);
-    add('hrudnik', 0.05 * t);
+    add('hlava', PHONE_LEAN.hlava * t);
+    add('hrudnik', PHONE_LEAN.hrudnik * t);
     if (t > 0.3) {
+      // displej v ruce míří k očím
       pose.phone.scale = 1;
-      pose.phone.rotation = PHONE_ROTATION;
+      pose.phone.rotation = tuning.phone;
     }
   }
   if (w.bok > 0) {
-    const t = w.bok;
-    // ruce v bok: lokty do stran a dozadu, dlaně na bocích v pase (úhly změřené na modelu postavy)
+    const t = w.bok,
+      { paze, predlokti } = tuning.akimbo;
+    // ruce v bok: lokty do stran a dozadu, dlaně na bocích v pase (u E137 úhly změřené na modelu,
+    // u typů MakeHuman z IK dvou článků)
     for (const side of [1, -1]) {
-      add('paze' + side, 0.78 * t, -side * 0.6 * t, side * 0.43 * t);
-      add('predlokti' + side, -1.28 * t);
+      add('paze' + side, paze[0] * t, side * paze[1] * t, side * paze[2] * t);
+      add('predlokti' + side, predlokti * t);
     }
   }
   if (w.preslap > 0) {
@@ -244,11 +251,12 @@ function drift(t, seed) {
  * s.seed: odlišení postav, s.calm: 1 = chodec (menší rozmach, bez rozhlížení při chůzi).
  * Od E137: s.waiting = chodec čeká (činnosti v klidu), s.phone = chodec má telefon, gesta a reakce
  * viz gesturePose(), rozběh, zastavení a otočka hráče viz playerMoves().
- * extras = false vrátí pohyby z E136 (?animace=puvodni).
+ * extras = false vrátí pohyby z E136 (?animace=puvodni). tuning = čísla póz podle kostry postavy
+ * (poseTuning z entities/character-skeleton.js), výchozí jsou dnešní postavy.
  * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation } } – root je
  * posun pánve nahoru (m), předklon (x) a náklon do strany (z) celé postavy.
  */
-export function characterPose(s, extras = true) {
+export function characterPose(s, extras = true, tuning = TUNING_E137) {
   const pose = emptyPose(),
     J = pose.joints,
     root = pose.root;
@@ -285,10 +293,10 @@ export function characterPose(s, extras = true) {
   add('hlava', 0.05 * drift(time * 0.4, seed + 5) * look * still, 0.5 * drift(time * 0.3, seed + 1) * look * still);
   for (const side of [1, -1]) {
     // ruce volně podél těla, mírně od boků, lokty lehce pokrčené
-    add('paze' + side, 0.02 * breath * still, 0, side * 0.07);
-    add('predlokti' + side, -0.12);
+    add('paze' + side, 0.02 * breath * still, 0, side * ARM_REST.odklon);
+    add('predlokti' + side, ARM_REST.loket);
   }
-  if (busy > 0 && still > 0) idlePose(pose, s, activity, add);
+  if (busy > 0 && still > 0) idlePose(pose, s, activity, add, tuning);
 
   // ---- chůze a běh (při otočce na místě nahradí kroky chůze přešlapování)
   const pivot = extras && s.grounded !== false ? pivotBlend(speed, s.turn) : 0,

@@ -56,6 +56,27 @@ test('O hře uvádí knihovny, zdroje dat a verzi hry', () => {
   }
 });
 
+test('O hře i README uvádějí podklady postav MakeHuman pod CC0 (E144)', () => {
+  const html = aboutHtml({}, 'WebGPU', 'zkouška');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const sources = readme.split('## Zdroje a licence dat\n')[1].split('\n## ')[0];
+  for (const credit of [
+    'MakeHuman',
+    'MPFB2',
+    'anny 0.6.2',
+    'ara3d-data 1.3.0',
+    'E144',
+    'CC0 1.0',
+    'https://creativecommons.org/publicdomain/zero/1.0/',
+    'https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md',
+    'ochranné známky',
+  ]) {
+    assert.ok(html.includes(credit), `O hře: ${credit}`);
+    assert.ok(sources.includes(credit), `README: ${credit}`);
+  }
+  assert.match(sources, /Clothes \(any MHCLO-based asset\)/);
+});
+
 test('obě varianty nápovědy uvádějí stejné ovládání Xbox a PlayStation', () => {
   for (const touch of [false, true]) {
     const html = helpHtml({ touch, debug: false });

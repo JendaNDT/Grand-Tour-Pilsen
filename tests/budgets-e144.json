@@ -1,0 +1,18 @@
+{
+  "ultra": {
+    "calls": 165,
+    "triangles": 362610
+  },
+  "high": {
+    "calls": 132,
+    "triangles": 290088
+  },
+  "medium": {
+    "calls": 63,
+    "triangles": 138684
+  },
+  "low": {
+    "calls": 11,
+    "triangles": 24188
+  }
+}

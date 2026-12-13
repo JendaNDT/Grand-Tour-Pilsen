@@ -1,6 +1,21 @@
 import * as THREE from 'three/webgpu';
 import { Parts } from './models.js';
 import { BIKE_RADIUS } from '../physics/bike-motion.js';
+import { TUNING_E137 } from './character-skeleton.js';
+import {
+  ANKLE_Y,
+  CRANK_ARM,
+  CRANK_Z,
+  GRIP_Y,
+  GRIP_Z,
+  RIDER_ORIGIN,
+  STEERING,
+  STEM,
+  bikeFrame,
+  saddleTop,
+} from './bike-geometry.js';
+
+export { RIDER_ORIGIN };
 
 const color = (hex) => new THREE.Color(hex).toArray();
 const enamel = color(0x559847),
@@ -21,28 +36,21 @@ function tube(shape, from, to, radius, shade) {
   shape.mesh(geometry, shade);
 }
 
-function geometry() {
+// Rám kola z dat bikeFrame (bike-geometry.js); saddle = 0 a fitted = false je rám E137.
+function frameGeometry(saddle, fitted = false) {
   const frame = new Parts(),
-    wheel = new Parts(),
+    shades = { enamel, steel, black, red: color(0xe64d36) };
+  const { tubes, boxes } = bikeFrame(saddle, fitted);
+  for (const { from, to, radius, shade } of tubes) tube(frame, [0, ...from], [0, ...to], radius, shades[shade]);
+  for (const { size, center, shade } of boxes) frame.box(...size, 0, ...center, shades[shade]);
+  return frame.geometry();
+}
+
+function geometry() {
+  const wheel = new Parts(),
     crank = new Parts(),
     fork = new Parts(),
     rack = new Parts();
-  const back = [0, 0.33, -0.56],
-    bottom = [0, 0.31, -0.08],
-    seat = [0, 0.92, -0.29],
-    head = [0, 0.86, 0.4];
-  for (const [a, b, r] of [
-    [back, bottom, 0.021],
-    [back, seat, 0.022],
-    [bottom, seat, 0.024],
-    [bottom, head, 0.048],
-    [[0, 0.55, -0.195], [0, 0.75, 0.39], 0.031],
-  ])
-    tube(frame, a, b, r, enamel);
-  frame.box(0.18, 0.053, 0.245, 0, 0.927, -0.29, black);
-  frame.box(0.09, 0.13, 0.31, 0, 0.47, 0.02, black);
-  frame.box(0.16, 0.038, 0.26, 0, 0.69, -0.56, steel);
-  frame.box(0.061, 0.03, 0.028, 0, 0.72, -0.7, color(0xe64d36));
   const tire = new THREE.TorusGeometry(BIKE_RADIUS - 0.026, 0.024, 6, 24).toNonIndexed();
   tire.rotateY(Math.PI / 2);
   wheel.mesh(tire, rubber);
@@ -56,7 +64,7 @@ function geometry() {
     tube(crank, [side * 0.08, 0, 0], [side * 0.129, side * 0.14, 0], 0.013, steel);
     crank.box(0.078, 0.028, 0.108, side * 0.166, side * 0.14, 0, black);
   }
-  tube(fork, [0, -0.04, 0.16], [0, 0.31, -0.01], 0.023, steel);
+  tube(fork, [0, ...STEM[0]], [0, ...STEM[1]], 0.023, steel);
   tube(fork, [-0.28, 0.31, -0.01], [0.28, 0.31, -0.01], 0.016, black);
   fork.box(0.055, 0.045, 0.044, 0, 0.044, 0.15, color(0xf4e6ac));
   rack.box(0.09, 1.04, 0.09, 0, 0.52, 0, steel);
@@ -98,7 +106,7 @@ function geometry() {
       tube(rack, from, to, 0.006, symbol);
   }
   return {
-    frame: frame.geometry(),
+    frame: frameGeometry(0),
     wheel: wheel.geometry(),
     crank: crank.geometry(),
     fork: fork.geometry(),
@@ -117,14 +125,34 @@ export function makeBikeMesh() {
     front = mesh('wheel'),
     crank = mesh('crank');
   rear.position.set(0, BIKE_RADIUS, -0.56);
-  steering.position.set(0, 0.86, 0.4);
+  steering.position.set(0, ...STEERING);
   front.position.set(0, BIKE_RADIUS - 0.86, 0.16);
   crank.position.set(0, 0.31, -0.08);
   steering.add(mesh('fork'), front);
   model.add(solid, rear, steering, crank);
   solid.castShadow = rear.castShadow = front.castShadow = true;
-  model.userData = { rear, front, crank, steering };
+  model.userData = { rear, front, crank, steering, solid };
   return model;
+}
+
+// Rámy podle jezdce po milimetrech posunu sedla (jezdec je jen hráč, typů těl je 13).
+const fittedFrames = new Map();
+
+/**
+ * Rám kola podle jezdce (E144): ride = poseTuning(kostra).ride. Postavy E137 (ride.frame 'e137') mají
+ * sdílený rám beze změny; postavy MakeHuman rám se sedlem posunutým o ride.saddle podél sedlové trubky.
+ * Do model.userData.seat zapíše střed horní plochy sedla [y, z].
+ */
+export function fitBikeSaddle(model, ride) {
+  const solid = model.userData.solid,
+    fitted = ride.frame === 'mh',
+    mm = fitted ? Math.round(ride.saddle * 1000) : 0;
+  if (!fitted) solid.geometry = parts.frame;
+  else {
+    if (!fittedFrames.has(mm)) fittedFrames.set(mm, frameGeometry(mm / 1000, true));
+    solid.geometry = fittedFrames.get(mm);
+  }
+  model.userData.seat = saddleTop(mm / 1000);
 }
 
 export function makeBikeStationPost() {
@@ -132,31 +160,50 @@ export function makeBikeStationPost() {
   return new THREE.Mesh(parts.rack, parts.material);
 }
 
-function bendLimb(upper, lower, dy, dz, a, b, direction, parent = 0) {
+// Ohnutí končetiny kolem osy x tak, aby konec dosáhl na bod (dy, dz) od kořene. limb = [a, b, restUpper,
+// restLower]: délky průmětů článků do roviny y–z a jejich úhly v klidové póze (u E137 svislé, tedy 0);
+// parent = natočení rodiče kolem osy x.
+function bendLimb(upper, lower, dy, dz, [a, b, restUpper, restLower], direction, parent = 0) {
   const distance = Math.max(Math.abs(a - b) + 0.001, Math.min(Math.hypot(dy, dz), a + b - 0.001));
   const angle = Math.atan2(-dz, -dy);
-  upper.rotation.x = angle - parent - direction * Math.acos((a * a + distance * distance - b * b) / (2 * a * distance));
-  lower.rotation.x = direction * (Math.PI - Math.acos((a * a + b * b - distance * distance) / (2 * a * b)));
+  upper.rotation.x =
+    angle - parent - direction * Math.acos((a * a + distance * distance - b * b) / (2 * a * distance)) - restUpper;
+  lower.rotation.x =
+    direction * (Math.PI - Math.acos((a * a + b * b - distance * distance) / (2 * a * b))) + (restUpper - restLower);
 }
 
-export function poseBikeRider(rider, crank) {
-  const chestTilt = 0.58;
-  const shoulderY = 1.105 + 0.42 * Math.cos(chestTilt),
-    shoulderZ = -0.29 + 0.42 * Math.sin(chestTilt);
-  rider.get('panev').position.y = 0.91;
+/**
+ * Póza jezdce na kole: rider = kosti postavy podle jména, crank = natočení kliky (rad), tuning = čísla
+ * póz kostry jezdce (poseTuning). Nohy dosáhnou na pedály a ruce na řídítka ohnutím kolen a loktů;
+ * počátek jezdce, předklon a výška sedla jsou podle kostry (tuning.ride, u E137 dnešní čísla).
+ */
+export function poseBikeRider(rider, crank, tuning = TUNING_E137) {
+  const body = tuning.bike,
+    ride = tuning.ride,
+    chestTilt = ride.tilt;
+  const originY = ride.origin[1],
+    originZ = ride.origin[2],
+    shoulderUp = body.shoulder[0],
+    shoulderForward = body.shoulder[1];
+  // rameno na předkloněném hrudníku (hrudník se otáčí v pase) a kyčel v soustavě kola
+  const shoulderY =
+      originY + body.waist[0] + (shoulderUp * Math.cos(chestTilt) - shoulderForward * Math.sin(chestTilt)),
+    shoulderZ = originZ + body.waist[1] + (shoulderUp * Math.sin(chestTilt) + shoulderForward * Math.cos(chestTilt));
+  const hipY = originY + body.hip[0],
+    hipZ = originZ + body.hip[1];
+  rider.get('panev').position.y = tuning.root;
   rider.get('hrudnik').rotation.x = chestTilt;
-  rider.get('hlava').rotation.x = -0.45;
+  rider.get('hlava').rotation.x = ride.head;
   for (const side of [1, -1]) {
-    const y = 0.37 + side * 0.14 * Math.cos(crank),
-      z = -0.08 + side * 0.14 * Math.sin(crank);
-    bendLimb(rider.get('stehno' + side), rider.get('lytko' + side), y - 0.945, z + 0.29, 0.4, 0.36, 1);
+    const y = ANKLE_Y + side * CRANK_ARM * Math.cos(crank),
+      z = CRANK_Z + side * CRANK_ARM * Math.sin(crank);
+    bendLimb(rider.get('stehno' + side), rider.get('lytko' + side), y - hipY, z - hipZ, ride.leg, 1);
     bendLimb(
       rider.get('paze' + side),
       rider.get('predlokti' + side),
-      1.17 - shoulderY,
-      0.39 - shoulderZ,
-      0.275,
-      0.29,
+      GRIP_Y - shoulderY,
+      GRIP_Z - shoulderZ,
+      ride.arm,
       -1,
       chestTilt,
     );

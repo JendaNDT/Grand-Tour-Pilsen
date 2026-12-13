@@ -10,6 +10,7 @@ import { atPizzaDoor, pizzaResult } from './pizza.js';
 import { BikeGuide } from './bike-guide.js';
 import { DRIVABLE_MAX } from '../config.js';
 import { makeBeacon, makePedMesh } from '../entities/models.js';
+import { carryAnchor } from '../entities/character-skeleton.js';
 import { LANDMARK_INFO } from './landmarks.js';
 import { curbStop, DEMO_ADDRESS, DEMO_DRIVE, DEMO_DROP, DEMO_FOOT, DEMO_NAME, DEMO_STOPS } from './work-sites.js';
 import { atTaxiStop, scoreTaxiMotion, TAXI_RIDES, taxiBonus, taxiOffers, taxiRoadPosition, taxiRoute } from './taxi.js';
@@ -283,7 +284,9 @@ export class Jobs {
     this.box ??= makePizzaBox();
     if (this.box.parent !== parent) {
       parent.add(this.box);
-      this.box.position.set(riding ? 0 : 0.22, riding ? 0.738 : 0.96, riding ? -0.56 : 0.27);
+      // na kole leží krabice na nosiči, pěšky ji postava nese před sebou podle své kostry (E144)
+      if (riding) this.box.position.set(0, 0.738, -0.56);
+      else this.box.position.fromArray(carryAnchor(g.player.mesh.userData.geo.kostra));
     }
   }
 

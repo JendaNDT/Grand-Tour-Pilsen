@@ -22,10 +22,12 @@ export class Falls {
     if (actor === g.player) actor.setWalking(false);
     g.colliders.update(actor.x, actor.z);
     const floor = (x, z) => g.world.surfaceAt(x, z, actor.y + 0.35);
-    const doll = new Ragdoll(g.physics, actor, vx, vy, vz, floor);
+    // díly podle kostry postavy (E144); postavy bez kostry v síti mají díly dnešních postav
+    const bodyParts = actor.mesh.userData.geo?.parts ?? parts;
+    const doll = new Ragdoll(g.physics, actor, vx, vy, vz, floor, bodyParts);
     const mesh = makeFallenMesh(actor.mesh);
     g.scene.add(mesh);
-    this.active.set(actor, { doll, mesh });
+    this.active.set(actor, { doll, mesh, parts: bodyParts });
     actor.mesh.visible = false;
     this.sync(actor, doll, mesh);
   }
@@ -54,8 +56,13 @@ export class Falls {
         const t = Math.min(1, rise.time / 0.35);
         const blend = t * t * (3 - 2 * t);
         for (const [i, limb] of mesh.children.entries()) {
-          const part = parts[i];
-          this.target.set(actor.x + rise.cos * part.x, rise.floor + part.y, actor.z - rise.sin * part.x);
+          // díl se vrací do klidové polohy stojící postavy natočené jako před pádem
+          const part = entry.parts[i];
+          this.target.set(
+            actor.x + rise.cos * part.x + rise.sin * part.z,
+            rise.floor + part.y,
+            actor.z - rise.sin * part.x + rise.cos * part.z,
+          );
           limb.position.lerpVectors(rise.from[i].position, this.target, blend);
           limb.quaternion.slerpQuaternions(rise.from[i].rotation, rise.rotation, blend);
         }
