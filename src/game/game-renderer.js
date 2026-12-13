@@ -7,6 +7,7 @@ import { addCarLight, setCarAppearanceQuality, updateCharacterAtlas } from '../e
 import { adaptiveResolutionEnabled, automaticQuality, PROFILES, resolutionScale } from './graphics-quality.js';
 import { canvasPixelRatio } from '../world/image-quality.js';
 import { setFoliageEffects } from '../world/vegetation.js';
+import { addCharacterWarmup, removeCharacterWarmup } from './warmup.js';
 
 export function renderGame(game) {
   if (!allowed(game, 'render3d') && !allowed(game, 'renderBowling')) return;
@@ -156,9 +157,13 @@ export async function rebuildGraphics(game, profile) {
   if (game.skidMarks && QUALITY.shadowCascades === 0) game.skidMarks.mesh.visible = false;
   game.applyOptics();
   await game.chunks.prepareStart(game.focus, QUALITY.view);
+  // pipeline realistických postav L0 a L1 pro nové stíny a prostředí (E144), ať přepnutí úrovně neztratí snímek
+  const characters = addCharacterWarmup(game);
   await game.env.prepareSkyLight();
   if (game.postfx) await game.postfx.prepare();
   else await game.renderer.compileAsync(game.scene, game.camera);
+  game.render();
+  removeCharacterWarmup(characters);
   game.render();
 }
 

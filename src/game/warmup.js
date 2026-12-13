@@ -16,12 +16,7 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
   };
   game.env.update(game.camera);
   // Materiály realistických postav (E144) se připraví spolu se světem: dočasné postavy před kamerou.
-  const characters = characterWarmupMeshes();
-  for (const [i, mesh] of characters.entries()) {
-    mesh.position.copy(game.camera.position).addScaledVector(game.camera.getWorldDirection(new THREE.Vector3()), 4);
-    mesh.position.x += i;
-    game.scene.add(mesh);
-  }
+  const characters = addCharacterWarmup(game);
   loadText.textContent = 'Připravuji vykreslování…';
   await game.env.prepareSkyLight();
   if (game.postfx) await game.postfx.prepare();
@@ -39,10 +34,7 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
     if (hasFailed()) return;
   }
   await renderer.backend.device?.queue.onSubmittedWorkDone();
-  for (const mesh of characters) {
-    mesh.removeFromParent();
-    mesh.skeleton.dispose();
-  }
+  removeCharacterWarmup(characters);
   if (hasFailed()) return;
   game.camera.quaternion.copy(facing);
   if (initialCamera) {
@@ -54,4 +46,26 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
   bar.style.width = '100%';
   game.render();
   return initialCamera;
+}
+
+/**
+ * Dočasné postavy pro zahřátí pipeline realistických postav (E144): hrdina s materiály L0 a L1 před
+ * kamerou. Volá se při startu a po změně předvolby (rebuildGraphics), kdy se mění stíny a prostředí.
+ */
+export function addCharacterWarmup(game) {
+  const characters = characterWarmupMeshes();
+  const ahead = game.camera.getWorldDirection(new THREE.Vector3());
+  for (const [i, mesh] of characters.entries()) {
+    mesh.position.copy(game.camera.position).addScaledVector(ahead, 4);
+    mesh.position.x += i;
+    game.scene.add(mesh);
+  }
+  return characters;
+}
+
+export function removeCharacterWarmup(characters) {
+  for (const mesh of characters) {
+    mesh.removeFromParent();
+    mesh.skeleton.dispose();
+  }
 }

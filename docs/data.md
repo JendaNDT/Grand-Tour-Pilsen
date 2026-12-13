@@ -304,8 +304,8 @@ hlavička glb.py a [zadání E144](codex/E144.md). Stejné vstupy dají bajtově
 obnoví otisky v `public/graphics-manifest.json`. Kontroluje `tests/test_postavy_mh_atlas.py`: syntetické
 testy běží v CI bez dat, testy kandidáta se bez něj přeskočí.
 
-Hra model zatím načítá jen s `?postava=realisticka` (do kroku 10 etapy E144 na zkoušku; výchozí hra ho
-nestahuje). Čte ho `src/entities/character-mh.js` (podoby chodců, kontrola souboru a skládání sítí); když
+Hra model zatím načítá jen s `?postava=realisticka` (na zkoušku, o výchozí postavě se rozhodne po etapě
+E144; výchozí hra ho nestahuje). Čte ho `src/entities/character-mh.js` (podoby chodců, kontrola souboru a skládání sítí); když
 chybí nebo neprojde kontrolou otisku a obsahu, nastoupí model E137. Zlaté vzorky pro test skládání v Node
 (`tests/fixtures/postavy-mh-vzorky.json`, pár vrcholů z každé sítě, CC0) zapíše po změně modelu
 `python3 -I tools/postavy_mh/vzorky_hry.py`; volba `--kontrola` jen ověří, že k modelu patří.
@@ -318,3 +318,12 @@ střední na telefonu a pro nízkou. Do načtení a při chybě mají postavy je
 
 - `?textury-postav=0` atlas nestáhne, postavy mají jen barvy palety a nepoužijí úroveň L0,
 - `?stiny-postav=0` vypne příjem stínů na postavách (stín dál vrhají).
+- `?urovne-postav=0` vypne úrovně podrobnosti, všichni mají L1.
+
+Úrovně podrobnosti (E144, krok 10, `src/entities/character-lod.js`): jednou za 4 snímky se podle
+vzdálenosti od kamery vybere L0 (pod 12 m, zpět na L1 nad 15 m), L1 (pod 40 m, zpět na L2 nad 48 m)
+nebo L2. Nejbližší postavy mají přednost, stropy L0/L1 jsou ultra 4/16, vysoká 4/12, střední 2/8 a
+nízká 0/4; hrdina má L0 (v nízké L1) a do stropů se nepočítá. L0 je jen s načteným atlasem. L1 a L2
+všech podob se složí při instalaci modelu, L0 až při prvním přiblížení (nejvýš jedna síť za snímek,
+mezipaměť 8/8/4/0 sítí); do jejího složení zůstane postava na L1. L2 kreslí materiál L1 bez textury
+(UV v neutrálním poli atlasu) a nevrhá stín.

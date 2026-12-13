@@ -42,6 +42,7 @@ import {
   characterSwitches,
   loadCharacterAtlas,
 } from './character-material.js';
+import { L0Cache, L0_CACHE_LIMIT, LOD_INTERVAL, characterLevels, characterLodEnabled } from './character-lod.js';
 import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
 import { onCarDamage } from './damage.js';
@@ -944,10 +945,20 @@ const PANTS = [0x2b3a55, 0x3a3a3a, 0x5a4a3a, 0x1f2933, 0x6a6f75].map(lin);
 const IRIS = [0x5a3a22, 0x4a7aa8, 0x7a5a32, 0x5c7a45, 0x7a8288].map(lin);
 let pedMat = null;
 // Realistické postavy (E144, krok 9): materiál s atlasem, světlem oblohy a stíny (character-material.js).
-// Do kroku 10 jsou všichni na úrovni L1. ?textury-postav=0 a ?stiny-postav=0 viz characterSwitches.
+// ?textury-postav=0 a ?stiny-postav=0 viz characterSwitches.
 const MH_SWITCHES = characterSwitches((name) => PARAMS.get(name));
+// Úrovně podrobnosti (E144, krok 10, character-lod.js): postava začíná na L1, ?urovne-postav=0 nechá všechny na L1.
+const MH_LOD = characterLodEnabled((name) => PARAMS.get(name));
 const MH_LEVEL = 'L1';
 const pedGeoCache = new Map();
+// Geometrie L0 se skládají líně (nejvýš jedna za snímek) do mezipaměti LRU s počítáním odkazů.
+const l0Cache = new L0Cache({
+  limit: MH_LOD ? (L0_CACHE_LIMIT[QUALITY.name] ?? 0) : 0,
+  build: (key) => mhGeometry(composeMhLevel(pedGeoCache.get(key), 'L0')),
+  dispose: (geometry) => geometry.dispose(),
+});
+/** Časy přípravy realistických postav při instalaci modelu (ms): složení L1 a L2, čísla póz. */
+export const characterInstallStats = { composeMs: 0, tuningMs: 0, shapes: 0 };
 // Model postav z Blenderu (E136); bez něj, s ?modely=0 nebo s ?postava=puvodni zůstanou postavy z kódu.
 let characterModel = null;
 // Realistické postavy z MakeHuman (E144) jen s ?postava=realisticka; řetěz náhrad MakeHuman → E137 → kód.
@@ -964,7 +975,24 @@ export function installCharacterModel(model, mhModel = null, style = CHARACTER_S
     !ORIGINAL_CHARACTER && style === 'realisticka' && mhModel && validMhModel(mhModel) ? mhModel : null;
   characterModel = !ORIGINAL_CHARACTER && !characterModelMh && validCharacterModel(model) ? model : null;
   pedGeoCache.clear();
+  l0Cache.clear();
+  if (characterModelMh) prepareMhShapes();
   return characterModel !== null || characterModelMh !== null;
+}
+
+/**
+ * Při instalaci realistického modelu složí L1 a L2 (bez úrovní jen L1) všech 40 podob chodců a hrdiny
+ * a spočítá čísla póz (poseTuning) všech typů těl, aby první chodec daného typu neztratil snímek.
+ */
+function prepareMhShapes() {
+  const start = performance.now();
+  for (const typ of Object.keys(characterModelMh.extras.typy)) characterSkeleton(mhSkeleton(characterModelMh, typ));
+  const tuned = performance.now();
+  for (let variant = 0; variant < 40; variant++) pedestrianShape(variant, false);
+  pedestrianShape(0, true);
+  characterInstallStats.tuningMs = tuned - start;
+  characterInstallStats.composeMs = performance.now() - tuned;
+  characterInstallStats.shapes = pedGeoCache.size;
 }
 
 export const characterModelActive = () => characterModel !== null || characterModelMh !== null;
@@ -975,6 +1003,7 @@ export const characterModelActive = () => characterModel !== null || characterMo
  */
 export function updateCharacterAtlas() {
   if (!characterModelMh) return Promise.resolve(false);
+  l0Cache.setLimit(MH_LOD ? (L0_CACHE_LIMIT[QUALITY.name] ?? 0) : 0);
   return loadCharacterAtlas(MH_SWITCHES.textures ? characterAtlasSize(QUALITY.name, IS_MOBILE) : null);
 }
 
@@ -1097,12 +1126,29 @@ function modelShape(variant, hero) {
   };
 }
 
-// Realistická postava (E144, krok 7): typ těla a kusy podle podoby, všichni na úrovni L1, kostra typu.
+// Realistická postava (E144, kroky 7 a 10): typ těla a kusy podle podoby, kostra typu. Geometrie L1 a L2
+// vznikají hned (L2 jen s úrovněmi), L0 až na žádost v l0Cache.
 function mhShape(variant, hero) {
   const look = modelLook(variant, hero);
   const podoba = hero ? podobaHrdiny() : { ...podobaChodce(variant), telefon: !!look.phone };
-  // Oči nesou ve vrcholu 0,5 a skutečnou barvu v atlasu; zastínění characterOcclusion se nepeče.
-  const c = composeMh(characterModelMh, podoba, MH_LEVEL, mhPalette(look.palette, podoba), { atlas: true });
+  const geo = { look, podoba, paleta: mhPalette(look.palette, podoba) };
+  const levels = { L1: mhGeometry(composeMhLevel(geo, 'L1')) };
+  if (MH_LOD) levels.L2 = mhGeometry(composeMhLevel(geo, 'L2'));
+  return Object.assign(geo, {
+    body: levels.L1,
+    levels,
+    key: hero ? 'hero' : variant,
+    model: true,
+    mh: true,
+    phonePivot: mhPhonePivot(characterModelMh, podoba.typ),
+    ...characterSkeleton(mhSkeleton(characterModelMh, podoba.typ)),
+  });
+}
+
+// Oči nesou ve vrcholu 0,5 a skutečnou barvu v atlasu; zastínění characterOcclusion se nepeče.
+const composeMhLevel = (geo, level) => composeMh(characterModelMh, geo.podoba, level, geo.paleta, { atlas: true });
+
+function mhGeometry(c) {
   const body = new THREE.BufferGeometry();
   body.setAttribute('position', new THREE.BufferAttribute(c.position, 3));
   body.setAttribute('normal', new THREE.BufferAttribute(c.normal, 3));
@@ -1112,15 +1158,7 @@ function mhShape(variant, hero) {
   body.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4, true));
   body.setIndex(new THREE.BufferAttribute(c.index, 1));
   body.computeBoundingSphere();
-  return {
-    body,
-    model: true,
-    mh: true,
-    look,
-    podoba,
-    phonePivot: mhPhonePivot(characterModelMh, podoba.typ),
-    ...characterSkeleton(mhSkeleton(characterModelMh, podoba.typ)),
-  };
+  return body;
 }
 
 // Kostra postavy (E144): tabulka, díly fyzikální postavy, počátky kostí a čísla póz. Počítá se jednou
@@ -1244,7 +1282,128 @@ export function makePedMesh(variant, hero = false) {
   const radius = geo.kostra === KOSTRA_E137 ? 1.14 : boundRadius(geo.kostra);
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...geo.kostra.body.panev), radius);
   mesh.userData.geo = geo;
+  if (geo.mh) mesh.userData.level = MH_LEVEL;
   return mesh;
+}
+
+/**
+ * Přepne realistickou postavu na úroveň: geometrii, sdílený materiál a stín (bez nové pipeline, materiály
+ * L0 a L1 se zahřívají při startu i po změně předvolby). L0 se použije, jen když je její geometrie hotová;
+ * jinak se zařadí do fronty skládání a postava zůstane na L1. Vrací použitou úroveň.
+ */
+export function setCharacterLevel(mesh, level) {
+  const { geo } = mesh.userData;
+  if (!geo?.mh) return null;
+  if (!geo.levels[level] && level !== 'L0') level = 'L1';
+  if (level === 'L0' && mhMaterialSpec('L0').level !== 'L0') level = 'L1'; // bez atlasu nebo textur
+  let geometry = geo.levels[level];
+  if (level === 'L0') {
+    geometry = mesh.userData.level === 'L0' ? mesh.geometry : l0Cache.acquire(geo.key);
+    if (!geometry) {
+      l0Cache.request(geo.key);
+      geometry = geo.levels.L1;
+      level = 'L1';
+    }
+  }
+  if (level === mesh.userData.level) return level;
+  if (mesh.userData.level === 'L0') l0Cache.release(geo.key);
+  const spec = mhMaterialSpec(level);
+  mesh.geometry = geometry;
+  mesh.material = characterMaterial(spec);
+  mesh.castShadow = spec.castShadow;
+  mesh.receiveShadow = spec.receiveShadow;
+  mesh.userData.level = level;
+  return level;
+}
+
+/** Uvolní odkaz postavy na geometrii L0 (chodec odchází ze scény). */
+export function releaseCharacterMesh(mesh) {
+  if (mesh.userData.level === 'L0') setCharacterLevel(mesh, 'L1');
+}
+
+const lodActors = [];
+const lodLevels = [];
+const lodState = { frame: 0 };
+/**
+ * Poslední výběr úrovní (pro ladění a testy): snímek, čas logiky v ms (výběr a výměna geometrie, bez
+ * skládání L0), nejdelší čas logiky, čas posledního složení L0, počty postav po úrovních a složených L0.
+ */
+/** Měření úrovní: totalMs/frames je průměrná logika na snímek, maxBuildMs nejdelší složení L0. */
+export const characterLodStats = {
+  frame: 0,
+  frames: 0,
+  ms: 0,
+  maxMs: 0,
+  totalMs: 0,
+  buildMs: 0,
+  maxBuildMs: 0,
+  levels: { L0: 0, L1: 0, L2: 0 },
+  built: 0,
+};
+
+/**
+ * Úrovně realistických postav v herní smyčce: každý snímek složí nejvýš jednu geometrii L0 z fronty,
+ * jednou za LOD_INTERVAL snímků vybere úrovně (characterLevels) podle vzdálenosti od kamery. actors:
+ * chodci (objekty s mesh), hero: síť hrdiny (nebo null). Skryté sítě (pád, vozidlo) si úroveň nechají.
+ */
+export function updateCharacterLevels(actors, hero, cameraPosition) {
+  if (!characterModelMh) return;
+  const built = performance.now();
+  if (l0Cache.step() !== null) {
+    characterLodStats.buildMs = performance.now() - built;
+    characterLodStats.maxBuildMs = Math.max(characterLodStats.maxBuildMs, characterLodStats.buildMs);
+  }
+  const start = performance.now();
+  if (lodState.frame++ % LOD_INTERVAL === 0) {
+    lodActors.length = 0;
+    if (hero?.userData.geo?.mh) pushLodActor(hero, cameraPosition, true);
+    for (const actor of actors) if (actor.mesh.userData.geo?.mh) pushLodActor(actor.mesh, cameraPosition, false);
+    characterLevels(lodActors, lodOptions(), lodLevels);
+    const counts = characterLodStats.levels;
+    counts.L0 = counts.L1 = counts.L2 = 0;
+    for (let i = 0; i < lodActors.length; i++) {
+      const mesh = lodActors[i].mesh;
+      const level = mesh.visible ? setCharacterLevel(mesh, lodLevels[i]) : mesh.userData.level;
+      counts[level]++;
+    }
+    characterLodStats.frame = lodState.frame;
+  }
+  characterLodStats.built = l0Cache.built;
+  characterLodStats.ms = performance.now() - start;
+  characterLodStats.maxMs = Math.max(characterLodStats.maxMs, characterLodStats.ms);
+  characterLodStats.totalMs += characterLodStats.ms;
+  characterLodStats.frames = lodState.frame;
+}
+
+const lodActorPool = [];
+function pushLodActor(mesh, camera, hero) {
+  const actor = (lodActorPool[lodActors.length] ??= { mesh: null, distance: 0, level: 'L1', hero: false });
+  actor.mesh = mesh;
+  actor.distance = mesh.position.distanceTo(camera);
+  actor.level = mesh.userData.level;
+  actor.hero = hero;
+  lodActors.push(actor);
+}
+
+const lodOptionsValue = { quality: 'high', enabled: true, textures: true, atlasReady: false };
+function lodOptions() {
+  lodOptionsValue.quality = QUALITY.name;
+  lodOptionsValue.enabled = MH_LOD;
+  lodOptionsValue.textures = MH_SWITCHES.textures;
+  lodOptionsValue.atlasReady = characterAtlasReady();
+  return lodOptionsValue;
+}
+
+/** Bajty atributů a indexů geometrií realistických postav v paměti (L1, L2 a mezipaměť L0). */
+export function characterGeometryBytes() {
+  let bytes = 0;
+  const count = (geometry) => {
+    for (const attribute of Object.values(geometry.attributes)) bytes += attribute.array.byteLength;
+    bytes += geometry.index?.array.byteLength ?? 0;
+  };
+  for (const geo of pedGeoCache.values()) if (geo.mh) Object.values(geo.levels).forEach(count);
+  for (const entry of l0Cache.entries.values()) count(entry.value);
+  return bytes;
 }
 
 /**

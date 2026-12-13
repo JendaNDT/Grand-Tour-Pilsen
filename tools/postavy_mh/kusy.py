@@ -1838,11 +1838,27 @@ ODSTUP_NAD_TELEM = 0.001
 # 6 mm (zářez kůže L1 skrz legíny na boku zmizí); větší odsun hrubé látky L1 vystrkuje obrys nad L0
 # (neshoda úrovní) a pod lemy otvírá škvíry, kterými je vidět víc těla.
 MAX_NAD_TELEM = {'L0': 0.02, 'L1': 0.006}
+# Volná halenka female_elegantsuit01 se na L1 smí odsunout jako na L0: tělo silných typů jí v podpaží prostupovalo
+# o víc než 6 mm (tmavé tečky na L1, krok 10). Neshoda úrovní halenky se tím nezmění; u přiléhavých legín
+# (female_casualsuit01, female_sportsuit01) by stejný strop vystrčil obrys L1 nad L0 (neshoda až 3,15 %).
+MAX_NAD_TELEM_KUSU = {'female_elegantsuit01': {'L1': 0.02}}
 MAX_NAD_TELEM_BOT = 0.012  # větší odsun bot otvírá škvíru u kotníku a vrací do kreslení víc těla
 KOL_NAD_TELEM = 4
 # U bot se neberou body s normálou těla dolů: chodidlo a spodek boků nohy leží v podrážce a zvenku nejsou
 # vidět; jejich odsun jen rozšiřoval obrys bot L0 proti L1 (neshoda úrovní).
 CHODIDLO_DOLU = 0.0
+
+
+def se_sousedy(troj, maska, kol=1):
+    """Maska trojúhelníků rozšířená o trojúhelníky, které s ní sdílejí vrchol (kol krát)."""
+    maska = np.asarray(maska, dtype=bool).copy()
+    if not maska.any():
+        return maska
+    for _ in range(kol):
+        vrcholy = np.zeros(int(troj.max()) + 1, dtype=bool)
+        vrcholy[troj[maska].ravel()] = True
+        maska |= vrcholy[troj].any(axis=1)
+    return maska
 
 
 def odsun_nad_telo(u, kandidati, tela_typu, telo_ref, topo0, troj_tela, uroven, odstup=ODSTUP_NAD_TELEM,
@@ -2348,6 +2364,48 @@ def obraz_paprsku(casti, pocatky, smery, vzdalenost=False, zasahy=False):
 
 VNEJSI = (VRSTVA['obleceni'], VRSTVA['boty'], VRSTVA['vlasy'], VRSTVA['doplnek'])
 OBRYS_TELA = 0.01  # tělo o 1 cm blíž než zásah druhé úrovně: rozdíl obrysu proxy, ne kusu
+
+
+# Tělo v látce (telo_v_latce): pravoúhlé průměty ze 16 vodorovných a 8 šikmých směrů shora, pixel 2 mm, okolí
+# 5 × 5 pixelů (1 cm), z něhož aspoň 75 % zabírá látka.
+SMERY_V_LATCE = np.array([[-math.sin(a) * math.cos(s), -math.sin(s), -math.cos(a) * math.cos(s)]
+                          for s, n in ((0.0, 16), (math.radians(30), 8))
+                          for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
+PIXEL_V_LATCE = 0.002
+OKOLI_V_LATCE = 2
+PODIL_V_LATCE = 0.75
+
+
+def soucet_okna(maska, r):
+    """Počet pravdivých pixelů v okně (2r + 1) × (2r + 1) kolem každého pixelu (mimo obraz se počítá 0)."""
+    c = np.pad(maska.astype(np.int32), r).cumsum(axis=0).cumsum(axis=1)
+    c = np.pad(c, ((1, 0), (1, 0)))
+    n = 2 * r + 1
+    return c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]
+
+
+def telo_v_latce(podoba, uroven, telo, topologie, kusy, druhy, smery=SMERY_V_LATCE, pixel=PIXEL_V_LATCE,
+                 okoli=OKOLI_V_LATCE, podil=PODIL_V_LATCE):
+    """Tmavé tečky kůže uprostřed látky: pixely průmětu, kde je první kreslené tělo a okolí (2·okoli + 1)²
+    pixelů z aspoň `podil` zabírá oblečení. Kůže ve výstřihu nebo za lemem sousedí s volnou kůží nebo pozadím
+    a podíl nesplní (zbude jen špička výstřihu). Vrací počet pixelů přes všechny směry."""
+    casti = sloz(podoba, uroven, telo, topologie, kusy, druhy)
+    A = np.concatenate([P for P, _, _, _ in casti])
+    posuny = np.cumsum([0] + [len(P) for P, _, _, _ in casti[:-1]])
+    T = np.concatenate([t + o for (_, t, _, _), o in zip(casti, posuny)])
+    vrstva = np.concatenate([np.full(len(t), v) for _, t, v, _ in casti])
+    pocet = 0
+    for d in smery:
+        e1, e2 = baze_kolma(d)
+        x, y, h = A @ e1, A @ e2, -(A @ d)
+        x0, y0 = x.min() - pixel, y.min() - pixel
+        sirka = int(math.ceil((x.max() - x0) / pixel)) + 2
+        vyska = int(math.ceil((y.max() - y0) / pixel)) + 2
+        idm = id_mapa(x, y, h, T, x0, y0, pixel, sirka, vyska)
+        prvni = np.where(idm >= 0, vrstva[np.maximum(idm, 0)], -1)
+        latka = soucet_okna(prvni == VRSTVA['obleceni'], okoli) / (2 * okoli + 1) ** 2
+        pocet += int(((prvni == VRSTVA['telo']) & (latka >= podil)).sum())
+    return pocet
 
 
 def porovnej_urovne(podoba, telo, topologie, kusy, druhy):

@@ -8,7 +8,7 @@ import { servicePlatform, stepPassenger, waitAtDeparturePlatform } from './platf
 import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater, waterWalking } from '../world/water-profile.js';
 import { WalkingCharacter } from '../physics/character.js';
-import { makePedMesh, poseCharacter } from './models.js';
+import { makePedMesh, poseCharacter, releaseCharacterMesh } from './models.js';
 import {
   DODGE_TIME,
   LANDING_TIME,
@@ -406,6 +406,7 @@ export class PedManager {
   remove(i) {
     this.game.falls.finish(this.peds[i]);
     this.world.traffic.leaveCrossing(this.peds[i]);
+    releaseCharacterMesh(this.peds[i].mesh);
     this.peds[i].mesh.skeleton.dispose();
     this.scene.remove(this.peds[i].mesh);
     this.peds.splice(i, 1);

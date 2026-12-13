@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gameUrl } from './game-url.js';
 import { waitForGame } from './ready.js';
+import { CROWD, openCrowdGame, placeCrowd } from './crowd.js';
 
 const stops = [
   ['Lochotín', -800, -1533],
@@ -89,3 +90,59 @@ test('E93 – tři cesty do Dobříva a zpět uvolní prostředky všech dlaždi
       ).toBeLessThanOrEqual(baseline * 0.02);
   }
 });
+
+// E144, krok 10: realistické postavy (?postava=realisticka). Geometrie postav v paměti (L1 a L2 všech podob
+// složené při instalaci a mezipaměť L0) nejvýš 8 MB; telefon a nízká předvolba stáhnou jen poloviční atlas.
+// Hra s davem běží v emulaci telefonu i v nízké předvolbě bez chyb v konzoli.
+const ATLAS = /\/textures\/postavy\/(atlas(?:-pul)?)\.webp$/;
+const MB = 1024 * 1024;
+
+async function realisticCrowd(page, quality, phone) {
+  const { errors, requests } = await openCrowdGame(page, quality, '&postava=realisticka');
+  await page.waitForFunction(() => __game.player.mesh.material.userData.atlas?.value.name === 'postavy-atlas', null, {
+    timeout: 60_000,
+  });
+  await placeCrowd(page, { count: CROWD[quality] });
+  // herní smyčka s pohybem chodců a výběrem úrovní (2 s)
+  const result = await page.evaluate(async () => {
+    const g = __game;
+    g.peds.timer = 0;
+    for (let i = 0; i < 120; i++) g.update(1 / 60);
+    g.render();
+    await g.renderer.backend.device?.queue.onSubmittedWorkDone();
+    return {
+      bytes: g.characterLod.geometryBytes(),
+      install: { ...g.characterLod.install },
+      lod: { ...g.characterLod.stats, levels: { ...g.characterLod.stats.levels } },
+      peds: g.peds.peds.length,
+    };
+  });
+  const atlases = requests.map((url) => url.match(ATLAS)?.[1]).filter(Boolean);
+  console.log(quality, phone ? 'telefon' : 'počítač', JSON.stringify({ ...result, atlases }));
+  return { errors, atlases, result };
+}
+
+for (const [quality, phone, atlas] of [
+  ['high', false, 'atlas'],
+  ['low', false, 'atlas-pul'],
+  ['medium', true, 'atlas-pul'],
+]) {
+  const name = `E144 – realistické postavy (${quality}${phone ? ', telefon' : ''}): geometrie ≤ 8 MB, ${atlas}.webp, bez chyb`;
+  test(name, { tag: '@webgpu' }, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const context = await browser.newContext(
+      phone
+        ? { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1280, height: 720 } },
+    );
+    const page = await context.newPage();
+    const { errors, atlases, result } = await realisticCrowd(page, quality, phone);
+    expect(errors).toEqual([]);
+    expect(atlases).toEqual([atlas]);
+    expect(result.install.shapes).toBe(41);
+    expect(result.bytes).toBeGreaterThan(MB);
+    expect(result.bytes).toBeLessThanOrEqual(8 * MB);
+    if (quality === 'low') expect(result.lod.levels.L0).toBe(0);
+    await context.close();
+  });
+}

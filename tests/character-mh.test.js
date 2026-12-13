@@ -250,7 +250,7 @@ test('40 podob × 3 úrovně a hlavní postava se složí bez NaN, ve stropech a
       assert.ok(out.triangles <= (level === 'L0' ? 6000 : level === 'L1' ? 2400 : 1000));
       assert.deepEqual(layout(out), reference);
     }
-  assert.equal(composeMh(model, podobaHrdiny(), 'L1', GREY).triangles, 1934);
+  assert.equal(composeMh(model, podobaHrdiny(), 'L1', GREY).triangles, 1908);
 });
 
 test('masky skryjí tělo pod oblečením a boty pod nohavicí, kůže pod vlasy L0 má barvu vlasů', () => {
@@ -476,7 +476,7 @@ test('kosti chodce a hrdiny podle typu, pád s 11 potomky a obalová koule', () 
       assert.equal(skinned.material, mesh.material);
       assert.equal(skinned.skeleton.bones.length, 12);
     }
-    assert.equal(makePedMesh(0, true).geometry.index.count / 3, 1934, 'hrdina na L1');
+    assert.equal(makePedMesh(0, true).geometry.index.count / 3, 1908, 'hrdina na L1');
   } finally {
     installCharacterModel(null);
   }

@@ -1275,6 +1275,21 @@ class KusyOpakovatelnost(unittest.TestCase):
         self.assertIn('kusy-plan.json', a)
 
 
+class TeloVLatce(unittest.TestCase):
+    """Okno pro metriku teček kůže v látce (telo_v_latce), krok 10."""
+
+    def test_soucet_okna(self):
+        m = np.zeros((7, 7), dtype=bool)
+        m[1:6, 1:6] = True
+        m[3, 3] = False  # tečka uprostřed látky
+        s = kusy.soucet_okna(m, 2)
+        self.assertEqual(s.shape, m.shape)
+        self.assertEqual(int(s[3, 3]), 24)  # okolí tečky je z 24/25 látka
+        self.assertEqual(int(s[0, 0]), 4)  # roh: jen 2 × 2 pixely látky v obraze
+        self.assertGreaterEqual(s[3, 3] / 25, kusy.PODIL_V_LATCE)
+        self.assertLess(s[0, 3] / 25, kusy.PODIL_V_LATCE)  # okraj látky (výstřih, lem) podíl nesplní
+
+
 class UrovneZDat(unittest.TestCase):
     """Hotová druhá fáze (`sestav.py urovne`) v data-raw/postavy-mh/mezi: úrovně, vazby, masky a kontroly."""
 
@@ -1301,6 +1316,9 @@ class UrovneZDat(unittest.TestCase):
     # Díry po masce jako podíl pixelů s tělem: změřeno nejvýš 0,0066 % na L0 a 0,068 % na L1 (do 11 a 8 pixelů
     # z podoby), proužky užší než pixel ověření (4 a 12 mm).
     PODIL_DER = {'L0': 0.0001, 'L1': 0.001}
+    # Tečky kůže v halence female_elegantsuit01 na L1 (telo_v_latce, krok 10): před opravou 228–321 pixelů na typ,
+    # po ní 49–90 (zbývá špička výstřihu a okraj podpaží).
+    TELO_V_HALENCE = 95
 
     @classmethod
     def setUpClass(cls):
@@ -1371,6 +1389,22 @@ class UrovneZDat(unittest.TestCase):
             hodnoty = [p['L1_neshoda_kusu'] for p in paprsky if p['podoba'][0].startswith(pohlavi)]
             self.assertEqual(len(hodnoty), 12)
             self.assertLessEqual(float(np.median(hodnoty)), mez, pohlavi)
+
+    @unittest.skipUnless(MA_DATA, 'chybí stažená data')
+    def test_telo_l1_nevycniva_z_halenky(self):
+        """Krok 10: tmavé tečky na halence female_elegantsuit01 na L1 (nejvíc v podpaží, u výstřihu a lemu). Tělo
+        silných typů tam prostupovalo látkou L1 víc než o 6 mm, o které se látka L1 smí odsunout. Průměty po 2 mm
+        z 24 směrů: pixely, kde je první kreslené tělo a okolí 1 cm je aspoň ze 75 % látka (zbývá špička
+        výstřihu)."""
+        _, _, _, _, _, tela, topologie = sestav.nacti_vstupy_kusu(ROZBALENO, self.mezi, MANIFEST)
+        druhy = {k: v['druh'] for k, v in self.zprava['kusy'].items()}
+        jmena = ('female_elegantsuit01', 'shoes06', 'long01', 'oci-zena')
+        kusy_d = {j: kusy.kus_z_npz(npz.nacti_npz(self.mezi / f'kus-{j}.npz')) for j in jmena}
+        for typ in ('Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'):
+            p = kusy.Podoba(typ, 'zena', *jmena)
+            with self.subTest(typ=typ):
+                self.assertLessEqual(kusy.telo_v_latce(p, 'L1', tela[typ], topologie, kusy_d, druhy),
+                                     self.TELO_V_HALENCE)
 
     def test_stropy_nejhorsi_podoby(self):
         n = self.zprava['kontroly']['nejhorsi_podoba']

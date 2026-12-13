@@ -65,7 +65,8 @@ test('E144 – výchozí hra má postavy E137 a model MakeHuman nestahuje', { ta
 });
 
 test('E144 – s ?postava=realisticka chodí realistické postavy bez chyb', { tag: '@webgpu' }, async ({ page }) => {
-  const { errors, requests } = await start(page, '&postava=realisticka');
+  // ?urovne-postav=0: všichni na L1 (úrovně podrobnosti od kroku 10 hlídá budget-chodci.spec.js)
+  const { errors, requests } = await start(page, '&postava=realisticka&urovne-postav=0');
   const result = await inspect(page);
   expect(requests.some((url) => MH.test(url))).toBe(true);
   for (const who of [result.player, result.ped]) {
@@ -74,8 +75,8 @@ test('E144 – s ?postava=realisticka chodí realistické postavy bez chyb', { t
     expect(who.bones.at(-1)).toBe('telefon');
     expect(who.panev[2]).not.toBe(0);
   }
-  // všichni na úrovni L1: hrdina 1 934 trojúhelníků, chodec nejvýš 2 400
-  expect(result.player.triangles).toBe(1934);
+  // všichni na úrovni L1: hrdina 1 908 trojúhelníků (do kroku 10 1 934), chodec nejvýš 2 400
+  expect(result.player.triangles).toBe(1908);
   expect(result.ped.triangles).toBeLessThanOrEqual(2400);
   expect(result.fallChildren).toBe(11);
   expect(errors).toEqual([]);

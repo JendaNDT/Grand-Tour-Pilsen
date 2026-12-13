@@ -390,9 +390,15 @@ def sestav_urovne(data, mezi, manifest=MANIFEST, bpy_python=None, blender=True, 
                 # látka nad skryté tělo všech typů, aby vrácené trojúhelníky neprostupovaly látkou. Boty i na L1:
                 # hra kreslí L1 i zblízka a kotník L1 (o 6 mm širší než L0) prostupoval ponožkou shoes06 v pruzích
                 jsou_boty = z.druh == 'boty'
-                kusy_mh.odsun_nad_telo(u, u.skryti_kandidati, tela_pohlavi[z.pohlavi], ref,
+                kandidati = u.skryti_kandidati
+                if uroven == 'L1' and not jsou_boty:
+                    # i nad trojúhelníky těla, které s maskou sousedí: kreslí se, ale u lemu leží pod látkou
+                    # a hrubé tělo L1 jí prostupovalo o 0,4–1,8 mm (tmavé tečky na halence u výstřihu a lemu)
+                    kandidati = kusy_mh.se_sousedy(topologie[z.pohlavi, uroven].troj, kandidati)
+                kusy_mh.odsun_nad_telo(u, kandidati, tela_pohlavi[z.pohlavi], ref,
                                        topologie[z.pohlavi, 'L0'], topologie[z.pohlavi, uroven].troj, uroven,
-                                       strop=kusy_mh.MAX_NAD_TELEM_BOT if jsou_boty else None,
+                                       strop=(kusy_mh.MAX_NAD_TELEM_BOT if jsou_boty
+                                              else kusy_mh.MAX_NAD_TELEM_KUSU.get(jmeno, {}).get(uroven)),
                                        dolu=kusy_mh.CHODIDLO_DOLU if jsou_boty else None, jen_lic=jsou_boty)
             if z.druh in ('obleceni', 'boty') and uroven != 'L2':
                 kusy_mh.doorientuj(u, ref, topologie[z.pohlavi, 'L0'])

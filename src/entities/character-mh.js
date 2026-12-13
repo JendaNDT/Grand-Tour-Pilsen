@@ -494,7 +494,8 @@ export function shapePositions(model, typ, level) {
   return out;
 }
 
-// Místní soustavy trojúhelníků těla L0 typu: a, e1, e2, t, b, n (18 čísel na trojúhelník).
+// Místní soustavy trojúhelníků těla L0 typu: a, e1, e2, t, b, n (18 čísel na trojúhelník). Počítá se
+// bez pomocných polí: skládá se při instalaci modelu pro všech 12 typů (E144, krok 10).
 function bodyFrames(model, typ) {
   const cache = perModel(frameCache, model);
   if (!cache.has(typ)) {
@@ -507,22 +508,71 @@ function bodyFrames(model, typ) {
         j = 3 * index[3 * t + 1],
         k = 3 * index[3 * t + 2],
         o = 18 * t;
-      const a = [P[i], P[i + 1], P[i + 2]];
-      const e1 = [P[j] - a[0], P[j + 1] - a[1], P[j + 2] - a[2]],
-        e2 = [P[k] - a[0], P[k + 1] - a[1], P[k + 2] - a[2]];
-      const n = normalize(cross(e1, e2)),
-        tt = normalize([...e1]),
-        b = cross(n, tt);
-      f.set(a, o);
-      f.set(e1, o + 3);
-      f.set(e2, o + 6);
-      f.set(tt, o + 9);
-      f.set(b, o + 12);
-      f.set(n, o + 15);
+      const ax = P[i],
+        ay = P[i + 1],
+        az = P[i + 2];
+      const e1x = P[j] - ax,
+        e1y = P[j + 1] - ay,
+        e1z = P[j + 2] - az;
+      const e2x = P[k] - ax,
+        e2y = P[k + 1] - ay,
+        e2z = P[k + 2] - az;
+      let nx = e1y * e2z - e1z * e2y,
+        ny = e1z * e2x - e1x * e2z,
+        nz = e1x * e2y - e1y * e2x;
+      const ln = Math.hypot(nx, ny, nz) || 1;
+      nx /= ln;
+      ny /= ln;
+      nz /= ln;
+      const lt = Math.hypot(e1x, e1y, e1z) || 1;
+      const tx = e1x / lt,
+        ty = e1y / lt,
+        tz = e1z / lt;
+      f[o] = ax;
+      f[o + 1] = ay;
+      f[o + 2] = az;
+      f[o + 3] = e1x;
+      f[o + 4] = e1y;
+      f[o + 5] = e1z;
+      f[o + 6] = e2x;
+      f[o + 7] = e2y;
+      f[o + 8] = e2z;
+      f[o + 9] = tx;
+      f[o + 10] = ty;
+      f[o + 11] = tz;
+      f[o + 12] = ny * tz - nz * ty;
+      f[o + 13] = nz * tx - nx * tz;
+      f[o + 14] = nx * ty - ny * tx;
+      f[o + 15] = nx;
+      f[o + 16] = ny;
+      f[o + 17] = nz;
     }
     cache.set(typ, f);
   }
   return cache.get(typ);
+}
+
+// Polohy a normály těla typu na úrovni (jednou pro každý model, typ a úroveň).
+const shapeCache = new WeakMap();
+function bodyShape(model, typ, level) {
+  const cache = perModel(shapeCache, model);
+  const key = typ + level;
+  if (!cache.has(key)) {
+    const position = shapePositions(model, typ, level);
+    const raw = model.meshes.get(`tvar-${typ}-${level}`).attributes.NORMAL.data;
+    const normal = new Float64Array(position.length);
+    for (let i = 0; i < position.length / 3; i++) {
+      const x = snorm(raw[4 * i]),
+        y = snorm(raw[4 * i + 1]),
+        z = snorm(raw[4 * i + 2]);
+      const l = Math.hypot(x, y, z) || 1;
+      normal[3 * i] = x / l;
+      normal[3 * i + 1] = y / l;
+      normal[3 * i + 2] = z / l;
+    }
+    cache.set(key, { position, normal });
+  }
+  return cache.get(key);
 }
 
 /**
@@ -653,12 +703,7 @@ export function composeMh(model, podoba, level, paleta, { atlas = false } = {}) 
       keep = null,
       duplicate = null;
     if (piece.kind === 'telo') {
-      const P = shapePositions(model, podoba.typ, level);
-      const raw = model.meshes.get(`tvar-${podoba.typ}-${level}`).attributes.NORMAL.data;
-      const normal = new Float64Array(P.length);
-      for (let i = 0; i < P.length / 3; i++)
-        normal.set(normalize([snorm(raw[4 * i]), snorm(raw[4 * i + 1]), snorm(raw[4 * i + 2])]), 3 * i);
-      geometry = { position: P, normal };
+      geometry = bodyShape(model, podoba.typ, level);
       uvShift = shifts[`kuze-${typ.pohlavi}-${typ.kuze}`] ?? null;
       keep = hidden;
       if (level === 'L0') duplicate = hairSkin;

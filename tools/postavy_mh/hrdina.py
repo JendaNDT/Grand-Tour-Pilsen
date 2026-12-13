@@ -279,6 +279,45 @@ def prosvitani_pod_bundou(site, pocatky, smery, pod=('telo',) + POD_BUNDOU, za=Z
     return np.isin(prvni, pod_i) & np.isfinite(t_b) & (t_b - t < za)
 
 
+# Husté pravoúhlé průměty pro kontrolu prosvítání (prosvitani_rastrem): 16 vodorovných a 8 šikmých směrů shora.
+SMERY_RASTRU = np.array([[-math.sin(a) * math.cos(s), -math.sin(s), -math.cos(a) * math.cos(s)]
+                         for s, n in ((0.0, 16), (math.radians(30), 8))
+                         for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
+PIXEL_RASTRU = 0.002
+
+
+def prosvitani_rastrem(site, smery=SMERY_RASTRU, pixel=PIXEL_RASTRU, pod=('telo',) + POD_BUNDOU, za=ZA_BUNDOU):
+    """Jako prosvitani_pod_bundou, ale paprsek na každý pixel 2 mm pravoúhlých průmětů ze směrů `smery`.
+
+    Paprsky z kusy.paprsky_zvenku se sbíhají k ose postavy a skvrnu 1 × 4 cm u ramene minuly. Vrací body
+    povrchu (N, 3) v pixelech, kde je první tělo nebo vrstva pod bundou a bunda leží nejvýš `za` za ní.
+    """
+    jmena = sorted(site)
+    A = np.concatenate([site[k][0] for k in jmena])
+    posuny = np.cumsum([0] + [len(site[k][0]) for k in jmena[:-1]])
+    T = np.concatenate([np.asarray(site[k][1], dtype=np.int64) + o for k, o in zip(jmena, posuny)])
+    kus = np.concatenate([np.full(len(site[k][1]), i) for i, k in enumerate(jmena)])
+    pod_i = [i for i, k in enumerate(jmena) if k in pod]
+    Pb, Tb = site['bunda']
+    body = []
+    for d in smery:
+        e1, e2 = kusy_mh.baze_kolma(d)
+        x, y, h = A @ e1, A @ e2, -(A @ d)
+        x0, y0 = x.min() - pixel, y.min() - pixel
+        sirka = int(math.ceil((x.max() - x0) / pixel)) + 2
+        vyska = int(math.ceil((y.max() - y0) / pixel)) + 2
+        H = kusy_mh.vyskova_mapa(x, y, h, T, x0, y0, pixel, sirka, vyska).ravel()
+        idm = kusy_mh.id_mapa(x, y, h, T, x0, y0, pixel, sirka, vyska).ravel()
+        H_b = kusy_mh.vyskova_mapa(Pb @ e1, Pb @ e2, -(Pb @ d), Tb, x0, y0, pixel, sirka, vyska).ravel()
+        prvni = np.where(idm >= 0, kus[np.maximum(idm, 0)], -1)
+        with np.errstate(invalid='ignore'):
+            vadne = np.nonzero(np.isin(prvni, pod_i) & np.isfinite(H_b) & (H - H_b < za))[0]
+        j, i = np.divmod(vadne, sirka)
+        body.append(np.outer(x0 + (i + 0.5) * pixel, e1) + np.outer(y0 + (j + 0.5) * pixel, e2)
+                    - np.outer(H[vadne], d))
+    return np.concatenate(body) if body else np.zeros((0, 3))
+
+
 def posun_pod_bundu(P, P_bunda, troj_bunda, P_telo, troj_telo, bliz=BLIZ_NEZ, posun=POSUN_DOVNITR,
                     dosah=DOSAH_POSUNU):
     """Vrcholy blíž než `bliz` k bundě nebo vně bundy (do `dosah`) posune pod bundu.
@@ -307,6 +346,85 @@ def posun_pod_bundu(P, P_bunda, troj_bunda, P_telo, troj_telo, bliz=BLIZ_NEZ, po
     P[vyber_bliz] = P[vyber_bliz] + dovnitr[vyber_bliz] * np.minimum(posun, np.maximum(0.5 * delka - hloubka,
                                                                                        0.0))[vyber_bliz, None]
     return P, int(vyber_vne.sum() + vyber_bliz.sum())
+
+
+# Body uvnitř trojúhelníků (mřížka po čtvrtinách hran, 15 bodů), které hlídá posun_trojuhelniku_pod_bundu.
+VZORKY_TROJ = kusy_mh.vahy_mrizky(4)
+DOSAH_TROJ = 0.01  # bunda do 1 cm od bodu podél jeho normály
+STROP_TROJ = 0.015  # vrchol se posune nejvýš o 15 mm
+# Tělo pod bundou: stačí 1,5 mm pod povrchem bundy (vidět je jen tam, kde jí prostupuje).
+BLIZ_TELA = 0.001
+POSUN_TELA = 0.0015
+
+
+LIMEC_NAD = 1.50  # výška (m), nad kterou posun_trojuhelniku_pod_bundu nehýbe límcem trička a košile
+PREVRACENI_TROJ = 0.5  # kosinus největšího stočení trojúhelníku posunem pod bundu (60°)
+
+
+def posun_trojuhelniku_pod_bundu(P, troj, P_bunda, troj_bunda, bliz=BLIZ_NEZ, posun=POSUN_DOVNITR, dosah=DOSAH_TROJ,
+                                 kol=6, strop=STROP_TROJ, pevne=None):
+    """Posune pod bundu i vnitřek trojúhelníků, nejen vrcholy (posun_pod_bundu).
+
+    Hrubé tričko L1 mělo vrcholy 2 mm pod bundou, ale mezi nimi prostupovalo záhybem bundy u pravého
+    ramene až o 6 mm (tmavá skvrnka na žluté bundě). Z bodu VZORKY_TROJ každého trojúhelníku se vrhne
+    paprsek podél normály sítě n (síť je otočená lícem ven) od −`dosah` do +`dosah`; zasáhne-li bundu ve
+    výšce h nad bodem (záporná: bod je vně bundy) a h < `bliz`, posunou se vrcholy trojúhelníku o
+    `posun` − h proti n. Směr nebere normálu bundy (lem a podšívka) ani směr k tělu (u lemu vede k ruce).
+    Vrchol bere největší potřebný posun, celkem nejvýš `strop`; `pevne` (bool po vrcholech) se nehýbou a stejně
+    zůstanou vrcholy trojúhelníků, které by se posunem stočily o víc než 60° (PREVRACENI_TROJ).
+    Vrací nové polohy a počet posunutých vrcholů.
+    """
+    P = np.array(P, dtype=np.float64)
+    troj = np.asarray(troj, dtype=np.int64)
+    if not len(troj) or not len(troj_bunda):
+        return P, 0
+    celkem = np.zeros(len(P))
+    pohnute = np.zeros(len(P), dtype=bool)
+    pevne = np.zeros(len(P), dtype=bool) if pevne is None else np.array(pevne, dtype=bool)
+    ktery = np.repeat(np.arange(len(troj)), len(VZORKY_TROJ))
+    A, B, C = P_bunda[troj_bunda[:, 0]], P_bunda[troj_bunda[:, 1]], P_bunda[troj_bunda[:, 2]]
+    for _ in range(kol):
+        N = kusy_mh.normaly_vrcholu(P, troj)
+        body = np.einsum('sk,tkd->tsd', VZORKY_TROJ, P[troj]).reshape(-1, 3)
+        n = np.einsum('sk,tkd->tsd', VZORKY_TROJ, N[troj]).reshape(-1, 3)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
+        _, _, _, d = kusy_mh.nejblizsi_trojuhelniky(body, P_bunda, troj_bunda)
+        blizko = np.nonzero(d < dosah)[0]
+        if not len(blizko):
+            break
+        t, _ = kusy_mh.vrhni_paprsky(body[blizko] - dosah * n[blizko], n[blizko], A, B, C, davka=64)
+        h = t - dosah
+        vadne_b = np.isfinite(t) & (t < 2 * dosah) & (h < bliz)
+        if not vadne_b.any():
+            break
+        vadne = blizko[vadne_b]
+        potreba = posun - h[vadne_b]
+        v = troj[ktery[vadne]].ravel()
+        p3, n3 = np.repeat(potreba, 3), np.repeat(n[vadne], 3, axis=0)
+        poradi = np.lexsort((p3, v))
+        posledni = poradi[np.r_[np.nonzero(v[poradi][1:] != v[poradi][:-1])[0], len(poradi) - 1]]
+        cil = v[posledni]
+        hh = np.minimum(p3[posledni], strop - celkem[cil])
+        for _ in range(8):
+            # trojúhelník, který by se posunem převrátil nebo stočil o víc než PREVRACENI_TROJ (tenký stojáček
+            # límce košile nad límcem bundy), zůstane na místě i s vrcholy
+            hh[pevne[cil]] = 0.0
+            Q = P.copy()
+            Q[cil] -= n3[posledni] * hh[:, None]
+            stara = np.cross(P[troj[:, 1]] - P[troj[:, 0]], P[troj[:, 2]] - P[troj[:, 0]])
+            nova = np.cross(Q[troj[:, 1]] - Q[troj[:, 0]], Q[troj[:, 2]] - Q[troj[:, 0]])
+            skalar = (stara * nova).sum(axis=1)
+            mez = PREVRACENI_TROJ * np.linalg.norm(stara, axis=1) * np.linalg.norm(nova, axis=1)
+            stoceno = skalar < mez
+            if not stoceno.any():
+                break
+            pevne[troj[stoceno].ravel()] = True
+        if hh.max() <= 1e-6:
+            break
+        P = Q
+        celkem[cil] += hh
+        pohnute[cil[hh > 1e-6]] = True
+    return P, int(pohnute.sum())
 
 
 # ------------------------------------------------------------------- druhá fáze ---
@@ -407,6 +525,19 @@ def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print, j
         for k in slozeni:
             if KUSY[k][1] in OTACET:
                 otoceno[k] = otoc_ven(site[k], site['telo'].polohy, site['telo'].troj)
+        # vnitřek trojúhelníků trička, kalhot a těla pod bundu (bunda už je otočená lícem ven); ruce se nehýbou
+        posunuto_troj = {}
+        bunda = site['bunda']
+        for k in ('telo',) + tuple(k for k in slozeni if k in POD_BUNDOU):
+            s = site[k]
+            if k == 'telo':
+                pevne = vaha_ruky(s.W53, jmena) > RUKA_NE_KALHOTY if jmena is not None else None
+                s.polohy, posunuto_troj[k] = posun_trojuhelniku_pod_bundu(
+                    s.polohy, s.troj, bunda.polohy, bunda.troj, bliz=BLIZ_TELA, posun=POSUN_TELA, pevne=pevne)
+            else:
+                # stojáček límce nad límcem bundy zůstane (posunutý dovnitř by se obrátil rubem ven)
+                s.polohy, posunuto_troj[k] = posun_trojuhelniku_pod_bundu(s.polohy, s.troj, bunda.polohy, bunda.troj,
+                                                                          pevne=s.polohy[:, 1] > LIMEC_NAD)
         # vlasové karty L0 jsou průhledné: nezakrývají, ale vidět jsou
         poradi = ['telo'] + list(slozeni)
         casti = [(site[k].polohy, site[k].troj) for k in poradi]
@@ -438,7 +569,8 @@ def sloz_variantu(varianta, telo, topologie, tela_npz, kusy, bpy, vypis=print, j
         pocty = {k: len(s.troj) for k, s in site.items()}
         obleceni = sum(n for k, n in pocty.items() if KUSY.get(k, ('', ''))[1] == 'obleceni')
         zprava[uroven] = {'trojuhelniku': sum(pocty.values()), 'kusy': pocty, 'obleceni': obleceni,
-                          'smazano_neviditelnych': smazano, 'posunuto_pod_bundu': posunuto, 'otoceno': otoceno,
+                          'smazano_neviditelnych': smazano, 'posunuto_pod_bundu': posunuto,
+                          'posunuto_trojuhelniky': posunuto_troj, 'otoceno': otoceno,
                           'telo_pod_latkou': int(pod_latkou.sum())}
         vypis(f'hrdina {varianta} {uroven}: {sum(pocty.values())} trojúhelníků ' + json.dumps(pocty))
     topo0 = topologie['muz', 'L0']

@@ -12,6 +12,7 @@ import { travelBounds } from '../world/travel-bounds.js';
 import { input, pollInput, endFrame } from './input.js';
 import { HOUR_SECONDS } from './clock.js';
 import { latestWaterRipple, waterRipples } from '../world/water-optics.js';
+import { updateCharacterLevels } from '../entities/models.js';
 
 export function stepSimulation(game, dt) {
   const { physics } = game;
@@ -289,6 +290,8 @@ export function updateFrame(game, dt, elapsed) {
     }
     if (pad && allowed(game, 'cameraGesture')) padCamera(input, pad, dt, game.cameraLook.invertY);
     game._updateCamera(dt);
+    // úrovně podrobnosti realistických postav podle vzdálenosti od kamery (E144)
+    updateCharacterLevels(game.peds.peds, game.player.mesh, game.camera.position);
     game.chunks.heritage.updateTime(game.hour, dt);
     game.particles.update(dt, game.vehicles.cars, game.focus, QUALITY.waterDetail);
     game.skidMarks?.update(game.vehicles.cars, game.focus, game.time, game.weather.snow, QUALITY.shadowCascades > 0);

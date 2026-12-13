@@ -25,6 +25,8 @@ const eightBall = opponent || args.includes('--eight-ball');
 const pool = eightBall || args.includes('--pool-practice');
 const pizza = args.includes('--pizza');
 const cameraScenario = args.find((arg) => arg.startsWith('--camera='))?.slice('--camera='.length);
+// --dav: hrdina stojí na náměstí Republiky a před ním stojí chodci předvolby 3–95 m daleko (E144).
+const crowd = args.includes('--dav');
 const cameraCases = {
   'foot-behind': { name: 'foot', mode: 'foot', cameraView: 'behind' },
   'foot-overhead': { name: 'foot', mode: 'foot', cameraView: 'overhead' },
@@ -33,6 +35,7 @@ const cameraCases = {
 };
 if (cameraScenario !== undefined && !Object.hasOwn(cameraCases, cameraScenario))
   throw new Error('Zadej --camera=foot-behind, foot-overhead, car-behind nebo car-overhead.');
+if (crowd && cameraScenario !== 'foot-behind') throw new Error('Dav měř s --camera=foot-behind.');
 if (cameraScenario && (pizza || pool || cabin || rush || release || centerFlight || args.includes('--pilot')))
   throw new Error('Pohled kamery měř samostatně.');
 const work = Boolean(cameraScenario) || pizza || pool || cabin || rush || args.includes('--work');
@@ -53,6 +56,8 @@ const workFlags = args.includes('--paced') ? [] : ['--disable-gpu-vsync', '--dis
 if (args.includes('--software-webgpu')) workFlags.push(...webgpuFlags);
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+  // --headed: viditelné okno (pod xvfb-run); softwarové WebGPU v cloudu bez okna nenastartuje
+  headless: !args.includes('--headed'),
   // Plná verze Chromia může používat skutečný GPU i bez viditelného okna.
   ...(work && { channel: 'chromium', args: workFlags }),
 });
@@ -120,7 +125,7 @@ try {
       await page.getByRole('button', { name: 'Hrát', exact: true }).click();
       const allocationSample = allocations ? await recordFrameAllocations(page) : null;
       report[name] = await page.evaluate(
-        async ({ mode, pilot, site, work, pilotTrip, eightBall, opponent, cameraView }) => {
+        async ({ mode, pilot, site, work, pilotTrip, eightBall, opponent, cameraView, crowd, quality }) => {
           const game = window.__game,
             world = game.world;
           if (mode === 'pizza') {
@@ -157,6 +162,30 @@ try {
             );
             const p = world.edgePoint(edge, 58, 0, {});
             game.player.place(p.x - p.tz * 10, p.z + p.tx * 10);
+          } else if (mode === 'foot' && crowd) {
+            window.__freeze(true);
+            const peds = game.peds;
+            peds.timer = Infinity;
+            while (peds.peds.length) peds.remove(0);
+            const [x0, z0] = [-42, 52];
+            game.player.place(x0, z0);
+            game.player.yaw = game.camYaw = Math.PI;
+            // stejný počet jako QUALITY.peds v src/game/graphics-quality.js
+            const count = { ultra: 32, high: 32, medium: 20, low: 10 }[quality] ?? 32;
+            for (let i = 0; i < count; i++) {
+              const d = 3 + (92 * i) / Math.max(1, count - 1);
+              let x = x0,
+                z = z0 - d;
+              for (let k = 0; k < 12; k++) {
+                const side = ((((i + k) % 5) - 2) * (0.9 + d * 0.12) * (1 + k)) / 2;
+                x = x0 + side;
+                if (world.buildingAt(x, z) < 0) break;
+              }
+              const ped = peds.spawnAt(x, z, (i % 7) * 0.4);
+              // stojí a přešlapuje; bez hrany ani výletu nikam nejde
+              ped.state = 'walk';
+              ped.timer = 0;
+            }
           } else if (mode === 'foot') {
             game.player.yaw = game.camYaw = Math.PI;
           } else if (mode === 'car') {
@@ -236,7 +265,13 @@ try {
           const pedal = game.driver ? 0.38 : 0.27;
           window.__setInput(
             0,
-            mode === 'traffic' || mode === 'cabin' || mode === 'pool' ? 0 : mode === 'car' ? (pilot ? pedal : 0.55) : 1,
+            mode === 'traffic' || mode === 'cabin' || mode === 'pool' || crowd
+              ? 0
+              : mode === 'car'
+                ? pilot
+                  ? pedal
+                  : 0.55
+                : 1,
           );
           const physicsTimes = [];
           const obstacleSearch = { calls: 0, candidates: 0, ms: 0 };
@@ -275,6 +310,7 @@ try {
           if (window.__beginFrameAllocationSample) await window.__beginFrameAllocationSample();
           let previous = await new Promise(requestAnimationFrame);
           if (work) window.__perf.reset();
+          const lodBefore = crowd && game.characterLod ? { ...game.characterLod.stats } : null;
           const until = previous + 10_000;
           while (previous < until) {
             const now = await new Promise(requestAnimationFrame);
@@ -335,6 +371,17 @@ try {
             framesOver50Ms: frames.filter((value) => value > 50).length,
             ...(work && { measurement }),
             ...(mode === 'traffic' && { peakCars, peakDriven, obstacleSearch }),
+            ...(crowd && {
+              peds: game.peds.peds.length,
+              characterLod: game.characterLod && {
+                ...game.characterLod.stats,
+                msPerFrame:
+                  (game.characterLod.stats.totalMs - lodBefore.totalMs) /
+                  Math.max(1, game.characterLod.stats.frames - lodBefore.frames),
+                install: game.characterLod.install,
+                geometryBytes: game.characterLod.geometryBytes(),
+              },
+            }),
             ...(physicsTimes.length > 0 && {
               physicsSteps: physicsTimes.length,
               physicsP95Ms: physicsTimes[Math.ceil(physicsTimes.length * 0.95) - 1],
@@ -343,7 +390,18 @@ try {
           if (window.__endFrameAllocationSample) await window.__endFrameAllocationSample();
           return result;
         },
-        { mode, pilot, site, work, eightBall, opponent, pilotTrip: cabinTrip, cameraView },
+        {
+          mode,
+          pilot,
+          site,
+          work,
+          eightBall,
+          opponent,
+          pilotTrip: cabinTrip,
+          cameraView,
+          crowd,
+          quality: report.quality ?? 'high',
+        },
       );
       if (allocationSample) report[name].memory = await allocationSample();
       if (work) report[name].budgets = frameBudgets(report[name].measurement, report.work.durationMs / 1000);
@@ -363,21 +421,23 @@ try {
             : 'data-raw/e60/jizda.json';
     const output =
       args.find((arg) => arg.startsWith('--output='))?.slice('--output='.length) ??
-      (cameraScenario
-        ? `data-raw/e115/${cameraScenario}.json`
-        : pizza
-          ? 'data-raw/e68/vykon.json'
-          : opponent
-            ? 'data-raw/e65/vykon.json'
-            : eightBall
-              ? 'data-raw/e64/vykon.json'
-              : pool
-                ? 'data-raw/e63/vykon.json'
-                : cabin
-                  ? cabinOutput
-                  : rush
-                    ? 'data-raw/e20/vykon-spicka.json'
-                    : 'data-raw/e13/measure-work.json');
+      (crowd
+        ? `data-raw/e144/dav-${report.quality}.json`
+        : cameraScenario
+          ? `data-raw/e115/${cameraScenario}.json`
+          : pizza
+            ? 'data-raw/e68/vykon.json'
+            : opponent
+              ? 'data-raw/e65/vykon.json'
+              : eightBall
+                ? 'data-raw/e64/vykon.json'
+                : pool
+                  ? 'data-raw/e63/vykon.json'
+                  : cabin
+                    ? cabinOutput
+                    : rush
+                      ? 'data-raw/e20/vykon-spicka.json'
+                      : 'data-raw/e13/measure-work.json');
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, json);
   }

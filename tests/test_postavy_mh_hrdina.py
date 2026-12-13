@@ -202,6 +202,38 @@ class ProsvitaniPodBundou(unittest.TestCase):
         site['tricko'] = (P2, troj)
         self.assertFalse(hrdina.prosvitani_pod_bundou(site, pocatky, smery).any())
 
+    def test_triko_mezi_vrcholy_skrz_zahyb_bundy(self):
+        """Skvrnka u ramene (krok 10): hrubé tričko má vrcholy pod bundou, ale mezi nimi prostupuje záhybem."""
+        def mrizka(x0, x1, y0, y1, nx, ny, z):
+            xs, ys = np.linspace(x0, x1, nx), np.linspace(y0, y1, ny)
+            P = np.array([[x, y, z(x)] for y in ys for x in xs])
+            troj = []
+            for j in range(ny - 1):
+                for i in range(nx - 1):
+                    a = j * nx + i
+                    troj += [[a, a + 1, a + nx + 1], [a, a + nx + 1, a + nx]]
+            return P, np.array(troj)
+        # bunda lícem k +z se zářezem 6 mm u x = 0, tričko jeden obdélník 3 mm pod bundou, tělo v z = 0
+        bunda = mrizka(-0.2, 0.2, 0.0, 0.1, 41, 11, lambda x: 0.1 - 0.006 * max(0.0, 1 - abs(x) / 0.05))
+        tricko = mrizka(-0.15, 0.15, 0.02, 0.08, 2, 2, lambda x: 0.097)
+        telo = mrizka(-0.3, 0.3, -0.05, 0.15, 7, 3, lambda x: 0.0)
+        zepredu = np.array([[0.0, 0.0, -1.0]])
+        site = {'telo': telo, 'tricko': tricko, 'bunda': bunda}
+        self.assertGreater(len(hrdina.prosvitani_rastrem(site, zepredu)), 100)
+        P_v, n_v = hrdina.posun_pod_bundu(tricko[0], *bunda, *telo)
+        self.assertEqual(n_v, 0)  # vrcholy jsou dost hluboko, posun vrcholů nepomůže
+        P, n = hrdina.posun_trojuhelniku_pod_bundu(tricko[0], tricko[1], *bunda)
+        self.assertEqual(n, 4)
+        self.assertTrue(np.allclose(P[:, :2], tricko[0][:, :2]))  # posun jen podél normály trička
+        self.assertLess(P[:, 2].max(), 0.094 - 0.0019)
+        site['tricko'] = (P, tricko[1])
+        self.assertEqual(len(hrdina.prosvitani_rastrem(site, zepredu)), 0)
+        # pevné vrcholy se nehýbou; tričko daleko pod bundou zůstane
+        P2, n2 = hrdina.posun_trojuhelniku_pod_bundu(tricko[0], tricko[1], *bunda, pevne=np.ones(4, dtype=bool))
+        self.assertEqual(n2, 0)
+        hluboko = (tricko[0] - [0.0, 0.0, 0.05], tricko[1])
+        self.assertEqual(hrdina.posun_trojuhelniku_pod_bundu(*hluboko, *bunda)[1], 0)
+
     def test_telo_skrz_bundu(self):
         pocatky, smery, y = self.paprsky()
         site = self.scena(0.12)
@@ -306,6 +338,21 @@ class HrdinaZDat(unittest.TestCase):
                 vadne = hrdina.prosvitani_pod_bundou(site, pocatky, smery)
                 with self.subTest(varianta=varianta, uroven=uroven):
                     self.assertEqual(int(vadne.sum()), 0)
+
+    def test_okoli_ramen_bez_prosvitani(self):
+        """Krok 10: tmavá skvrnka na pravé straně bundy u ramene (L1) byla tričko prostupující záhybem bundy
+        mezi vrcholy (1 × 4 cm, až 6 mm nad bundou) a kůže ramen o 2 mm nad bundou. Husté průměty po 2 mm
+        z 24 směrů v okolí ramen (|x| 9–30 cm, výška 1,25–1,50 m) nesmí trefit tričko, košili ani tělo
+        pod bundou. Paprsky paprsky_zvenku se sbíhají k ose a skvrnu minuly."""
+        for varianta in hrdina.VARIANTY:
+            d = npz.nacti_npz(self.a / f'hrdina-{varianta}.npz')
+            for uroven in ('L0', 'L1'):
+                site = {k: (d[f'{uroven}_{k}_polohy'], d[f'{uroven}_{k}_troj'].astype(np.int64))
+                        for k in ('telo',) + hrdina.SLOZENI[varianta]}
+                b = hrdina.prosvitani_rastrem(site)
+                ramena = (np.abs(b[:, 0]) >= 0.09) & (np.abs(b[:, 0]) <= 0.30) & (b[:, 1] >= 1.25) & (b[:, 1] <= 1.50)
+                with self.subTest(varianta=varianta, uroven=uroven):
+                    self.assertEqual(int(ramena.sum()), 0, b[ramena][:5].round(3).tolist())
 
     def test_stropy(self):
         for varianta in hrdina.VARIANTY:
