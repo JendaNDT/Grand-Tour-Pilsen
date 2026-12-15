@@ -3,13 +3,19 @@
 Spouští se interpretem Pythonu s modulem bpy 5.3.0 (pip install bpy==5.3.0), vždy s volbou -I:
 
     python -I tools/blender/postavy_rb.py --zprava [--cil data-raw/postavy-rb]
+    python -I tools/blender/postavy_rb.py --site [--cil data-raw/postavy-rb] [--jen policista1]
 
 Skript dělá jen to, co bez Blenderu nejde: načte FBX (soubory nejdřív ověří proti sha256
-z `tools/postavy-rb.json`) a zjednoduší sítě. Všechno ostatní (přepózování, kostra, váhy, textury)
+z `tools/postavy-rb.json`) a zjednoduší sítě. Všechno ostatní (přepózování, kostra, váhy dílů, textury)
 počítá čistý Python v `tools/postavy_rb/`.
 
 - `--zprava` zapíše do `<cil>/zprava-podklady.json` pro každou postavu sítě, počty trojúhelníků
   a vrcholů, materiály s počtem trojúhelníků a obalem, kosti a výšku (krok 1).
+- `--site` zapíše pro každou postavu `<cil>/mezi/bpy-<klíč>.npz` (krok 2): kosti (jména, rodiče
+  a hlavy v klidové póze), plnou síť `H_` a úrovně `L0_`, `L1_` a `L2_` zjednodušené Decimate COLLAPSE
+  (se symetrií podle osy x) na nejvýš `STROPY` trojúhelníků. Každá síť má polohy vrcholů, trojúhelníky,
+  UV rohů, materiál trojúhelníku a váhy kostí vrcholu. Souřadnice jsou světové souřadnice Blenderu
+  (z nahoru, postava hledí k −y) v metrech. Pole `vstup` nese otisk FBX, tohoto skriptu a parametrů.
 """
 
 import argparse
@@ -23,11 +29,22 @@ import numpy as np
 # python -I nepřidá složku skriptu do cesty modulů; balíčky leží v tools/.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from postavy_mh import npz  # noqa: E402
 from postavy_rb import stahni  # noqa: E402
 
 VERZE_BLENDERU = (5, 3, 0)
 KOREN = Path(__file__).resolve().parents[2]
 CIL = KOREN / 'data-raw' / 'postavy-rb'
+SKRIPT = Path(__file__).resolve()
+STROPY = {'L0': 5000, 'L1': 2400, 'L2': 1000}
+SYMETRIE = True
+MAX_POKUSU = 24
+
+
+def parametry():
+    """Parametry, které určují výsledek Blenderu, jako text JSON (pole `parametry` a otisk vstupů)."""
+    return json.dumps({'bpy': list(bpy.app.version[:3]), 'stropy': STROPY, 'symetrie': SYMETRIE,
+                       'max_pokusu': MAX_POKUSU}, sort_keys=True)
 
 
 def over_verzi():
@@ -102,19 +119,129 @@ def zprava(manifest, zdroje, cil):
                                                encoding='utf-8')
 
 
+# ---------------------------------------------------------------------------------- sítě (krok 2) ---
+
+def precti(ob, kosti):
+    """Vyhodnocená síť objektu ve světových souřadnicích jako pole numpy.
+
+    Vrátí slovník: polohy (N, 3), troj (T, 3), uv (T, 3, 2) souřadnice UV rohů, material (T,) a vahy
+    (N, len(kosti)) podle skupin vrcholů se jmény kostí. Mnohoúhelníky se rozdělí vějířem.
+    """
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(dg)
+    me = ev.to_mesh(preserve_all_data_layers=True, depsgraph=dg)
+    try:
+        P = np.empty(len(me.vertices) * 3, dtype=np.float64)
+        me.vertices.foreach_get('co', P)
+        rohy = np.empty(len(me.loops), dtype=np.int64)
+        me.loops.foreach_get('vertex_index', rohy)
+        zacatky = np.empty(len(me.polygons), dtype=np.int64)
+        pocty = np.empty(len(me.polygons), dtype=np.int64)
+        me.polygons.foreach_get('loop_start', zacatky)
+        me.polygons.foreach_get('loop_total', pocty)
+        material = np.empty(len(me.polygons), dtype=np.int64)
+        me.polygons.foreach_get('material_index', material)
+        uv = np.empty(len(me.loops) * 2, dtype=np.float64)
+        me.uv_layers[0].uv.foreach_get('vector', uv)
+        uv = uv.reshape(-1, 2)
+        skupiny = [kosti.index(g.name) for g in ob.vertex_groups]
+        W = np.zeros((len(me.vertices), len(kosti)))
+        for v in me.vertices:
+            for g in v.groups:
+                W[v.index, skupiny[g.group]] += g.weight
+    finally:
+        ev.to_mesh_clear()
+    M = np.array(ob.matrix_world, dtype=np.float64)
+    P = P.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+    navic = np.maximum(pocty - 2, 0)
+    stena = np.repeat(np.arange(len(zacatky)), navic)
+    k = np.arange(len(stena)) - np.repeat(np.cumsum(navic) - navic, navic) + 1
+    smycky = np.stack([zacatky[stena], zacatky[stena] + k, zacatky[stena] + k + 1], axis=1)
+    return {'polohy': P, 'troj': rohy[smycky], 'uv': uv[smycky], 'material': material[stena], 'vahy': W}
+
+
+def zjednodus(ob, kosti, cil):
+    """Decimate COLLAPSE na co nejvíc trojúhelníků, ale nejvýš cil (opakovaným nastavením poměru)."""
+    m = ob.modifiers.new('zjednoduseni', 'DECIMATE')
+    m.decimate_type = 'COLLAPSE'
+    m.use_collapse_triangulate = True
+    m.use_symmetry = SYMETRIE
+    m.symmetry_axis = 'X'
+    try:
+        m.ratio = 1.0
+        pomer = cil / len(precti(ob, kosti)['troj'])
+        nejlepsi = None
+        for _ in range(MAX_POKUSU):
+            m.ratio = float(min(max(pomer, 1e-5), 1.0))
+            vysledek = precti(ob, kosti)
+            n = len(vysledek['troj'])
+            if n <= cil and (nejlepsi is None or n > len(nejlepsi['troj'])):
+                nejlepsi = vysledek
+            if cil * 0.985 <= n <= cil:
+                break
+            pomer *= cil / max(n, 1) * (0.997 if n > cil else 1.0)
+        if nejlepsi is None:
+            raise SystemExit(f'{ob.name}: nepodařilo se zjednodušit na {cil} trojúhelníků.')
+        return nejlepsi
+    finally:
+        ob.modifiers.remove(m)
+
+
+def site_postavy(manifest, zdroje, klic):
+    """Pole pro bpy-<klíč>.npz: kosti, plná síť a tři zjednodušené úrovně."""
+    armatura, site = nacti_postavu(manifest, zdroje, klic)
+    if len(site) != 1:
+        raise SystemExit(f'{klic}: čekám jednu síť, mám {len(site)}.')
+    ob = site[0]
+    # Síť se čte v klidové póze kostry: modifikátor kostry se odebere, skupiny vrcholů zůstanou.
+    for m in list(ob.modifiers):
+        ob.modifiers.remove(m)
+    kosti = [b.name for b in armatura.data.bones]
+    if sorted(g.name for g in ob.vertex_groups) != sorted(kosti):
+        raise SystemExit(f'{klic}: skupiny vrcholů neodpovídají kostem.')
+    M = np.array(armatura.matrix_world, dtype=np.float64)
+    hlavy = np.array([M[:3, :3] @ np.array(b.head_local) + M[:3, 3] for b in armatura.data.bones])
+    rodic = np.array([kosti.index(b.parent.name) if b.parent else -1 for b in armatura.data.bones])
+    fbx = stahni.cil_souboru(zdroje, manifest['postavy'][klic]['soubory'][0]['cesta'])
+    pole = {'kosti': np.array(kosti), 'rodic': rodic.astype(np.int32), 'hlavy': hlavy,
+            'materialy': np.array([s.name for s in ob.data.materials]),
+            'parametry': np.array(parametry()),
+            'vstup': np.array(npz.otisk_blenderu([fbx], SKRIPT, klic, parametry()))}
+    urovne = {'H': precti(ob, kosti)}
+    for uroven, strop in sorted(STROPY.items()):
+        urovne[uroven] = zjednodus(ob, kosti, strop)
+    for uroven, s in urovne.items():
+        for jmeno, hodnota in s.items():
+            pole[f'{uroven}_{jmeno}'] = hodnota.astype(np.int32) if jmeno in ('troj', 'material') else hodnota
+    print(klic, ', '.join(f'{u} {len(s["troj"])}' for u, s in urovne.items()), 'trojúhelníků')
+    return pole
+
+
+def site(manifest, zdroje, cil, jen=None):
+    for klic in sorted(manifest['postavy']):
+        if jen is None or klic == jen:
+            npz.uloz_npz(cil / 'mezi' / f'bpy-{klic}.npz', site_postavy(manifest, zdroje, klic))
+
+
 def main(argv=None):
     over_verzi()
     parser = argparse.ArgumentParser(description='Postavy Rocketbox v Blenderu (E145).')
     parser.add_argument('--zprava', action='store_true', help='zpráva o podkladech (krok 1)')
+    parser.add_argument('--site', action='store_true', help='plné a zjednodušené sítě s vahami (krok 2)')
+    parser.add_argument('--jen', help='jen jedna postava podle klíče v manifestu')
     parser.add_argument('--manifest', type=Path, default=stahni.MANIFEST)
     parser.add_argument('--cil', type=Path, default=CIL)
     args = parser.parse_args(argv)
     manifest = stahni.nacti_manifest(args.manifest)
     zdroje = args.cil / 'zdroje'
+    if args.jen is not None and args.jen not in manifest['postavy']:
+        parser.error(f'Postava {args.jen} v manifestu není.')
     if args.zprava:
         zprava(manifest, zdroje, args.cil)
-    else:
-        parser.error('Zadej režim, například --zprava.')
+    if args.site:
+        site(manifest, zdroje, args.cil, args.jen)
+    if not (args.zprava or args.site):
+        parser.error('Zadej režim --zprava nebo --site.')
 
 
 if __name__ == '__main__':

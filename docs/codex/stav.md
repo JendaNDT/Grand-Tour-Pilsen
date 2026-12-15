@@ -8,7 +8,7 @@ náhledů autorem.
 | krok | stav |
 | --- | --- |
 | 1. Podklady | hotovo |
-| 2. Převod v Blenderu | zbývá |
+| 2. Převod v Blenderu | hotovo |
 | 3. Úpravy textur | zbývá |
 | 4. Pošťák | zbývá |
 | 5. Náhledy pro autora (pak čekat) | zbývá |
@@ -32,7 +32,7 @@ náhledů autorem.
 ### Zpráva o podkladech (Blender 5.3.0)
 
 Všechny postavy mají kostru Bip01 s 80 kostmi (včetně mimiky a prstů), jednu síť a jednu vrstvu UV.
-Postava stojí v póze T.
+Postava stojí v póze A (paže asi 45° pod vodorovnou). Muži sdílejí jednu kostru, ženy druhou.
 
 | klíč | základ | trojúhelníky | materiály (trojúhelníky) | výška sítě |
 | --- | --- | --- | --- | --- |
@@ -50,12 +50,36 @@ Postava stojí v póze T.
 Barevné textury těla a hlavy mají 2048 × 2048 (TGA). Výstroj, přilby, čepice a nářadí mají
 vlastní textury.
 
+## Krok 2: převod
+
+- `tools/blender/postavy_rb.py --site`: načte FBX, odebere modifikátor kostry (síť v klidové póze
+  Bip01), zapíše plnou síť `H` a úrovně L0/L1/L2 z Decimate COLLAPSE se symetrií podle x
+  do `data-raw/postavy-rb/mezi/bpy-<klíč>.npz` (polohy, trojúhelníky, UV rohů, materiál, váhy 80 kostí).
+  Blender interpoluje váhy při zjednodušení. Deset postav za 18 s.
+- `tools/postavy_rb/prevod.py`: osy Blenderu na osy hry, přepózování z A-pózy LBS vahami Bip01
+  se stejnými cíli jako E144 (`telo.Poza`), výška z postavy (ořez 1,60–1,90 m), počátek mezi kotníky,
+  sloučení vah do 11 dílů a kvantizace (4 vlivy, součet 255), kostra pro `character-skeleton.js`
+  a kvádry dílů z L0. Volné vrcholy bez trojúhelníku (u dvou dělníků 5) vynechá. Prsty drží
+  pokrčení z podkladu. Výstup `prevod-<klíč>.npz` a `prevod-zprava.json`.
+- Body kostry: pánev = hlava `Pelvis`, pas = `Spine`, krk = `Neck`, oči = `LEye`/`REye`, temeno =
+  nejvyšší vrchol materiálu hlavy (bez přileb a samostatných čepic, u řidiče i s čepicí).
+- Výsledek: výška se změní o 2–3 mm (narovnání nohou), kotník přesně 1 cm vně pod kyčlí,
+  předloktí se kvůli dlani pootočí jen o 3,2° (muži) a 3,6° (ženy), kostra je souměrná.
+- Odchylka úrovní od plné sítě (95. percentil): L0 0,6–2,0 mm, L1 2,5–4,9 mm, L2 6,5–11,3 mm.
+  Největší odchylky (do 46 mm na L2) jsou na prstech a nářadí.
+- Textury jsou RGB bez alfy, vlasy jsou plná geometrie: alfa test není potřeba na žádné úrovni.
+- Testy `tests/test_postavy_rb_prevod.py` (12): díly kostí včetně mimiky, cíle pózy na umělé
+  kostře, ořez výšky, vyrovnání, volné vrcholy, odmítnutí starého výsledku Blenderu, celý převod
+  umělé postavy, kritéria zadání na uložených výsledcích všech 10 postav a dvojí převod s Blenderem
+  se shodnými bajty.
+
 ## Odchylky od zadání
 
 - **Úrovně jen z plné sítě.** FBX v `Export/` obsahují jen síť `hipoly` (7 816–12 445 trojúhelníků).
   Sítě `midpoly`, `lowpoly` a `ultralowpoly` jsou jen ve zdrojích 3ds Max (`.max`), které Blender
   nepřečte. Všechny tři úrovně proto vzniknou zjednodušením (Decimate) z `hipoly` se zachováním
-  švů UV. Odchylka tvaru se změří v kroku 2.
+  švů UV. Odchylka tvaru je v části Krok 2.
+- **Zbraň mimo pouzdro** v podkladech není, nic se nevynechává.
 - **Pistole** není samostatná síť, ale materiál ve stejné síti. U všech tří postav policie je
   v pouzdře u boku (výška 0,7–1,1 m), takže zůstane. Její textura se nestahuje, dostane jednolitou
   tmavou barvu.
@@ -71,8 +95,8 @@ vlastní textury.
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13, Pillow 12.3.0, numpy 2.5.5).
   Testy s Blenderem: `BLENDER_PYTHON=/home/user/venv-e145/bin/python`.
 
-## Poslední testy (krok 1)
+## Poslední testy (krok 2)
 
-- `npm test`: 1 030 testů v pořádku. `npm run build`, `npm run lint` a `npm run format:check` v pořádku.
-- `npm run test:python` s `BLENDER_PYTHON`: 299 testů v pořádku, 34 přeskočených (chybějící data
-  nebo program `blender`). Nové `tests/test_postavy_rb_zdroje.py`: 17 testů v pořádku.
+- `npm test`: 1 030 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm run test:python` s `BLENDER_PYTHON`: 311 v pořádku, 34 přeskočených (chybějící data
+  nebo program `blender`).
