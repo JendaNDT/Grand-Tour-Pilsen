@@ -41,10 +41,12 @@ sys.path.insert(0, str(KOREN / 'tools'))
 
 from postavy_mh import npz  # noqa: E402
 from postavy_mh import telo as tela  # noqa: E402
+from postavy_rb import ostrovy  # noqa: E402
 from postavy_rb import stahni  # noqa: E402
 
 CIL = KOREN / 'data-raw' / 'postavy-rb'
 BLENDER_SKRIPT = KOREN / 'tools' / 'blender' / 'postavy_rb.py'
+UPRAVY = KOREN / 'tools' / 'postavy_rb' / 'upravy.json'
 VERZE_ZPRAVY = 'rb-prevod-1'
 UROVNE = ('L0', 'L1', 'L2')
 STROPY = {'L0': 5000, 'L1': 2400, 'L2': 1000}
@@ -248,13 +250,21 @@ def bez_volnych(polohy, troj, vahy):
     return polohy[pouzite], novy[troj], vahy[pouzite]
 
 
-def nacti_bpy(cesta, manifest, zdroje, klic, skript=BLENDER_SKRIPT):
-    """Načte bpy-<klíč>.npz a ověří, že vznikl z aktuálního FBX, skriptu Blenderu a parametrů."""
+def text_pravidel(klic, upravy=UPRAVY):
+    """Pravidla vynechání postavy jako text (stejně jako je zapisuje Blender do otisku)."""
+    pravidla = json.loads(Path(upravy).read_text(encoding='utf-8'))['vynechat'].get(klic, [])
+    return json.dumps(pravidla, ensure_ascii=False, sort_keys=True)
+
+
+def nacti_bpy(cesta, manifest, zdroje, klic, skript=BLENDER_SKRIPT, upravy=UPRAVY):
+    """Načte bpy-<klíč>.npz a ověří, že vznikl z aktuálního FBX, pravidel vynechání, skriptu Blenderu
+    a parametrů."""
     if not Path(cesta).is_file():
         raise ChybaPrevodu(f'Chybí {cesta}: spusť převod s --bpy-python.')
     z = npz.nacti_npz(cesta)
     fbx = stahni.cil_souboru(zdroje, manifest['postavy'][klic]['soubory'][0]['cesta'])
-    ocekavany = npz.otisk_blenderu([fbx], skript, klic, str(z['parametry']))
+    ocekavany = npz.otisk_blenderu([fbx, Path(ostrovy.__file__)], skript,
+                                   klic + '\n' + text_pravidel(klic, upravy), str(z['parametry']))
     if str(z['vstup']) != ocekavany:
         raise ChybaPrevodu(f'{cesta} je ze starších vstupů nebo jiného skriptu Blenderu: spusť s --bpy-python.')
     return z
@@ -353,7 +363,7 @@ def preved_postavu(z, pohlavi, materialy_capek=CAPKY):
     pole.update({'kostra_jmena': np.array(jmena_kostry), 'kostra': np.array([kostra[j] for j in jmena_kostry]),
                  'dily_stred': stred, 'dily_rozmer': rozmer, 'dily_faktor': faktor, 'dlan_normala': dlan_normala,
                  'meritko': np.array(meritko), 'posun': posun, 'R': R, 't': t,
-                 'materialy': np.array(jmena_materialu)})
+                 'materialy': np.array(jmena_materialu), 'textury': z['textury']})
     vyska = float(H['polohy'][:, 1].max())
     zprava = {
         'vyska_puvodni': round(vyska_puvodni, 4), 'vyska': round(vyska, 4), 'meritko': round(meritko, 6),

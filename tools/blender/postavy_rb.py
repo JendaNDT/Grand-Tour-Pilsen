@@ -12,10 +12,13 @@ počítá čistý Python v `tools/postavy_rb/`.
 - `--zprava` zapíše do `<cil>/zprava-podklady.json` pro každou postavu sítě, počty trojúhelníků
   a vrcholů, materiály s počtem trojúhelníků a obalem, kosti a výšku (krok 1).
 - `--site` zapíše pro každou postavu `<cil>/mezi/bpy-<klíč>.npz` (krok 2): kosti (jména, rodiče
-  a hlavy v klidové póze), plnou síť `H_` a úrovně `L0_`, `L1_` a `L2_` zjednodušené Decimate COLLAPSE
-  (se symetrií podle osy x) na nejvýš `STROPY` trojúhelníků. Každá síť má polohy vrcholů, trojúhelníky,
-  UV rohů, materiál trojúhelníku a váhy kostí vrcholu. Souřadnice jsou světové souřadnice Blenderu
-  (z nahoru, postava hledí k −y) v metrech. Pole `vstup` nese otisk FBX, tohoto skriptu a parametrů.
+  a hlavy v klidové póze), materiály a jejich barevné textury, plnou síť `H_` a úrovně `L0_`, `L1_`
+  a `L2_` zjednodušené Decimate COLLAPSE (se symetrií podle osy x) na nejvýš `STROPY` trojúhelníků.
+  Před zjednodušením odstraní části podle pravidel `vynechat` z `tools/postavy_rb/upravy.json`
+  (čepice řidičů, výložky) a zacelí díry, které tím vzniknou; pole `okraje` nese počet okrajových hran
+  před a po. Každá síť má polohy vrcholů, trojúhelníky, UV rohů, materiál trojúhelníku a váhy kostí
+  vrcholu. Souřadnice jsou světové souřadnice Blenderu (z nahoru, postava hledí k −y)
+  v metrech. Pole `vstup` nese otisk FBX, `ostrovy.py`, pravidel vynechání, tohoto skriptu a parametrů.
 """
 
 import argparse
@@ -24,18 +27,22 @@ import sys
 from pathlib import Path
 
 import bpy
+import bmesh  # noqa: I100 (modul bmesh je dostupný až po importu bpy)
 import numpy as np
 
 # python -I nepřidá složku skriptu do cesty modulů; balíčky leží v tools/.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from postavy_mh import npz  # noqa: E402
+from postavy_rb import ostrovy  # noqa: E402
 from postavy_rb import stahni  # noqa: E402
 
 VERZE_BLENDERU = (5, 3, 0)
 KOREN = Path(__file__).resolve().parents[2]
 CIL = KOREN / 'data-raw' / 'postavy-rb'
 SKRIPT = Path(__file__).resolve()
+UPRAVY = KOREN / 'tools' / 'postavy_rb' / 'upravy.json'
+OSTROVY = KOREN / 'tools' / 'postavy_rb' / 'ostrovy.py'
 STROPY = {'L0': 5000, 'L1': 2400, 'L2': 1000}
 SYMETRIE = True
 MAX_POKUSU = 24
@@ -157,7 +164,64 @@ def precti(ob, kosti):
     stena = np.repeat(np.arange(len(zacatky)), navic)
     k = np.arange(len(stena)) - np.repeat(np.cumsum(navic) - navic, navic) + 1
     smycky = np.stack([zacatky[stena], zacatky[stena] + k, zacatky[stena] + k + 1], axis=1)
-    return {'polohy': P, 'troj': rohy[smycky], 'uv': uv[smycky], 'material': material[stena], 'vahy': W}
+    return {'polohy': P, 'troj': rohy[smycky], 'uv': uv[smycky], 'material': material[stena], 'vahy': W,
+            'stena': stena}
+
+
+def pravidla_vynechani(klic, cesta=UPRAVY):
+    """Pravidla vynechání postavy z upravy.json a jejich text pro otisk vstupů."""
+    pravidla = json.loads(Path(cesta).read_text(encoding='utf-8'))['vynechat'].get(klic, [])
+    return pravidla, json.dumps(pravidla, ensure_ascii=False, sort_keys=True)
+
+
+def pocet_okraju(bm):
+    return sum(1 for e in bm.edges if e.is_boundary)
+
+
+def vynechej(ob, kosti, pravidla):
+    """Odstraní stěny podle pravidel (ostrovy.maska_vynechani) a zacelí díry, které tím vzniknou
+    (výložka byla do švu ramene všitá, po jejím odstranění zůstane v košili otvor). Nová stěna převezme
+    UV a materiál okolí. Vrátí (odstraněné trojúhelníky, zacelené díry, okrajové hrany před a po)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    okraje_pred = pocet_okraju(bm)
+    if not pravidla:
+        bm.free()
+        return 0, 0, okraje_pred, okraje_pred
+    s = precti(ob, kosti)
+    maska = ostrovy.maska_vynechani(pravidla, [m.name for m in ob.data.materials], s['troj'], s['uv'],
+                                    s['material'])
+    steny = sorted(set(s['stena'][maska].tolist()))
+    for e in bm.edges:
+        e.tag = e.is_boundary
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in steny], context='FACES')
+    nove = [e for e in bm.edges if e.is_boundary and not e.tag]
+    zaplaty = bmesh.ops.holes_fill(bm, edges=nove, sides=0)['faces'] if nove else []
+    for f in zaplaty:
+        sousede = [g for e in f.edges for g in e.link_faces if g is not f and g not in zaplaty]
+        f.material_index = sousede[0].material_index
+        f.smooth = True
+    okraje_po = pocet_okraju(bm)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    return int(maska.sum()), len(zaplaty), okraje_pred, okraje_po
+
+
+def textury_materialu(ob):
+    """Jméno barevné textury (bez `_color.tga`) každého materiálu podle uzlu Base Color, jinak ''."""
+    vysledek = []
+    for slot in ob.data.materials:
+        jmeno = ''
+        for uzel in slot.node_tree.nodes if slot and slot.node_tree else []:
+            if uzel.type == 'TEX_IMAGE' and uzel.image and any(
+                    odkaz.to_socket.name == 'Base Color' for odkaz in uzel.outputs['Color'].links):
+                soubor = Path(uzel.image.filepath.replace('\\', '/')).name
+                if soubor.endswith('_color.tga'):
+                    jmeno = soubor[:-len('_color.tga')]
+        vysledek.append(jmeno)
+    return vysledek
 
 
 def zjednodus(ob, kosti, cil):
@@ -203,17 +267,24 @@ def site_postavy(manifest, zdroje, klic):
     hlavy = np.array([M[:3, :3] @ np.array(b.head_local) + M[:3, 3] for b in armatura.data.bones])
     rodic = np.array([kosti.index(b.parent.name) if b.parent else -1 for b in armatura.data.bones])
     fbx = stahni.cil_souboru(zdroje, manifest['postavy'][klic]['soubory'][0]['cesta'])
+    pravidla, text_pravidel = pravidla_vynechani(klic)
     pole = {'kosti': np.array(kosti), 'rodic': rodic.astype(np.int32), 'hlavy': hlavy,
             'materialy': np.array([s.name for s in ob.data.materials]),
+            'textury': np.array(textury_materialu(ob)),
             'parametry': np.array(parametry()),
-            'vstup': np.array(npz.otisk_blenderu([fbx], SKRIPT, klic, parametry()))}
+            'vstup': np.array(npz.otisk_blenderu([fbx, OSTROVY], SKRIPT, klic + '\n' + text_pravidel, parametry()))}
+    vynechano, zaplaty, okraje_pred, okraje_po = vynechej(ob, kosti, pravidla)
+    pole['okraje'] = np.array([okraje_pred, okraje_po], dtype=np.int32)
     urovne = {'H': precti(ob, kosti)}
     for uroven, strop in sorted(STROPY.items()):
         urovne[uroven] = zjednodus(ob, kosti, strop)
     for uroven, s in urovne.items():
         for jmeno, hodnota in s.items():
-            pole[f'{uroven}_{jmeno}'] = hodnota.astype(np.int32) if jmeno in ('troj', 'material') else hodnota
-    print(klic, ', '.join(f'{u} {len(s["troj"])}' for u, s in urovne.items()), 'trojúhelníků')
+            if jmeno != 'stena':
+                pole[f'{uroven}_{jmeno}'] = hodnota.astype(np.int32) if jmeno in ('troj', 'material') else hodnota
+    print(klic, ', '.join(f'{u} {len(s["troj"])}' for u, s in urovne.items()), 'trojúhelníků',
+          f'(vynecháno {vynechano}, zacelené díry {zaplaty}, okrajové hrany {okraje_pred} → {okraje_po})'
+          if vynechano else '')
     return pole
 
 

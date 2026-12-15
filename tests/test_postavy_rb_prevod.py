@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from postavy_mh import npz  # noqa: E402
 from postavy_mh import telo as tela  # noqa: E402
+from postavy_rb import ostrovy  # noqa: E402
 from postavy_rb import prevod  # noqa: E402
 from postavy_rb import stahni  # noqa: E402
 
@@ -100,7 +101,7 @@ def umela_postava(meritko=0.85):
     T = len(troj)
     uv = np.zeros((T, 3, 2))
     z = {'kosti': np.array(jmena), 'rodic': rodic.astype(np.int32), 'hlavy': do_blenderu(hlavy),
-         'materialy': np.array(['x_body', 'x_head'])}
+         'materialy': np.array(['x_body', 'x_head']), 'textury': np.array(['x_body', 'x_head'])}
     for u in ('H',) + prevod.UROVNE:
         z.update({f'{u}_polohy': do_blenderu(P), f'{u}_troj': troj.astype(np.int32), f'{u}_uv': uv,
                   f'{u}_material': np.array(material, dtype=np.int32), f'{u}_vahy': W})
@@ -246,9 +247,18 @@ class PrevodUmelePostavyTest(unittest.TestCase):
             fbx.write_bytes(b'fbx')
             cesta = Path(docasna) / 'bpy-ridic.npz'
             parametry = '{"bpy": [5, 3, 0]}'
-            spravny = npz.otisk_blenderu([fbx], prevod.BLENDER_SKRIPT, 'ridic', parametry)
+            # Otisk zahrnuje FBX, modul ostrovů UV, skript Blenderu a pravidla vynechání postavy.
+            spravny = npz.otisk_blenderu([fbx, Path(ostrovy.__file__)], prevod.BLENDER_SKRIPT,
+                                         'ridic\n' + prevod.text_pravidel('ridic'), parametry)
             npz.uloz_npz(cesta, {'vstup': np.array(spravny), 'parametry': np.array(parametry)})
             prevod.nacti_bpy(cesta, manifest, zdroje, 'ridic')
+            # Jiná pravidla vynechání (jiný soubor úprav) dělají výsledek zastaralým.
+            jine = Path(docasna) / 'upravy.json'
+            data = json.loads(prevod.UPRAVY.read_text(encoding='utf-8'))
+            data['vynechat']['ridic'] = data['vynechat']['ridic'][:1]
+            jine.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+            with self.assertRaisesRegex(prevod.ChybaPrevodu, 'starších vstupů'):
+                prevod.nacti_bpy(cesta, manifest, zdroje, 'ridic', upravy=jine)
             fbx.write_bytes(b'jine fbx')
             with self.assertRaisesRegex(prevod.ChybaPrevodu, 'starších vstupů'):
                 prevod.nacti_bpy(cesta, manifest, zdroje, 'ridic')

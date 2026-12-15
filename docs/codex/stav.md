@@ -9,7 +9,7 @@ náhledů autorem.
 | --- | --- |
 | 1. Podklady | hotovo |
 | 2. Převod v Blenderu | hotovo |
-| 3. Úpravy textur | zbývá |
+| 3. Vynechání částí a úpravy textur | hotovo |
 | 4. Pošťák | zbývá |
 | 5. Náhledy pro autora (pak čekat) | zbývá |
 | 6.–12. | po schválení náhledů |
@@ -20,14 +20,8 @@ náhledů autorem.
   (2. 10. 2022), licence MIT (`LICENSE.md`, 1 066 B, „Copyright (c) 2020 Microsoft“). U každé postavy
   hlavní FBX a barevné textury `*_color.tga`, na které FBX odkazuje, bez pistole. Celkem 41 souborů,
   asi 305 MB, v `data-raw/postavy-rb/zdroje/`.
-- `tools/postavy_rb/stahni.py`: ověří manifest, stáhne soubory z `raw.githubusercontent.com` (nebo je
-  zkopíruje volbou `--zdroj` z klonu), ověří velikost a sha256, porovná odkazy FBX na textury
-  se seznamem a ohlásí cizí soubory. Používá funkce stahovače E144.
-- `tools/blender/postavy_rb.py --zprava` zapíše `data-raw/postavy-rb/zprava-podklady.json`.
-- Testy `tests/test_postavy_rb_zdroje.py` (17): schéma, výběr podle zadání, odmítnutí cizí
-  revize, adresy, nebezpečné cesty, normálové mapy, textury pistole, `_facial.fbx`, souboru
-  jiné postavy a chybějící barevné textury, stahování s podvrženými odpověďmi, opakování
-  po výpadku, kopie ze složky, skutečné otisky a zpráva z Blenderu (s `BLENDER_PYTHON`).
+- `tools/postavy_rb/stahni.py` stáhne a ověří soubory (velikost, sha256, odkazy FBX na textury).
+  Testy `tests/test_postavy_rb_zdroje.py` (17).
 
 ### Zpráva o podkladech (Blender 5.3.0)
 
@@ -73,6 +67,31 @@ vlastní textury.
   umělé postavy, kritéria zadání na uložených výsledcích všech 10 postav a dvojí převod s Blenderem
   se shodnými bajty.
 
+## Krok 3: vynechání částí a úpravy textur
+
+- `tools/postavy_rb/upravy.json`: část `vynechat` (Blender odebere části sítě před zjednodušením)
+  a `textury` (34 úprav ve 13 texturách: 21 výplní, 2 zacelení, 11 přebarvení).
+- Vynechá se: výložky s pruhy (policista 1, řidič, řidička), čepice řidiče (12 ostrovů textury
+  hlavy, pod ní jsou vlasy) a čepice řidičky (samostatný materiál, pod ní drdol). Ostrov UV vybere
+  bod v UV (`tools/postavy_rb/ostrovy.py`). Díry po výložkách zacelí `holes_fill`, otevřených hran
+  nepřibude (policista 1 55 → 55, řidiči 60 → 36).
+- Texturu materiálu určí odkaz v uzlech Blenderu, ne jméno materiálu (`m172_equpiment`).
+- `tools/postavy_rb/upravy.py`: výplň (posunuté texely a rovina rozdílu barev z prstence okolí),
+  zacelení (harmonická interpolace) a přebarvení v CIE Lab (průměr výběru = cílová barva, záhyby
+  zůstanou). Výplň i její zdroj leží v ostrovech UV aspoň z 95 % (nejméně 95,9 %), přebarvení aspoň
+  z 50 % (nejméně 54,1 %). Výstup `data-raw/postavy-rb/upravene/`, výřezy před a po
+  `docs/E145/upravy/` (34 JPEG, 1,5 MB, největší 85 kB).
+- Odstíny k posouzení: policie tmavomodrá `#1f2a44`, košile policisty 2 `#a9bfd6`, řidiči košile
+  `#b7cde3` a kalhoty `#2e3440`. Pryč jsou POLICE, SECURITY, vlajka, znak, štítky výrobce
+  a nápis FUNK. Zůstaly reflexní pruhy policie, klip vysílačky na rameni policisty 1 a drobný nápis
+  „Rocket“ na metru dělníka 2.
+- Testy `tests/test_postavy_rb_upravy.py` (18), mimo jiné výřez ke každé úpravě, mnohoúhelníky
+  v ostrovech UV, shoda zprávy se vstupy, stejné bajty při opakování a chybějící vynechané části.
+  Testy odhalily dvě chyby: měkká mez u L 0 a C 0 brala černé a šedé texely jen napůl a maska ostrovů
+  nezalamovala u a v zvlášť. Obě jsou opravené.
+- Známé vady: na L2 drobná červená skvrna na čepici a tváři policisty 1 a policistky (šev UV při
+  zjednodušení) a tmavá ústa řidiče. Pistole nemá texturu, dostane jednolitou barvu.
+
 ## Odchylky od zadání
 
 - **Úrovně jen z plné sítě.** FBX v `Export/` obsahují jen síť `hipoly` (7 816–12 445 trojúhelníků).
@@ -86,17 +105,15 @@ vlastní textury.
 
 ## Otevřené otázky (pro náhledy v kroku 5)
 
-- Řidič `Pilot_Male_03` má čepici v síti a textuře hlavy (samostatný materiál nemá). Zadání chce
-  čepici odstranit. Když pod ní nejsou vlasy, přebarví se na tmavomodrou bez znaku a rozhodne autor.
-- Řidička `Pilot_Female_01` má čepici jako samostatný materiál. Po odstranění se ověří vlasy pod ní.
+- Autor posoudí odstíny uniforem, postavu řidiče bez čepice a pošťáka.
 
 ## Prostředí
 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13, Pillow 12.3.0, numpy 2.5.5).
   Testy s Blenderem: `BLENDER_PYTHON=/home/user/venv-e145/bin/python`.
 
-## Poslední testy (krok 2)
+## Poslední testy (krok 3)
 
 - `npm test`: 1 030 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
-- `npm run test:python` s `BLENDER_PYTHON`: 311 v pořádku, 34 přeskočených (chybějící data
+- `npm run test:python` s `BLENDER_PYTHON`: 329, z toho 34 přeskočených (chybějící data
   nebo program `blender`).
