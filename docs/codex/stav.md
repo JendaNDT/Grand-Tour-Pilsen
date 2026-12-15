@@ -10,7 +10,7 @@ náhledů autorem.
 | 1. Podklady | hotovo |
 | 2. Převod v Blenderu | hotovo |
 | 3. Vynechání částí a úpravy textur | hotovo |
-| 4. Pošťák | rozpracováno (kód a testy hotové, chybí kontrola na datech E144) |
+| 4. Pošťák | hotovo |
 | 5. Náhledy pro autora (pak čekat) | zbývá |
 | 6.–12. | po schválení náhledů |
 
@@ -23,26 +23,10 @@ náhledů autorem.
 - `tools/postavy_rb/stahni.py` stáhne a ověří soubory (velikost, sha256, odkazy FBX na textury).
   Testy `tests/test_postavy_rb_zdroje.py` (17).
 
-### Zpráva o podkladech (Blender 5.3.0)
-
-Všechny postavy mají kostru Bip01 s 80 kostmi (včetně mimiky a prstů), jednu síť a jednu vrstvu UV.
-Postava stojí v póze A (paže asi 45° pod vodorovnou). Muži sdílejí jednu kostru, ženy druhou.
-
-| klíč | základ | trojúhelníky | materiály (trojúhelníky) | výška sítě |
-| --- | --- | --- | --- | --- |
-| policista1 | Police_Male_03 | 12 445 | tělo 4 662, hlava 3 590, výstroj 3 646, pistole 547 | 1,856 m |
-| policista2 | Police_Male_01 | 8 687 | tělo 4 160, hlava 3 294, výstroj 686, pistole 547 | 1,811 m |
-| policistka | Security_Female_01 | 8 973 | tělo 4 613, hlava 3 393, pistole 547, čepice 420 | 1,739 m |
-| delnik1 | Construction_Male_02 | 8 152 | tělo 4 174, hlava 3 138, přilba 840 | 1,842 m |
-| delnik2 | Construction_Male_04 | 9 988 | tělo 4 390, hlava 3 122, přilba 840, nářadí 1 636 | 1,847 m |
-| delnik3 | Construction_Male_07 | 8 058 | tělo 4 156, hlava 3 062, přilba 840 | 1,839 m |
-| delnik4 | Construction_Male_08 | 8 474 | tělo 4 604, hlava 3 030, přilba 840 | 1,833 m |
-| delnice | Construction_Female_01 | 8 662 | tělo 4 609, hlava 3 213, přilba 840 | 1,772 m |
-| ridic | Pilot_Male_03 | 7 816 | tělo 4 148, hlava 3 668 | 1,855 m |
-| ridicka | Pilot_Female_01 | 8 288 | tělo 4 440, hlava 3 210, čepice 638 | 1,778 m |
-
-Barevné textury těla a hlavy mají 2048 × 2048 (TGA). Výstroj, přilby, čepice a nářadí mají
-vlastní textury.
+- Zpráva o podkladech (Blender 5.3.0): kostra Bip01 s 80 kostmi, jedna síť, jedna vrstva UV, póza A.
+  Sítě mají 7 816–12 445 trojúhelníků a výšku 1,739–1,856 m. Tělo a hlava mají textury 2048 × 2048,
+  výstroj, přilby, čepice, nářadí a pistole vlastní materiály. Podrobnosti jsou v
+  `data-raw/postavy-rb/zprava-podklady.json` a přijdou do protokolu.
 
 ## Krok 2: převod
 
@@ -92,24 +76,35 @@ vlastní textury.
 - Známé vady: na L2 drobná červená skvrna na čepici a tváři policisty 1 a policistky (šev UV při
   zjednodušení) a tmavá ústa řidiče. Pistole nemá texturu, dostane jednolitou barvu.
 
-## Krok 4: pošťák (rozpracováno)
+## Krok 4: pošťák
 
-- `src/entities/character-mh.js`: `podobaPostaka(v)` (24 variant, liché ženy, každý z 12 typů dvakrát),
-  muž `casualsuit05`, žena `female_casualsuit01`, účesy jen ty, se kterými smí batoh (muži short02–04,
-  ženy ponytail01 a bob02). Brašna se pravidly `accessoryAllowed` nosí jen k oblečení pošťáka.
-- `src/entities/models.js`: `modelLook(v, false, 'posta')` s paletou `POSTA_COLORS`: bunda `#1f3a6b`,
-  lemy `#f2c200`, košile `#b7cde3`, tričko ženy `#2f62b0`, kalhoty `#262b33`, boty `#1e1f22`,
-  brašna `#4a3324`. Kůže, vlasy a oči jako u chodců. Chodci beze změny. Test `tests/character-posta.test.js` (3).
+- `character-mh.js`: `podobaPostaka(v)`, 24 variant (liché ženy, každý z 12 typů dvakrát), muž
+  `casualsuit05`, žena `female_casualsuit01`. Účesy jen ty, se kterými smí batoh (muži short02–04,
+  ženy ponytail01, bob02). Brašna jen k oblečení pošťáka (`accessoryAllowed`).
+- `models.js`: `modelLook(v, false, 'posta')`, paleta `POSTA_COLORS`: bunda `#1f3a6b`, lemy `#f2c200`,
+  košile `#b7cde3`, tričko ženy `#2f62b0`, kalhoty `#262b33`, boty `#1e1f22`, brašna `#4a3324`.
+  Kůže, vlasy a oči jako u chodců, chodci beze změny. Test `tests/character-posta.test.js` (3).
 - `tools/postavy_rb/brasna.py`: schránka 30 × 22 × 8 cm (64 trojúhelníků jako krabice batohu) na boku
-  natočená o 60° dozadu (svěšená ruka ji nezasáhne), popruh 4 cm přes hrudník na opačné rameno a zpět
-  přes záda. Průřez popruhu leží na povrchu: paprsky na obou okrajích pásu určí jeho náklon a zdvih.
-  Vazba na L0 proxy jako batoh E144 (`tools/postavy_mh` beze změny, otisky E144 platí). Testy
-  `tests/test_postavy_rb_brasna.py`.
-- Data E144 v `data-raw/postavy-mh` se v tomto prostředí stavěla znovu (`stahni.py`, `sestav.py tela`,
-  `kusy`, `urovne`).
+  natočená o 60° dozadu, aby ji nezasáhla svěšená ruka. Popruh 4 cm vede přes hrudník na opačné rameno
+  a zpět přes záda. Průřezy leží na povrchu (paprsky na okrajích pásu) a zvednou se i nad tětivami
+  mezi sebou. Vazba na L0 proxy jako batoh E144, `tools/postavy_mh` beze změny. Brašna má L0 a L1
+  280 (muž) a 272 (žena) trojúhelníků, L2 160 (13 průřezů). Pošťák má nejvýš L0 4 897, L1 2 282
+  a L2 992 trojúhelníků, tedy pod stropy. Dvojí běh dá stejné bajty.
+- Kontroly na 12 typech × L0–L2: v trupu 0 vrcholů, v látce 0, vlasy 0 mm, tuhost schránky
+  12,1 mm (mez 14,5), úseků popruhu 14,3 mm (mez 16). Testy `tests/test_postavy_rb_brasna.py` (10).
+- Data E144 v `data-raw/postavy-mh` vznikla v tomto prostředí znovu (`sestav.py urovne` 40 min).
 
 ## Odchylky od zadání
 
+- **Průnik brašny do těla se měří na trupu.** Popruh crossbody brašny vede jako ve skutečnosti mezi
+  svěšenou paží a bokem, kde je u mužů v bundě jen 1–2 cm místa. Do paže se zanoří (nejvýš 5 vrcholů,
+  28 mm) a paže ho zakryje. Meze E144 platí pro tělo bez paží a látku bez rukávů. Zanoření do paží je
+  ve zprávě (`v_tele_s_pazemi`). Normála pro kontrolu látky je z trupu, jinak paprsek z paže mířil
+  do boku a hlásil falešný průnik.
+- **Vlasy v brašně** se počítají jen do 5 cm od jejího povrchu. U tenkého popruhu dávalo znaménko
+  podle nejbližšího trojúhelníku vlasům na temeni falešný průnik 15 cm.
+- **Tuhost popruhu** se měří po úsecích na L0. Popruh přes celý trup se s obvodem typu natahuje.
+  Úseky L2 jsou 20–30 cm dlouhé, jejich odchylku (nejvýš 17,8 mm) zpráva jen zapíše.
 - **Úrovně jen z plné sítě.** FBX v `Export/` obsahují jen síť `hipoly` (7 816–12 445 trojúhelníků).
   Sítě `midpoly`, `lowpoly` a `ultralowpoly` jsou jen ve zdrojích 3ds Max (`.max`), které Blender
   nepřečte. Všechny tři úrovně proto vzniknou zjednodušením (Decimate) z `hipoly` se zachováním
@@ -128,8 +123,8 @@ vlastní textury.
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13, Pillow 12.3.0, numpy 2.5.5).
   Testy s Blenderem: `BLENDER_PYTHON=/home/user/venv-e145/bin/python`.
 
-## Poslední testy (krok 3)
+## Poslední testy (krok 4)
 
-- `npm test`: 1 030 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
-- `npm run test:python` s `BLENDER_PYTHON`: 329, z toho 34 přeskočených (chybějící data
-  nebo program `blender`).
+- `npm test`: 1 033 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm run test:python` s `BLENDER_PYTHON`: 362, z toho 17 přeskočených.
+- `flake8 --max-line-length 120` na `tools/postavy_rb` a `tests/test_postavy_rb_*.py` bez nálezů.

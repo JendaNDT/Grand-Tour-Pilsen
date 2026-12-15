@@ -102,6 +102,20 @@ class TvarBrasnyTest(unittest.TestCase):
         self.assertEqual(int((c2 == 0).sum()), 64)
         self.assertLess(len(t2), len(self.vysledek[1]))
 
+    def test_useky_popruhu_lezi_nad_trupem_i_mezi_prurezy(self):
+        # řídké průřezy (L2): tětiva mezi nimi se nesmí zaříznout do válce
+        P, troj, _, cast = brasna.brasna([(self.P, self.troj)], KOSTRA, hustota=brasna.PRUREZU['L2'])
+        prsten = kusy.prsteny_popruhu(troj, cast)
+        stredy = np.array([P[prsten == i].mean(axis=0) for i in range(int(prsten.max()) + 1)])
+        for f in (0.25, 0.5, 0.75):
+            bod = stredy[1:-2] + (stredy[2:-1] - stredy[1:-2]) * f
+            r = np.hypot(bod[:, 0], bod[:, 2])
+            self.assertTrue(((r > R) | (bod[:, 1] > 1.5)).all(), f)
+
+    def test_strop_slozeneho_postaka(self):
+        podoby = {'short02': {'L0': 4800, 'L1': 2401, 'L2': 1000}, 'strop': {'L0': 5000, 'L1': 2400, 'L2': 1000}}
+        self.assertEqual(brasna.chyby_stropu(podoby), ['short02 L1: 2401 trojúhelníků > 2400'])
+
     def test_trup_bez_zasahu_se_ohlasi(self):
         P, troj = valec(R, 0.6, 0.9)  # trup končí pod hrudníkem
         with self.assertRaisesRegex(brasna.ChybaBrasny, 'nenašel'):
@@ -146,7 +160,12 @@ class UlozenaBrasnaTest(unittest.TestCase):
                 for klic, mm in k['vlasy'].items():
                     if klic.rsplit('_', 1)[0] in b['vlasy']:
                         self.assertLessEqual(mm, brasna.MEZ_VLASU_MM, klic)
-                self.assertLessEqual(k['tuhost']['0'], 14.5)
+                self.assertLessEqual(k['tuhost']['0'], brasna.MEZ_TUHOSTI_MM[0])
+                self.assertLessEqual(k['tuhost']['1'], brasna.MEZ_TUHOSTI_MM[1])
+                # zanoření do paží (popruh pod svěšenou paží) se zapisuje pro všechny typy a úrovně
+                self.assertEqual(set(k['v_tele_s_pazemi']), ocekavane)
+                self.assertEqual(sorted(k['tuhost_popruhu_urovne']), list(kusy.UROVNE))
+                self.assertEqual(b['chyby'], brasna.chyby_stropu(b['podoby']))
                 self.assertEqual(b['obleceni'], brasna.OBLECENI[jmeno.split('-')[1]])
         self.assertEqual(self.zprava['brasna']['brasna-muz']['vlasy'], ['short02', 'short03', 'short04'])
         self.assertEqual(self.zprava['brasna']['brasna-zena']['vlasy'], ['bob02', 'ponytail01'])

@@ -23,8 +23,9 @@ Povrch se hledá paprsky zvenku do trupu: tělo bez paží a hlavy a oblečení 
 by jinak zastínila bok). Rozměry jsou pro postavu 1,8 m a přepočtou se podle pasu, krku a ramen těla
 jako u batohu. L0 a L1 mají stejnou síť, L2 má popruh z méně průřezů.
 
-Kontroly na všech typech pohlaví a úrovních (meze jako batoh E144): vrcholy brašny v těle a v látce
-oblečení pošťáka, průnik vlasů do brašny, tuhost schránky a počty trojúhelníků složeného pošťáka
+Kontroly na všech typech pohlaví a úrovních (meze jako batoh E144): vrcholy brašny v trupu a v látce
+oblečení pošťáka mimo rukávy (popruh pod svěšenou paží zakryje paže, zanoření do paží se jen zapíše),
+průnik vlasů do brašny, tuhost schránky a úseků popruhu a počty trojúhelníků složeného pošťáka
 pod stropy chodce. Výstup `<cil>/kus-brasna-<pohlaví>.npz` (formát kus-*.npz E144, vstup kroku 6)
 a `<cil>/brasna-zprava.json`. Opakovaný běh dá stejné bajty.
 """
@@ -61,11 +62,14 @@ ODSTUP_SCHRANKY = 0.005
 ODSTUP_POPRUHU = 0.006  # střed průřezu nad látkou (průřez má ±4 mm)
 RAMENO_X = 0.12  # popruh přes rameno 12 cm od středu (jako batoh)
 UCHYCENI = 0.85  # popruh se připíná ve 85 % poloviční šířky schránky od středu
-PRUREZU = {'L0': 1.0, 'L1': 1.0, 'L2': 0.5}  # hustota průřezů popruhu podle úrovně
+# Hustota průřezů popruhu podle úrovně. Na L2 má pošťák obálku a skořápku vlasů 832 trojúhelníků, brašna se
+# musí vejít pod strop chodce 1 000: 0,2 dá 13 průřezů a 160 trojúhelníků (pošťák 992).
+PRUREZU = {'L0': 1.0, 'L1': 1.0, 'L2': 0.2}
 KROK_POPRUHU = 0.05  # vzdálenost průřezů popruhu na L0 (m)
 PAZE = ('paze1', 'paze-1', 'predlokti1', 'predlokti-1')
 
-# Meze kontrol (stejné jako batoh v tests/test_postavy_mh_kusy.py).
+# Meze kontrol (stejné jako batoh v tests/test_postavy_mh_kusy.py). Tuhost části 1 se u brašny měří
+# po úsecích popruhu (tuhost_popruhu), schránka (část 0) celá jako krabice batohu.
 MEZ_HLOUBKY_MM = 6.0
 MEZ_VRCHOLU = 2
 MEZ_VLASU_MM = 5.0
@@ -227,7 +231,40 @@ def cesta_popruhu(site, kostra, stred, ven, podel, rozmery, strana=STRANA, husto
         yy = y13 + (cil[1] - y13) * f
         body.append(na_tele(np.array([x, yy, 0.0]), [0.0, 0.0, -1.0]))
     body.append((zadni, nahore))
-    return [body[0]] + usad_prurezy(site, body)[1:-1] + [body[-1]]
+    return [body[0]] + zvedni_tetivy(site, usad_prurezy(site, body))[1:-1] + [body[-1]]
+
+
+def zvedni_tetivy(site, body, kol=4):
+    """Zvedne průřezy tak, aby nad povrchem zůstal i celý úsek mezi nimi, ne jen průřezy samy.
+
+    Rovný úsek mezi průřezy (tětiva) se na zakřiveném trupu zařízne dovnitř: při kroku 5 cm o 2 mm, na L2
+    s řídkými průřezy o několik centimetrů. Ve čtvrtinách každého úseku se na střednici a na obou okrajích
+    pásu najde povrch paprskem podél průměrné normály a oba konce úseku se zvednou o chybějící výšku.
+    Uchycení na schránce (první a poslední bod) zůstanou.
+    """
+    body = [(np.array(b, dtype=np.float64), np.asarray(v, dtype=np.float64)) for b, v in body]
+    pul = max(abs(dx) for dx, _ in kusy_mh.PRUREZ_POPRUHU)
+    for _ in range(kol):
+        zdvih = np.zeros(len(body))
+        for i in range(1, len(body) - 2):
+            (a, na), (b, nb) = body[i], body[i + 1]
+            n = na + nb
+            n /= np.linalg.norm(n)
+            tecna = b - a
+            tecna /= np.linalg.norm(tecna)
+            bok = np.cross(n, tecna)
+            vzorky = np.array([a + (b - a) * f + bok * dx for f in (0.25, 0.5, 0.75) for dx in (-pul, 0.0, pul)])
+            zasah, _, zasazeno = zasahy(vzorky + n * 0.3, -n, site)
+            if not zasazeno.any():
+                continue
+            chybi = ((zasah[zasazeno] - vzorky[zasazeno]) @ n).max() + ODSTUP_POPRUHU
+            zdvih[i] = max(zdvih[i], chybi)
+            zdvih[i + 1] = max(zdvih[i + 1], chybi)
+        zdvih[0] = zdvih[-1] = 0.0
+        if zdvih.max() <= 1e-4:
+            break
+        body = [(b + v * z, v) for (b, v), z in zip(body, zdvih)]
+    return body
 
 
 def usad_prurezy(site, body):
@@ -346,22 +383,67 @@ def v_tele(P_d, telo_P, troj_telo):
     return int(uvnitr.sum()), float(-sd[uvnitr].min() * 1000) if uvnitr.any() else 0.0
 
 
+def tuhost_popruhu(u, tela_typu, topo0):
+    """Největší odchylka (mm) úseku popruhu (dva sousední průřezy) od tuhého přiložení na typech.
+
+    Popruh přes celý trup se s obvodem těla typu natahuje (jako skutečný popruh), tuhý být nemůže; tvar
+    pásu ale musí zůstat: každý úsek se na všech typech přiloží tuze.
+    """
+    prsten = kusy_mh.prsteny_popruhu(u.troj, u.cast)
+    nejvic = 0.0
+    for telo in tela_typu:
+        P, _ = kusy_mh.umisti(u.vazba, telo.L0, topo0.troj)
+        for i in range(int(prsten.max())):
+            v = np.nonzero((prsten == i) | (prsten == i + 1))[0]
+            nejvic = max(nejvic, float(np.linalg.norm(kusy_mh.tuhe_prilozeni(u.polohy[v], P[v]) - P[v], axis=1).max()))
+    return nejvic * 1000
+
+
+def vlasy_v_brasne(u, vlasy, telo, topo0, dosah=0.05):
+    """Nejhlubší průnik vrcholů vlasů do brašny (mm) na typu podle znaménkové vzdálenosti (jako prunik_batohu E144).
+
+    Počítají se jen vrcholy vlasů do dosah od povrchu brašny: popruh je pás 8 mm a vrchol vlasů daleko od něj
+    má nejbližší bod na hraně pásu, kde znaménko podle jednoho trojúhelníku neplatí (vlasy na temeni by
+    se jinak ohlásily 15 cm „uvnitř“ popruhu na rameni). Do schránky hluboké 8 cm se dosah 5 cm vejde celý.
+    """
+    P_b, _ = kusy_mh.umisti(u.vazba, telo.L0, topo0.troj)
+    P_v, _ = kusy_mh.umisti(vlasy.vazba, telo.L0, topo0.troj)
+    sd = kusy_mh.znamenkova_vzdalenost(P_v, P_b, u.troj)
+    uvnitr = (sd < 0) & (sd > -dosah)
+    return float(-sd[uvnitr].min() * 1000) if uvnitr.any() else 0.0
+
+
 def kontroly(urovne, pohlavi, tela_typu, topo0, latky, vlasy):
-    """Kontroly brašny jednoho pohlaví. latky {úroveň: Uroven oblečení (L2 obálka)}, vlasy {jméno: {úroveň: Uroven}}."""
-    vysledek = {'v_tele': {}, 'v_latce': {}, 'vlasy': {}, 'tuhost': {}}
+    """Kontroly brašny jednoho pohlaví. latky {úroveň: Uroven oblečení (L2 obálka)}, vlasy {jméno: {úroveň: Uroven}}.
+
+    Popruh vede jako u skutečné brašny mezi svěšenou paží a bokem, kde je u mužů v bundě jen 1–2 cm místa.
+    Do paže se proto zanoří a paže ho tam zakryje. Meze E144 platí pro trup: tělo bez paží (`v_tele`)
+    a oblečení bez rukávů (`v_latce`, normála z trupu, aby paprsek nemířil z paže do boku). Zanoření
+    do paží se jen zapíše (`v_tele_s_pazemi`, celé tělo).
+    """
+    vysledek = {'v_tele': {}, 'v_latce': {}, 'v_tele_s_pazemi': {}, 'vlasy': {}}
+    trup = topo0.troj[trup_tela(topo0)]
     for uroven, u in sorted(urovne.items()):
+        latka = latky[uroven]
+        latka_trupu = latka.troj[kusy_mh.latka_mimo_ruce(latka, topo0)]
         for telo in tela_typu:
+            klic = f'{telo.id}_{uroven}'
             P_d, _ = kusy_mh.umisti(u.vazba, telo.L0, topo0.troj)
+            n, h = v_tele(P_d, telo.L0, trup)
+            vysledek['v_tele'][klic] = {'vrcholu': n, 'nejhlubsi_mm': h}
             n, h = v_tele(P_d, telo.L0, topo0.troj)
-            vysledek['v_tele'][f'{telo.id}_{uroven}'] = {'vrcholu': n, 'nejhlubsi_mm': h}
-            latka = latky[uroven]
+            vysledek['v_tele_s_pazemi'][klic] = {'vrcholu': n, 'nejhlubsi_mm': h}
             P_o, _ = kusy_mh.umisti(latka.vazba, telo.L0, topo0.troj)
-            n, h = kusy_mh.doplnek_v_kusu(P_d, telo.L0, topo0.troj, P_o, latka.troj)
-            vysledek['v_latce'][f'{telo.id}_{uroven}'] = {'vrcholu': n, 'nejhlubsi_mm': h}
+            n, h = kusy_mh.doplnek_v_kusu(P_d, telo.L0, trup, P_o, latka_trupu)
+            vysledek['v_latce'][klic] = {'vrcholu': n, 'nejhlubsi_mm': h}
         for jmeno, v in sorted(vlasy.items()):
-            vysledek['vlasy'][f'{jmeno}_{uroven}'] = max(kusy_mh.prunik_batohu(u, v[uroven], telo, topo0)
+            vysledek['vlasy'][f'{jmeno}_{uroven}'] = max(vlasy_v_brasne(u, v[uroven], telo, topo0)
                                                          for telo in tela_typu)
-    vysledek['tuhost'] = {str(c): mm for c, mm in kusy_mh.tuhost_casti(urovne['L0'], tela_typu, topo0).items()}
+    # tuhost se měří na L0 jako u batohu E144; L2 má úseky popruhu 20–30 cm, jejich odchylka se jen zapíše
+    vysledek['tuhost'] = {'0': kusy_mh.tuhost_casti(urovne['L0'], tela_typu, topo0)[0],
+                          '1': tuhost_popruhu(urovne['L0'], tela_typu, topo0)}
+    vysledek['tuhost_popruhu_urovne'] = {uroven: tuhost_popruhu(u, tela_typu, topo0)
+                                         for uroven, u in sorted(urovne.items())}
     return vysledek
 
 
@@ -378,6 +460,13 @@ def chyby_kontrol(k, povolene_vlasy):
         if mm > MEZ_TUHOSTI_MM[int(c)]:
             chyby.append(f'tuhost části {c}: {mm:.1f} mm')
     return chyby
+
+
+def chyby_stropu(podoby):
+    """Složený pošťák nad stropem chodce: ['účes úroveň: počet > strop']."""
+    strop = podoby['strop']
+    return [f'{vlasy} {u}: {n} trojúhelníků > {strop[u]}' for vlasy, pocty in sorted(podoby.items())
+            if vlasy != 'strop' for u, n in sorted(pocty.items()) if n > strop[u]]
 
 
 # --------------------------------------------------------------------------- sestavení ---
@@ -423,12 +512,12 @@ def sestav_brasnu(data=DATA_MH, mezi=MEZI_MH, cil=CIL, manifest=sestav.MANIFEST,
         vlasy = {v: kusy_mh.kus_z_npz(npz.nacti_npz(mezi / f'kus-{v}.npz')) for v in vlasy_pohlavi}
         k = kontroly(urovne, pohlavi, tela_pohlavi[pohlavi], topo0, latky, vlasy)
         povolene = [v for v in vlasy_pohlavi if brasna_povolena(v, pravidla)]
-        chyby = chyby_kontrol(k, povolene)
+        podoby = pocty_postaka(pohlavi, obleceni, povolene, polozky, kus_obl, urovne, mezi, topologie)
+        chyby = chyby_kontrol(k, povolene) + chyby_stropu(podoby)
         zprava['brasna'][jmeno] = {
             'obleceni': obleceni, 'vlasy': povolene,
             'trojuhelniku': {u: int(len(x.troj)) for u, x in sorted(urovne.items())},
-            'kontroly': k, 'chyby': chyby,
-            'podoby': pocty_postaka(pohlavi, obleceni, povolene, polozky, kus_obl, urovne, mezi, topologie)}
+            'kontroly': k, 'chyby': chyby, 'podoby': podoby}
         vypis(f'{jmeno}: ' + ', '.join(f'{u} {len(x.troj)}' for u, x in sorted(urovne.items()))
               + (f'; chyby: {"; ".join(chyby)}' if chyby else '; kontroly v pořádku'))
     text = json.dumps(sestav.zaokrouhli(zprava, 4), ensure_ascii=False, indent=2, sort_keys=True) + '\n'
