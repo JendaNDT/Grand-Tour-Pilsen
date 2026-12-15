@@ -174,7 +174,8 @@ class ManifestTest(unittest.TestCase):
         manifest = nacti()
         popisy = [popis for popis, _ in stahni.zaznamy(manifest, 'ridic')]
         self.assertEqual(popisy, ['licence', 'ridic', 'ridic', 'ridic'])
-        self.assertEqual(len(stahni.zaznamy(manifest)), 1 + sum(len(p['soubory']) for p in manifest['postavy'].values()))
+        souboru = sum(len(p['soubory']) for p in manifest['postavy'].values())
+        self.assertEqual(len(stahni.zaznamy(manifest)), 1 + souboru)
         with self.assertRaisesRegex(stahni.ChybaPodkladu, 'v manifestu není'):
             stahni.zaznamy(manifest, 'hasic')
 
@@ -328,8 +329,9 @@ class ZpravaBlenderTest(unittest.TestCase):
             self.skipTest('Podklady nejsou stažené (python3 -I tools/postavy_rb/stahni.py).')
         with tempfile.TemporaryDirectory() as docasna:
             (Path(docasna) / 'zdroje').symlink_to(ZDROJE, target_is_directory=True)
-            vysledek = subprocess.run([os.environ['BLENDER_PYTHON'], '-I', str(ROOT / 'tools' / 'blender' / 'postavy_rb.py'),
-                                       '--zprava', '--cil', docasna], capture_output=True, text=True, cwd=ROOT)
+            skript = str(ROOT / 'tools' / 'blender' / 'postavy_rb.py')
+            vysledek = subprocess.run([os.environ['BLENDER_PYTHON'], '-I', skript, '--zprava', '--cil', docasna],
+                                      capture_output=True, text=True, cwd=ROOT)
             self.assertEqual(vysledek.returncode, 0, vysledek.stdout[-2000:] + vysledek.stderr[-2000:])
             zprava = json.loads((Path(docasna) / 'zprava-podklady.json').read_text(encoding='utf-8'))
         self.assertEqual(zprava['revize'], REVIZE)

@@ -7,7 +7,6 @@ vrcholů dílu. S Blenderem (BLENDER_PYTHON) se jedna postava převede znovu dva
 """
 
 import json
-import math
 import os
 import subprocess
 import sys

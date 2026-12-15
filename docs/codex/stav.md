@@ -10,7 +10,7 @@ náhledů autorem.
 | 1. Podklady | hotovo |
 | 2. Převod v Blenderu | hotovo |
 | 3. Vynechání částí a úpravy textur | hotovo |
-| 4. Pošťák | zbývá |
+| 4. Pošťák | rozpracováno (kód a testy hotové, chybí kontrola na datech E144) |
 | 5. Náhledy pro autora (pak čekat) | zbývá |
 | 6.–12. | po schválení náhledů |
 
@@ -91,6 +91,22 @@ vlastní textury.
   nezalamovala u a v zvlášť. Obě jsou opravené.
 - Známé vady: na L2 drobná červená skvrna na čepici a tváři policisty 1 a policistky (šev UV při
   zjednodušení) a tmavá ústa řidiče. Pistole nemá texturu, dostane jednolitou barvu.
+
+## Krok 4: pošťák (rozpracováno)
+
+- `src/entities/character-mh.js`: `podobaPostaka(v)` (24 variant, liché ženy, každý z 12 typů dvakrát),
+  muž `casualsuit05`, žena `female_casualsuit01`, účesy jen ty, se kterými smí batoh (muži short02–04,
+  ženy ponytail01 a bob02). Brašna se pravidly `accessoryAllowed` nosí jen k oblečení pošťáka.
+- `src/entities/models.js`: `modelLook(v, false, 'posta')` s paletou `POSTA_COLORS`: bunda `#1f3a6b`,
+  lemy `#f2c200`, košile `#b7cde3`, tričko ženy `#2f62b0`, kalhoty `#262b33`, boty `#1e1f22`,
+  brašna `#4a3324`. Kůže, vlasy a oči jako u chodců. Chodci beze změny. Test `tests/character-posta.test.js` (3).
+- `tools/postavy_rb/brasna.py`: schránka 30 × 22 × 8 cm (64 trojúhelníků jako krabice batohu) na boku
+  natočená o 60° dozadu (svěšená ruka ji nezasáhne), popruh 4 cm přes hrudník na opačné rameno a zpět
+  přes záda. Průřez popruhu leží na povrchu: paprsky na obou okrajích pásu určí jeho náklon a zdvih.
+  Vazba na L0 proxy jako batoh E144 (`tools/postavy_mh` beze změny, otisky E144 platí). Testy
+  `tests/test_postavy_rb_brasna.py`.
+- Data E144 v `data-raw/postavy-mh` se v tomto prostředí stavěla znovu (`stahni.py`, `sestav.py tela`,
+  `kusy`, `urovne`).
 
 ## Odchylky od zadání
 

@@ -23,7 +23,6 @@ jen standardní knihovnu a funkce ze stahovače E144.
 import argparse
 import json
 import re
-import shutil
 import sys
 import time
 from pathlib import Path

@@ -32,6 +32,9 @@ import {
   mhSkeleton,
   podobaChodce,
   podobaHrdiny,
+  POSTA_COLORS,
+  postaFemale,
+  postaHairStyle,
   validMhModel,
 } from './character-mh.js';
 import {
@@ -1038,9 +1041,10 @@ const scale = (rgb, k) => rgb.map((c) => Math.min(1, c * k));
 /**
  * Podoba postavy z modelu: tělo, účes, doplněk a barvy skupin. Chodci se střídají po čtyřech:
  * 0–3 muži, 4–7 ženy atd.; styl (variant % 4) určuje 0 krátký rukáv, 1 košili (u žen halenku
- * s výstřihem), 2 batoh a 3 kšiltovku jako u postavy z kódu.
+ * s výstřihem), 2 batoh a 3 kšiltovku jako u postavy z kódu. S role 'posta' (E145) dá pošťáka:
+ * pleť, vlasy a oči jako chodec stejné varianty, oblečení a brašna z palety posta (POSTA_COLORS).
  */
-export function modelLook(variant, hero = false) {
+export function modelLook(variant, hero = false, role = '') {
   const colors = {
     oci: lin(0x141416),
     pasek: lin(0x2a211b),
@@ -1067,6 +1071,35 @@ export function modelLook(variant, hero = false) {
       boty: lin(0xf4f2ee),
       podrazka: lin(0x2a2a2a),
       doplnek: jacket,
+    });
+  } else if (role === 'posta') {
+    const female = postaFemale(variant),
+      posta = (name) => lin(POSTA_COLORS[name]);
+    const skin = SKIN_WIDE[variant % SKIN_WIDE.length],
+      top = posta(female ? 'tricko' : 'bunda');
+    look = {
+      body: female ? 'zena' : 'muz',
+      hair: postaHairStyle(variant),
+      accessory: 'brasna',
+      female,
+      style: female ? 0 : 1,
+      role,
+      phone: false,
+    };
+    Object.assign(colors, {
+      kuze: skin,
+      vlasy: HAIR[(variant >> 1) % HAIR.length],
+      vrsek: top,
+      rukav: top,
+      lem: female ? top : posta('lem'),
+      tricko: female ? top : posta('kosile'),
+      vystrih: top,
+      kalhoty: posta('kalhoty'),
+      boty: posta('boty'),
+      podrazka: posta('podrazka'),
+      doplnek: top,
+      batoh: posta('brasna'),
+      duhovka: variant % SKIN_WIDE.length >= 4 ? IRIS[0] : IRIS[(variant * 3 + (variant >> 2)) % IRIS.length],
     });
   } else {
     const female = Math.floor(variant / 4) % 2 === 1,
