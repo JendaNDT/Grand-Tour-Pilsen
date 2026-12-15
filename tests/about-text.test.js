@@ -77,6 +77,28 @@ test('O hře i README uvádějí podklady postav MakeHuman pod CC0 (E144)', () =
   assert.match(sources, /Clothes \(any MHCLO-based asset\)/);
 });
 
+test('O hře i README uvádějí postavy profesí Rocketbox pod MIT (E145)', () => {
+  const html = aboutHtml({}, 'WebGPU', 'zkouška');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const sources = readme.split('## Zdroje a licence dat\n')[1].split('\n## ')[0];
+  for (const credit of [
+    'Microsoft Rocketbox',
+    'E145',
+    'licencí MIT',
+    'Copyright (c) 2020 Microsoft',
+    'https://github.com/microsoft/Microsoft-Rocketbox',
+    '0943055db6ec570bcef9f2c8b41c9e5467c808f9',
+    'rocketbox-mit.txt',
+    'odznaky',
+  ]) {
+    assert.ok(html.includes(credit), `O hře: ${credit}`);
+    assert.ok(sources.includes(credit), `README: ${credit}`);
+  }
+  const licence = readFileSync(new URL('../public/licence/rocketbox-mit.txt', import.meta.url), 'utf8');
+  assert.match(licence, /MIT License/);
+  assert.match(licence, /Copyright \(c\) 2020 Microsoft/);
+});
+
 test('obě varianty nápovědy uvádějí stejné ovládání Xbox a PlayStation', () => {
   for (const touch of [false, true]) {
     const html = helpHtml({ touch, debug: false });

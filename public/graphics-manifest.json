@@ -4021,6 +4021,11 @@
       "fingerprint": "d29f45d2",
       "sha256": "bd9c89d789a52d1df29ea1068c2df122cd66d0010bc13e615f73cb935c48f2c4"
     },
+    "models/postavy-profese.glb": {
+      "bytes": 1964800,
+      "fingerprint": "170499cd",
+      "sha256": "7d6aa331f080bd4c8ec59643f80425c56712f8bd7c7f9a794e60ca833f336bb7"
+    },
     "models/postavy.glb": {
       "bytes": 274852,
       "fingerprint": "9ba00a55",
@@ -4060,6 +4065,16 @@
       "bytes": 2717548,
       "fingerprint": "e69a3704",
       "sha256": "1711b36a94f6d61c151e1380edce6cf1f246558ccbecf1b72bd982958310c7eb"
+    },
+    "textures/postavy/atlas-profese-pul.webp": {
+      "bytes": 177060,
+      "fingerprint": "51c57629",
+      "sha256": "9a287124f6be703a690a9e62a7d466738b9d7d8022b31a56ec17ca5c7a22b56f"
+    },
+    "textures/postavy/atlas-profese.webp": {
+      "bytes": 453466,
+      "fingerprint": "b6d21c93",
+      "sha256": "0c628596f0f1b79a433e556e3dd8ef3c9b5fcaec505e8ff845f1bd7e4f8eeec8"
     },
     "textures/postavy/atlas-pul.webp": {
       "bytes": 129706,
