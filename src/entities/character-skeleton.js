@@ -16,7 +16,8 @@
 //   dily: { <jméno dílu>: { stred: [x, y, z], kvadr: [šířka, výška, hloubka] } } pro 11 dílů;
 //   pozy (nepovinné): úhly póz naměřené na modelu, viz poseTuning();
 //   telefon (nepovinný, tabulky MakeHuman): { stred: střed telefonu v dlani, osy: [displej, délka, šířka] }
-//   – jednotkové osy telefonu v klidové póze (displej míří od dlaně, délka ke konečkům prstů).
+//   – jednotkové osy telefonu v klidové póze (displej míří od dlaně, délka ke konečkům prstů);
+//   dlan (nepovinná, tabulky profesí E145): normála pravé dlaně v klidové póze, viz palmNormal().
 import {
   CHEST_TILT,
   CRANK_ARM,
@@ -221,7 +222,7 @@ function limits(name) {
  * ke kterým se řešení drží (lokty do stran a dozadu jako u E137). Nejdřív se hledá kompromis mezi cílem
  * a úhly E137, pak se zpřesní na cíl. Úhly zůstávají v mezích kloubů.
  */
-function reachArm(kostra, side, point, target, pose, ref) {
+function reachArm(kostra, side, point, target, pose, ref, extra = null) {
   const arm = limits('paze' + side),
     elbow = limits('predlokti' + side),
     rest = [0, 0, side * ARM_REST.odklon, ARM_REST.loket];
@@ -231,7 +232,7 @@ function reachArm(kostra, side, point, target, pose, ref) {
   const residual = (weight) => (theta) => {
     const frames = boneFrames(kostra, pose(theta));
     const miss = sub(pointOn(kostra, frames, forearm, point), target(frames));
-    return [...miss, ...theta.map((v, i) => weight * (v - ref[i]))];
+    return [...miss, ...(extra ? extra(frames) : []), ...theta.map((v, i) => weight * (v - ref[i]))];
   };
   const rough = leastSquares(residual(0.05), ref, lower, upper);
   return leastSquares(residual(1e-4), rough, lower, upper);
@@ -315,6 +316,129 @@ function phoneFit(kostra) {
     ruka: { paze: theta.slice(0, 3), predlokti: theta[3] },
     rotace: eulerFromMatrix(multiply(multiply(transpose(forearm), wanted), transpose(rest))),
   };
+}
+
+// ---- zatčení (E145): ruce nahoru a gesto „stůj“
+
+/**
+ * Normála pravé dlaně v klidové póze (kam dlaň hledí, u visící ruky k tělu, tedy na +x): z tabulky
+ * profese (dlan), z os telefonu (MakeHuman), jinak k tělu (E137).
+ */
+export function palmNormal(kostra) {
+  return unit(kostra.dlan ?? kostra.telefon?.osy[0] ?? [1, 0, 0]);
+}
+
+/** Bod dlaně strany side v klidové póze: pravá je bod tabulky dlan-1, levá jeho zrcadlo podle zápěstí. */
+export function palmPoint(kostra, side) {
+  const b = kostra.body,
+    p = b['dlan-1'];
+  if (side < 0) return [...p];
+  const right = b['zapesti-1'],
+    left = b.zapesti1;
+  return [left[0] - (p[0] - right[0]), left[1] + p[1] - right[1], left[2] + p[2] - right[2]];
+}
+
+/**
+ * Ruce nahoru: dlaň strany 1 nad = 8 cm nad temenem a pred = 3 cm před středem hlavy, loket ohnutý
+ * o loket (40°). Ramenní kloub zvedne paži nejvýš asi 70° nad vodorovnou, proto mírně pokrčené lokty
+ * znamenají ruce do široka: vzdálenost dlaně od ramene dá ohnutí lokte a z ní vyjde odstup dlaně do strany.
+ * Paže je pak nad vodorovnou, předloktí skoro svisle a dlaně hledí dopředu.
+ */
+export const HANDS_UP = Object.freeze({ nad: 0.08, pred: 0.03, loket: (40 * Math.PI) / 180 });
+// Výchozí úhly pro IK rukou nahoře (přírůstky strany 1): paže zvednutá přes upažení se zkrutem.
+const HANDS_UP_REF = [-1.2, -0.9, 1.35, -0.6];
+
+/** Cíl dlaně strany 1 při rukou nahoře v souřadnicích postavy. */
+export function handsUpTarget(kostra) {
+  const { temeno, rameno1 } = kostra.body,
+    forearm = PART_NAMES.indexOf('predlokti1');
+  // vzdálenost dlaně od ramene při lokti ohnutém o HANDS_UP.loket (nezávisí na natočení ramene)
+  const frames = boneFrames(kostra, { joints: { predlokti1: [-HANDS_UP.loket, 0, 0] }, root: {} });
+  const reach = distance(
+    frames[PART_NAMES.indexOf('paze1')].origin,
+    pointOn(kostra, frames, forearm, palmPoint(kostra, 1)),
+  );
+  const y = temeno[1] + HANDS_UP.nad,
+    z = kostra.dily.hlava.stred[2] + HANDS_UP.pred;
+  const side = Math.sqrt(Math.max(0, reach ** 2 - (y - rameno1[1]) ** 2 - (z - rameno1[2]) ** 2));
+  return [rameno1[0] + side, y, z];
+}
+function handsUpFit(kostra) {
+  const target = handsUpTarget(kostra);
+  const theta = reachArm(
+    kostra,
+    1,
+    palmPoint(kostra, 1),
+    () => target,
+    (t) => armPose({}, 1, t),
+    HANDS_UP_REF,
+  );
+  return { paze: theta.slice(0, 3), predlokti: theta[3] };
+}
+
+/**
+ * Gesto „stůj“: pravá ruka zvednutá před ramenem dlaní k hráči. Hráč stojí hrac = 1,2 m před policistou
+ * (tam ho policista zastaví), cílem pohledu dlaně je jeho hrudník v 72 % výšky temene. Postava nemá
+ * zápěstí: dlaň hledí dopředu, jen když paže i předloktí leží v rovině ramen, natažená paže vpřed by
+ * dlaň otočila k zemi nebo do strany. IK proto hledá kompromis: dlaň pred = 0,30 m před ramenem,
+ * nad = 0,28 m nad ním a vne = 0,14 m vně, s vahou dlan táhne normálu dlaně k hráči. Výsledek: dlaň asi
+ * 0,25 m před ramenem ve výšce hlavy, loket ohnutý, normála dlaně do 25° od směru k hráči.
+ * Levá ruka u opasku: zápěstí 3 cm pod pasem, 2 cm před přední stěnou kvádru pánve, v 85 % šířky boku.
+ */
+export const STOP_HAND = Object.freeze({ pred: 0.3, nad: 0.28, vne: 0.14, dlan: 0.3, hrac: 1.2, hrudnik: 0.72 });
+const STOP_REF = [-1.2, 0.5, -0.5, -1.3],
+  BELT_REF = [-0.2, -0.3, 0.35, -1.4];
+
+/**
+ * Cíle gesta „stůj“ v souřadnicích postavy: dlan = pravá dlaň, hrac = hrudník hráče, ke kterému dlaň
+ * hledí, opasek = levé zápěstí.
+ */
+export function stopTargets(kostra) {
+  const shoulder = kostra.body['rameno-1'],
+    { panev } = kostra.dily,
+    pas = kostra.body.pas;
+  return {
+    dlan: [shoulder[0] - STOP_HAND.vne, shoulder[1] + STOP_HAND.nad, shoulder[2] + STOP_HAND.pred],
+    hrac: [0, STOP_HAND.hrudnik * kostra.body.temeno[1], STOP_HAND.hrac],
+    opasek: [panev.stred[0] + 0.85 * (panev.kvadr[0] / 2), pas[1] - 0.03, panev.stred[2] + panev.kvadr[2] / 2 + 0.02],
+  };
+}
+function stopFit(kostra) {
+  const { dlan, hrac, opasek } = stopTargets(kostra),
+    normal = palmNormal(kostra),
+    forearm = PART_NAMES.indexOf('predlokti-1'),
+    toward = unit(sub(hrac, dlan));
+  // normála dlaně se otáčí s předloktím; váha STOP_HAND.dlan ji táhne ke hráči
+  const facing = (frames) => sub(apply(frames[forearm].rotation, normal), toward).map((v) => v * STOP_HAND.dlan);
+  const right = reachArm(
+    kostra,
+    -1,
+    palmPoint(kostra, -1),
+    () => dlan,
+    (t) => armPose({}, -1, t),
+    STOP_REF,
+    facing,
+  );
+  const left = reachArm(
+    kostra,
+    1,
+    kostra.body.zapesti1,
+    () => opasek,
+    (t) => armPose({}, 1, t),
+    BELT_REF,
+  );
+  return {
+    prava: { paze: right.slice(0, 3), predlokti: right[3] },
+    leva: { paze: left.slice(0, 3), predlokti: left[3] },
+  };
+}
+
+/**
+ * Pózy zatčení pro kostru (počítají se až při prvním použití a pak se pamatují): ruceNahoru = paže
+ * strany 1 { paze, predlokti } (strana −1 zrcadlově), stuj = { prava, leva } jako přírůstky k póze v klidu.
+ */
+function arrestFit(kostra) {
+  return freeze({ ruceNahoru: handsUpFit(kostra), stuj: stopFit(kostra) });
 }
 
 // ---- jezdec na kole
@@ -468,6 +592,7 @@ const tunings = new WeakMap();
  *   trubky (m), frame = 'e137' (sdílený rám) nebo 'mh' (rám podle jezdce, viz bikeFrame),
  *   tilt a head = předklon hrudníku a natočení hlavy, leg a arm = [délka, délka, úhel, úhel] průmětů
  *   článků do roviny y–z (viz planarLimb).
+ * - arrest (E145, počítá se až při prvním čtení): ruce nahoru a gesto „stůj“, viz arrestFit().
  * Tabulka s naměřenými úhly (pozy, E137) je použije. Tabulka bez nich dostane ruce v bok z IK a telefon
  * z IK, má-li osy telefonu (MakeHuman); jinak úhly telefonu E137.
  */
@@ -479,7 +604,7 @@ export function poseTuning(kostra) {
     bike = bikeBody(kostra);
   const phone = pozy || !kostra.telefon ? null : phoneFit(kostra),
     measured = pozy ?? KOSTRA_E137.pozy;
-  const tuning = freeze({
+  const tuning = {
     root: b.panev[1],
     stride: bothSides((side) => b['kycel' + side][1]) / KYCEL_E137,
     swim: b.krk[1] - KRK_PLAVANI,
@@ -490,7 +615,11 @@ export function poseTuning(kostra) {
     akimbo: pozy ? { paze: [...pozy.bok.paze], predlokti: pozy.bok.predlokti } : akimboFit(kostra),
     bike,
     ride: rideFit(kostra, bike),
-  });
+  };
+  // pózy zatčení potřebuje jen hrdina a policisté, proto se počítají až při prvním čtení
+  let arrest = null;
+  Object.defineProperty(tuning, 'arrest', { get: () => (arrest ??= arrestFit(kostra)) });
+  freeze(tuning);
   if (Object.isFrozen(kostra)) tunings.set(kostra, tuning);
   return tuning;
 }

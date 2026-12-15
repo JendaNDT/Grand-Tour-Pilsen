@@ -412,6 +412,10 @@ test('profese ve hře: L2 do načtení atlasu, pak L1, L0 líně ve sdílené me
     const geo = officer.userData.geo;
     assert.equal(geo.profession, 'policistka');
     assert.equal(geo.role, 'policie');
+    // policisté nemají telefon (chodci ho berou z geo.look.phone) a kostru mají z tabulky profese
+    assert.equal(!!geo.look?.phone, false);
+    assert.equal(geo.kostra, professionSkeleton(model, 'policistka'));
+    assert.equal(geo.tuning, poseTuning(geo.kostra));
     assert.equal(officer.userData.level, 'L2', 'bez atlasu barvy stěn L2');
     assert.equal(officer.geometry, geo.levels.L2);
     assert.equal(officer.material, L1);

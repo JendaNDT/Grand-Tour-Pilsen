@@ -14,7 +14,8 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 5. Náhledy pro autora | hotovo, schváleno 15. 12. 2026 |
 | 6. Data hry | hotovo |
 | 7. Načtení ve hře | hotovo |
-| 8.–12. | zbývá |
+| 8. Pózy | hotovo |
+| 9.–12. | zbývá |
 
 ## Kroky 1–5 (stručně)
 
@@ -71,6 +72,22 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
 - Testy `tests/character-profession.test.js` (13). Test zahřátí v `tests/character-material.test.js`
   oprávněně čeká i materiály profesí.
 
+## Krok 8: pózy
+
+- Profese mají tabulku kostry jako typy MakeHuman, chůze, činnosti, reakce, pád a ragdoll jdou stejnými
+  funkcemi. Tabulka profese nese i normálu pravé dlaně (`dlan`, `palmNormal`).
+- `character-skeleton.js`: `poseTuning(kostra).arrest` se počítá až při prvním čtení (IK přes `reachArm`
+  s dalším residuem pro natočení dlaně). Ruce nahoru: dlaně 8 cm nad temenem, loket 40°, předloktí skoro
+  svisle, dlaně dopředu. Stůj: pravá dlaň asi 0,27 m před ramenem a 0,31 m nad ním, normála dlaně
+  12–17° od směru k hrudníku hráče 1,2 m před policistou (E137 1°). Levé zápěstí u opasku do 2 cm.
+- `character-pose.js`: `s.stuj` a `s.ruceNahoru` (váhy 0–1) nahradí pohyb paží (chůze, gesta, činnosti),
+  platí i s `?animace=puvodni`. Výsledek je v mezích kloubů ještě před oříznutím.
+- Policisté nemají telefon (`geo.look` chybí), pizzu nosí jen hráč. Mávání řeší chodci (krok 9).
+- Náhled póz z Blenderu (CPU skinning z herních dat) viděl autor v rozhovoru.
+- Testy `tests/character-poses-rb.test.js` (6): čísla póz profesí, ruce v bok, prokluz, dlaň, ruce nahoru
+  a stůj u E137, 12 typů, hrdiny a 10 profesí, váhy a přednost póz, Jolt u policistů a druhé nejmenší
+  profese (bez NaN, klid do 4 s, vstanou do 5 cm, srážky překrytých dílů vypnuté).
+
 ## Odchylky od zadání
 
 - **Úrovně jen z plné sítě.** FBX obsahují jen síť `hipoly`, nižší sítě jsou jen v `.max`.
@@ -87,6 +104,14 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
 - **Brašna podle pohlaví:** `kus-brasna-muz|zena-L0|L1|L2` místo `kus-brasna-L0|L1|L2`.
 - **Profese do načtení atlasu na L2.** L0 a L1 nesou ve vrcholu jen 0,5, bez atlasu by byly šedé.
 - **Ukázka obsahuje i pošťáka a pošťačku** (brašna ve hře), ve hře budou až v E147.
+- **Stůj bez natažené paže.** Postava nemá zápěstí, dlaň hledí dopředu jen s paží v rovině ramen. Natažená
+  paže vpřed by dlaň otočila k zemi nebo do strany (a připomínala by nevhodné gesto). Ruka je zvednutá
+  před ramenem ve výšce hlavy, loket ohnutý, dlaň k hráči.
+- **Ruce nahoru do široka.** Rameno zvedne paži nejvýš asi 70° nad vodorovnou, s mírně pokrčenými lokty
+  (40°) jsou dlaně 0,3–0,5 m od osy těla.
+- **Prokluz profesí při 1,4 m/s 1,95–2,10 cm** (typy MakeHuman 1,72–1,92 cm). Krok se řídí výškou kyčlí jako
+  u MakeHuman. Hlídky chodí 1,2 m/s (do 2 cm). Krok podle délky nohou by zlepšil profese, ale zhoršil
+  typy MakeHuman na 2,10 cm; návrh pro E147 (řidiči MHD a pošťák chodí jako chodci).
 - **Nové moduly místo rozšíření:** `tools/postavy_rb/atlas.py` a `glb.py` používají funkce
   `tools/postavy_mh` (sbalení, okraje, vázaný kus, kanonický zápis). `tools/postavy_mh`
   a `postavy-mh.glb` se nemění.
@@ -97,13 +122,15 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
   Instance reference no longer exists“ už u prázdné stránky (`getCurrentTexture`), stejně u verze kroku 6.
   Snímek ukázky a prohlížečové testy zatím nejdou. Ověřit na Macu autora nebo v kontrole `prohlizec`.
 - README při uzavření: `?profese=0` a `?profese=ukazka`.
+- **Pózy zatčení předem (krok 10):** líný výpočet trvá u hrdiny a profesí 3–7 ms, u E137 asi 30 ms (IK
+  rukou nahoře nedosáhne cíle kvůli dlani posunuté k tělu). Scéna je spočítá při startu hry a vzniku hlídky.
 
 ## Prostředí
 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13). Testy s Blenderem:
   `BLENDER_PYTHON=/home/user/venv-e145/bin/python`. Data E144 v `data-raw/postavy-mh` jsou sestavená.
 
-## Poslední testy (krok 7)
+## Poslední testy (krok 8)
 
-- `npm test`: 1 047 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm test`: 1 053 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
 - Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.

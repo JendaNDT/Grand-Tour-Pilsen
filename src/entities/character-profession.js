@@ -220,8 +220,8 @@ function freeze(value) {
 }
 
 /**
- * Tabulka kostry profese ve tvaru character-skeleton.js: { body, dily: { díl: { stred, kvadr } } }
- * (bez telefonu). Pro jeden model a profesi vrací vždy tentýž zamčený objekt.
+ * Tabulka kostry profese ve tvaru character-skeleton.js: { body, dily: { díl: { stred, kvadr } }, dlan }
+ * (bez telefonu, dlan = normála pravé dlaně). Pro jeden model a profesi vrací vždy tentýž zamčený objekt.
  */
 export function professionSkeleton(model, id) {
   let cache = skeletonCache.get(model);
@@ -232,7 +232,8 @@ export function professionSkeleton(model, id) {
     const dily = Object.fromEntries(
       PART_NAMES.map((part) => [part, { stred: [...source.dily[part].stred], kvadr: [...source.dily[part].rozmer] }]),
     );
-    cache.set(id, freeze({ body, dily }));
+    // normála pravé dlaně pro gesto „stůj“ (viz palmNormal v character-skeleton.js)
+    cache.set(id, freeze({ body, dily, dlan: [...source.dlan_normala] }));
   }
   return cache.get(id);
 }
