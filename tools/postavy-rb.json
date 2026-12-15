@@ -1,0 +1,403 @@
+{
+  "adresa": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/",
+  "licence": "MIT",
+  "licence_soubor": {
+    "bajty": 1066,
+    "cesta": "LICENSE.md",
+    "sha256": "17474e386e0b9e1a700cc3d06b2b0882a2c376d9c6b49c7f8274409b8f8d2352"
+  },
+  "postavy": {
+    "delnice": {
+      "pohlavi": "zena",
+      "role": "delnik",
+      "soubory": [
+        {
+          "bajty": 603248,
+          "cesta": "Assets/Avatars/Professions/Construction_Female_01/Export/Construction_Female_01.fbx",
+          "sha256": "17d236c4e880bc10742a48dba643dc4cc13cd408bc10a18608de7a6cdb8b1e3b"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Female_01/Textures/f101_body_color.tga",
+          "sha256": "1d7cc8b2e04c1664de8243642ffdbb21b97ddc8d004819b13a2bba0123f53145"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Female_01/Textures/f101_head_color.tga",
+          "sha256": "2c97fa8deac807f40ddb43b628f5ac6ec6866dc9429d17ade1a54a4323ab2e4a"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Construction_Female_01/Textures/f101_helmet_color.tga",
+          "sha256": "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"
+        }
+      ],
+      "textury_fbx": [
+        "f101_body_color.tga",
+        "f101_body_normal.tga",
+        "f101_body_specular.tga",
+        "f101_head_color.tga",
+        "f101_head_normal.tga",
+        "f101_head_specular.tga",
+        "f101_helmet_color.tga",
+        "f101_helmet_normal.tga",
+        "f101_helmet_specular.tga"
+      ],
+      "zaklad": "Construction_Female_01"
+    },
+    "delnik1": {
+      "pohlavi": "muz",
+      "role": "delnik",
+      "soubory": [
+        {
+          "bajty": 542464,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_02/Export/Construction_Male_02.fbx",
+          "sha256": "1c10ca643745aaa7db38e1ba85bd3f0c18f76a70df430b319d4438990561d3bb"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_02/Textures/m101_body_color.tga",
+          "sha256": "193f8332af1c4b5a2fd5de8d811c76cd35ab77c28ffb38910366f85f1ff8227c"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_02/Textures/m101_head_color.tga",
+          "sha256": "e78198aaa2f4ce94e4ac884947e0775ad5dec913601997525ca573f1fc9cfed5"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_02/Textures/m101_helmet_color.tga",
+          "sha256": "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"
+        }
+      ],
+      "textury_fbx": [
+        "m101_body_color.tga",
+        "m101_body_normal.tga",
+        "m101_body_specular.tga",
+        "m101_head_color.tga",
+        "m101_head_normal.tga",
+        "m101_head_specular.tga",
+        "m101_helmet_color.tga",
+        "m101_helmet_normal.tga",
+        "m101_helmet_specular.tga"
+      ],
+      "zaklad": "Construction_Male_02"
+    },
+    "delnik2": {
+      "pohlavi": "muz",
+      "role": "delnik",
+      "soubory": [
+        {
+          "bajty": 663472,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_04/Export/Construction_Male_04.fbx",
+          "sha256": "cc42e4e17bdf4a46a3225f81ab9dfe0066ad2b2fe8b64f1d96a920ceb9635779"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_04/Textures/m103_body_color.tga",
+          "sha256": "80e27cd65c5f4f81becbb47221c6a7ca82e29e3ac69b361fa188bb824d29e7c4"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_04/Textures/m103_head_color.tga",
+          "sha256": "159faae75fa8bbb31831718c55f327423e82f32f6799cf482d9e6193e686151f"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_04/Textures/m103_helmet_color.tga",
+          "sha256": "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"
+        },
+        {
+          "bajty": 3145772,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_04/Textures/m103_tools_color.tga",
+          "sha256": "a2c99065c0abbc80edd4f509101c003cd1c564c9887b5ec60755c0772d4466e1"
+        }
+      ],
+      "textury_fbx": [
+        "m103_body_color.tga",
+        "m103_body_normal.tga",
+        "m103_body_specular.tga",
+        "m103_head_color.tga",
+        "m103_head_normal.tga",
+        "m103_head_specular.tga",
+        "m103_helmet_color.tga",
+        "m103_helmet_normal.tga",
+        "m103_helmet_specular.tga",
+        "m103_tools_color.tga",
+        "m103_tools_normal.tga",
+        "m103_tools_specular.tga"
+      ],
+      "zaklad": "Construction_Male_04"
+    },
+    "delnik3": {
+      "pohlavi": "muz",
+      "role": "delnik",
+      "soubory": [
+        {
+          "bajty": 566144,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_07/Export/Construction_Male_07.fbx",
+          "sha256": "2d0745bf8551fbf6bf439c3cc36da36e600cab158b4f500041355b51d3a8e876"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_07/Textures/m107_body_color.tga",
+          "sha256": "8472cafe735a8b3f495dcd1021a92f0468ea720d7cfce86cdd85911ed1fed565"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_07/Textures/m107_head_color.tga",
+          "sha256": "d143f1cfef994f440840564cc4955e5f17a1c7a40d15f9cb0f5a20f358da9075"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_07/Textures/m107_helmet_color.tga",
+          "sha256": "5177905cdddefd5fe0729b0b7d3b8bf187b5d7c1d278bbf83c130070148436c0"
+        }
+      ],
+      "textury_fbx": [
+        "m107_body_color.tga",
+        "m107_body_normal.tga",
+        "m107_body_specular.tga",
+        "m107_head_color.tga",
+        "m107_head_normal.tga",
+        "m107_head_specular.tga",
+        "m107_helmet_color.tga",
+        "m107_helmet_normal.tga",
+        "m107_helmet_specular.tga"
+      ],
+      "zaklad": "Construction_Male_07"
+    },
+    "delnik4": {
+      "pohlavi": "muz",
+      "role": "delnik",
+      "soubory": [
+        {
+          "bajty": 584816,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_08/Export/Construction_Male_08.fbx",
+          "sha256": "531dcbf7d42a619bd2d462cac16eb1ebb4098ab68bbd179275cea44089930edf"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_08/Textures/m108_body_color.tga",
+          "sha256": "1d7cc8b2e04c1664de8243642ffdbb21b97ddc8d004819b13a2bba0123f53145"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_08/Textures/m108_head_color.tga",
+          "sha256": "828e8922f487dcb20ef366cf4a90c749d41033b87bcd232154993a0c88a5db1e"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Construction_Male_08/Textures/m108_helmet_color.tga",
+          "sha256": "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"
+        }
+      ],
+      "textury_fbx": [
+        "m108_body_color.tga",
+        "m108_body_normal.tga",
+        "m108_body_specular.tga",
+        "m108_head_color.tga",
+        "m108_head_normal.tga",
+        "m108_head_specular.tga",
+        "m108_helmet_color.tga",
+        "m108_helmet_normal.tga",
+        "m108_helmet_specular.tga"
+      ],
+      "zaklad": "Construction_Male_08"
+    },
+    "policista1": {
+      "pohlavi": "muz",
+      "role": "policie",
+      "soubory": [
+        {
+          "bajty": 725744,
+          "cesta": "Assets/Avatars/Professions/Police_Male_03/Export/Police_Male_03.fbx",
+          "sha256": "961a0b30cdf59e10677d0121f0c7d0f6b213a73dff85773a4af3d2140e6a3797"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Police_Male_03/Textures/m172_body_color.tga",
+          "sha256": "488be39829e8c185848879890cddd15c8cd300daca5d3bdd75a6b018e5791986"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Police_Male_03/Textures/m172_equipment_color.tga",
+          "sha256": "61f3e08608bf7ede62aacad96483dad966ba8a752099d454b190145c9fac4eb0"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Police_Male_03/Textures/m172_head_color.tga",
+          "sha256": "5db4aa876d79a12e7dd95808c3d1f2a5b42aa4eed36cf7f293f5062a3f495ce0"
+        }
+      ],
+      "textury_fbx": [
+        "m172_body_color.tga",
+        "m172_body_normal.tga",
+        "m172_body_specular.tga",
+        "m172_equipment_color.tga",
+        "m172_equipment_normal.tga",
+        "m172_equipment_specular.tga",
+        "m172_head_color.tga",
+        "m172_head_normal.tga",
+        "m172_head_specular.tga",
+        "m172_pistol_color.tga",
+        "m172_pistol_normal.tga",
+        "m172_pistol_specular.tga"
+      ],
+      "zaklad": "Police_Male_03"
+    },
+    "policista2": {
+      "pohlavi": "muz",
+      "role": "policie",
+      "soubory": [
+        {
+          "bajty": 602400,
+          "cesta": "Assets/Avatars/Professions/Police_Male_01/Export/Police_Male_01.fbx",
+          "sha256": "d7240f089e193470e86078ed3455dcd6b3224de87de7fc1cf1368338c4372b06"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Police_Male_01/Textures/m220_body_color.tga",
+          "sha256": "56f512cf0ec2c2ec1395a2ec44a97d6d155fd1b56cb63768c6bb61ef899c6b29"
+        },
+        {
+          "bajty": 1572908,
+          "cesta": "Assets/Avatars/Professions/Police_Male_01/Textures/m220_equipment_color.tga",
+          "sha256": "49b76a3683b85fa68978d29d2cfc098b8ae0bc7c6e95aae92c47941a5e6fd33d"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Police_Male_01/Textures/m220_head_color.tga",
+          "sha256": "7576a629adfba8eb6198a5b75cd97f4820081e29d5d4e05518e83df0e5fb4262"
+        }
+      ],
+      "textury_fbx": [
+        "m220_body_color.tga",
+        "m220_body_normal.tga",
+        "m220_body_specular.tga",
+        "m220_equipment_color.tga",
+        "m220_equipment_normal.tga",
+        "m220_equipment_specular.tga",
+        "m220_head_color.tga",
+        "m220_head_normal.tga",
+        "m220_head_specular.tga",
+        "m220_pistol_color.tga",
+        "m220_pistol_normal.tga",
+        "m220_pistol_specular.tga"
+      ],
+      "zaklad": "Police_Male_01"
+    },
+    "policistka": {
+      "pohlavi": "zena",
+      "role": "policie",
+      "soubory": [
+        {
+          "bajty": 626544,
+          "cesta": "Assets/Avatars/Professions/Security_Female_01/Export/Security_Female_01.fbx",
+          "sha256": "a2376f6b17680b717f67ddc836125efc5f1a5525208166428d6bf6680c8c3743"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Security_Female_01/Textures/f170_body_color.tga",
+          "sha256": "e957d79f2f398815773dc16b6be10f3cddec953db6db405b5b9db4068d864d17"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Security_Female_01/Textures/f170_hat_color.tga",
+          "sha256": "a63971b1abb565d5c009a2e601217e493bb9501f56439e60468ef532fec0020d"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Security_Female_01/Textures/f170_head_color.tga",
+          "sha256": "beed938304a690ffc2528253e8f374feeb8a516b7841a61b92651104cc867df2"
+        }
+      ],
+      "textury_fbx": [
+        "f170_body_color.tga",
+        "f170_body_normal.tga",
+        "f170_body_specular.tga",
+        "f170_hat_color.tga",
+        "f170_hat_normal.tga",
+        "f170_hat_specular.tga",
+        "f170_head_color.tga",
+        "f170_head_normal.tga",
+        "f170_head_specular.tga",
+        "f170_pistol_color.tga",
+        "f170_pistol_normal.tga",
+        "f170_pistol_specular.tga"
+      ],
+      "zaklad": "Security_Female_01"
+    },
+    "ridic": {
+      "pohlavi": "muz",
+      "role": "ridic",
+      "soubory": [
+        {
+          "bajty": 548656,
+          "cesta": "Assets/Avatars/Professions/Pilot_Male_03/Export/Pilot_Male_03.fbx",
+          "sha256": "930b7d4405054ce4511b25e2968218be3a892d0eaf91a00f6657b20449ab7578"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Pilot_Male_03/Textures/m167_body_color.tga",
+          "sha256": "aa2492306f47d261d4be8c184c07b6f391d1f8a10e4e84a2dbbe24df0e20c778"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Pilot_Male_03/Textures/m167_head_color.tga",
+          "sha256": "3dbb7c0ff435b91e568708f931333428b64797bd89bf04ccaf3a85d494d13dc5"
+        }
+      ],
+      "textury_fbx": [
+        "m167_body_color.tga",
+        "m167_body_normal.tga",
+        "m167_body_specular.tga",
+        "m167_head_color.tga",
+        "m167_head_normal.tga",
+        "m167_head_specular.tga"
+      ],
+      "zaklad": "Pilot_Male_03"
+    },
+    "ridicka": {
+      "pohlavi": "zena",
+      "role": "ridic",
+      "soubory": [
+        {
+          "bajty": 575424,
+          "cesta": "Assets/Avatars/Professions/Pilot_Female_01/Export/Pilot_Female_01.fbx",
+          "sha256": "d0e94f954560ce358836c20568179b71ce1a307ef033c5554e7e8e2846a6c603"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Pilot_Female_01/Textures/f168_body_color.tga",
+          "sha256": "546c25b285897fb209dd602acd48f25f630cce4f464b389faa9aaa346b95c3b0"
+        },
+        {
+          "bajty": 6291500,
+          "cesta": "Assets/Avatars/Professions/Pilot_Female_01/Textures/f168_hat_color.tga",
+          "sha256": "9d35c29a2db11a0e2d3f3a5a8f0df148dccb27bf57288eb2e29937e380b7a948"
+        },
+        {
+          "bajty": 12582956,
+          "cesta": "Assets/Avatars/Professions/Pilot_Female_01/Textures/f168_head_color.tga",
+          "sha256": "23ae16d91cd2e44102edbb50d3621262aae7e179e64957a1ae81bf80c90eeba4"
+        }
+      ],
+      "textury_fbx": [
+        "f168_body_color.tga",
+        "f168_body_normal.tga",
+        "f168_body_specular.tga",
+        "f168_hat_color.tga",
+        "f168_hat_normal.tga",
+        "f168_hat_specular.tga",
+        "f168_head_color.tga",
+        "f168_head_normal.tga",
+        "f168_head_specular.tga"
+      ],
+      "zaklad": "Pilot_Female_01"
+    }
+  },
+  "poznamka": "Stahuje se jen hlavní FBX a barevné textury, na které FBX odkazuje. Normálové mapy, lesk, textury pistole, _facial.fbx a pohyby se nestahují.",
+  "repozitar": "microsoft/Microsoft-Rocketbox",
+  "revize": "0943055db6ec570bcef9f2c8b41c9e5467c808f9"
+}
