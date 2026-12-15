@@ -10,6 +10,7 @@ import { validRoadSurfaces } from './world/road-surfaces.js';
 import { modelParts, SHELTER_MODEL_URL, validShelterModel } from './world/street-models.js';
 import { CHARACTER_MODEL_URL, characterModelParts, validCharacterModel } from './entities/character-model.js';
 import { MH_MODEL_URL, loadsMhModel, mhModelParts, validMhModel } from './entities/character-mh.js';
+import { PROFESSION_MODEL_URL } from './entities/character-profession.js';
 import { CAR_MODEL_URL, carModelParts, validCarModel } from './entities/car-model.js';
 import { TRANSIT_MODEL_URL, validTransitModel } from './entities/transit-model.js';
 
@@ -419,6 +420,22 @@ export async function loadCathedralNave(request = fetch, base = import.meta.env?
     return cathedralNaveModel(buffer);
   } catch (error) {
     console.warn('Vynechávám model ' + CATHEDRAL_NAVE_URL + ' · ' + error.message);
+    return null;
+  }
+}
+
+/**
+ * Model profesí z Rocketboxu (E145). Hra ho stahuje až po startu (po modelu postav MakeHuman), aby start
+ * nezdržel. Nikdy nevyhodí chybu: při výpadku sítě, cizím otisku nebo poškozeném souboru vrátí null
+ * a hra je bez profesí jako v E144. Obsah ověří installProfessionModel.
+ */
+export async function loadProfessionModel(request = fetch, base = import.meta.env?.BASE_URL || '/') {
+  try {
+    const buffer = await fetchBuffer(base + PROFESSION_MODEL_URL, null, OPTIONAL_LIMITS, request);
+    if (!matchesGraphicAsset(PROFESSION_MODEL_URL, buffer)) throw new Error('nesouhlasí otisk');
+    return mhModelParts(buffer);
+  } catch (error) {
+    console.warn('Vynechávám model ' + PROFESSION_MODEL_URL + ' · ' + error.message);
     return null;
   }
 }

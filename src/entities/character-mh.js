@@ -847,3 +847,5 @@ export function composeMh(model, podoba, level, paleta, { atlas = false } = {}) 
 }
 
 export { PHONE_BONE as MH_PHONE_BONE };
+// Kontrola vázaného kusu pro brašnu pošťáka v modelu profesí (character-profession.js, E145).
+export { checkMesh as checkMhMesh, PIECE_FORMATS as MH_PIECE_FORMATS };

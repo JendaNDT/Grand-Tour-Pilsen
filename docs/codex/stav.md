@@ -13,7 +13,8 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 4. Pošťák | hotovo |
 | 5. Náhledy pro autora | hotovo, schváleno 15. 12. 2026 |
 | 6. Data hry | hotovo |
-| 7.–12. | zbývá |
+| 7. Načtení ve hře | hotovo |
+| 8.–12. | zbývá |
 
 ## Kroky 1–5 (stručně)
 
@@ -52,6 +53,24 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
   atlasu, hustota ± 20 %, brašna, dvě sestavení se shodným sha256, reference E144 na 1 %.
   Test O hře a README pro Rocketbox v `tests/about-text.test.js`.
 
+## Krok 7: načtení ve hře
+
+- `src/entities/character-profession.js`: přepínač `professionMode` (`?profese=0`, `?profese=ukazka`, bez
+  MakeHuman vypnuto), kontrola modelu (verze, sítě, stropy L0 ≤ 5 000, L1 ≤ 2 400, L2 ≤ 1 000, rozsahy
+  materiálů, sha256 atlasu proti `graphics-manifest.json`, otisk atlasu E144 a vazby brašny),
+  `composeProfession` (stejné atributy jako `composeMh`), kostra, `withPostBags` (pošťák) a rozestavení ukázky.
+- `character-material.js`: druhá dvojice materiálů `profese-L0|L1` se stejnými uzly. Atlas profesí je
+  `SRGBColorSpace` (WGSL kód je stejný, převod dělá formát textury), neutrální textura 188 sRGB.
+  Telefon v každé předvolbě a nízká předvolba stáhnou poloviční atlas (`professionAtlasSize`).
+- `models.js`: `installProfessionModel`, `makeProfessionMesh`, `makePostaMesh`, sdílené stropy a mezipaměť
+  L0 (klíče `rb:<jméno>`), do načtení atlasu profesí síť L2 s barvami stěn, zahřátí materiálů profesí
+  při startu, `addCharacterMesh` pro postavy mimo chodce.
+- `src/data.js` `loadProfessionModel` a `src/game/professions.js`: stažení po startu (`main.js` po
+  `warmup`), stav `game.professions`, ukázka 10 profesí, pošťáka a pošťačky 4 m před hrdinou.
+- Složení všech 30 sítí trvá v Node 25 ms, kontrola modelu 12 ms.
+- Testy `tests/character-profession.test.js` (13). Test zahřátí v `tests/character-material.test.js`
+  oprávněně čeká i materiály profesí.
+
 ## Odchylky od zadání
 
 - **Úrovně jen z plné sítě.** FBX obsahují jen síť `hipoly`, nižší sítě jsou jen v `.max`.
@@ -66,23 +85,25 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
   Místo `_SKUPINA` jsou vrcholy seřazené podle materiálu a rozsahy jsou v extras. L2 nemá UV,
   ale barvu ve vrcholech (COLOR_0). Formát podle zadání by měl asi 2,39 MB.
 - **Brašna podle pohlaví:** `kus-brasna-muz|zena-L0|L1|L2` místo `kus-brasna-L0|L1|L2`.
+- **Profese do načtení atlasu na L2.** L0 a L1 nesou ve vrcholu jen 0,5, bez atlasu by byly šedé.
+- **Ukázka obsahuje i pošťáka a pošťačku** (brašna ve hře), ve hře budou až v E147.
 - **Nové moduly místo rozšíření:** `tools/postavy_rb/atlas.py` a `glb.py` používají funkce
   `tools/postavy_mh` (sbalení, okraje, vázaný kus, kanonický zápis). `tools/postavy_mh`
   a `postavy-mh.glb` se nemění.
 
-## Poznámky pro krok 7
+## Otevřené body
 
-- Čtečka: i16 POSITION × 0,0001, rozsahy materiálů místo `_SKUPINA`, L2 bez UV (doplnit UV
-  neutrálního bloku z extras), atlas `SRGBColorSpace`, telefon a nízká předvolba `atlas-profese-pul.webp`.
-- Brašna se skládá do postavy MakeHuman (atlas E144), ne do profese.
+- **Prohlížeč v cloudu nekreslí WebGPU do plátna:** Chromium 158 se SwiftShaderem hlásí „A valid external
+  Instance reference no longer exists“ už u prázdné stránky (`getCurrentTexture`), stejně u verze kroku 6.
+  Snímek ukázky a prohlížečové testy zatím nejdou. Ověřit na Macu autora nebo v kontrole `prohlizec`.
+- README při uzavření: `?profese=0` a `?profese=ukazka`.
 
 ## Prostředí
 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13). Testy s Blenderem:
   `BLENDER_PYTHON=/home/user/venv-e145/bin/python`. Data E144 v `data-raw/postavy-mh` jsou sestavená.
 
-## Poslední testy (krok 6)
+## Poslední testy (krok 7)
 
-- `npm test`: 1 034 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
-- `npm run test:python` s `BLENDER_PYTHON`: 387, z toho 16 přeskočených.
-- `flake8 --max-line-length 120` na `tools/postavy_rb` a `tests/test_postavy_rb_data.py` bez nálezů.
+- `npm test`: 1 047 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.

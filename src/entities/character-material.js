@@ -9,6 +9,12 @@
 // vlasech), L1 a L2 jsou jednostranné bez alfa testu. Postava je jedna síť s jedním materiálem, takže
 // má vždy jedno vykreslovací volání na průchod. Do načtení atlasu, při chybě a s ?textury-postav=0
 // vzorkuje uzel neutrální texturu 1×1 (128, 128, 128, 255) a postavy mají jen barvy palety.
+//
+// Profese z Rocketboxu (E145) mají druhou dvojici materiálů se stejnými uzly a vlastním atlasem
+// public/textures/postavy/atlas-profese.webp. Ten nese skutečnou barvu v sRGB (colorSpace SRGBColorSpace,
+// GPU ji převede na lineární při čtení, kód shaderu je stejný jako u chodců), vrchol L0 a L1 lineárně 0,5
+// a vrchol L2 průměrnou barvu stěny. Neutrální textura profesí je (188, 188, 188) v sRGB, tedy 0,5
+// lineárně jako neutrální plocha atlasu profesí.
 import * as THREE from 'three/webgpu';
 import { float, sRGBTransferEOTF, texture, uniform, uv, vertexColor } from 'three/tsl';
 import { graphicAsset } from '../world/graphic-asset.js';
@@ -20,6 +26,16 @@ export const CHARACTER_ATLAS = Object.freeze({
 });
 export const CHARACTER_ATLAS_SIDE = Object.freeze({ plny: 2048, pul: 1024 });
 export const NEUTRAL_TEXEL = Object.freeze([128, 128, 128, 255]);
+// Atlas profesí (E145): šířka × výška, poloviční má stejné UV.
+export const PROFESSION_ATLAS = Object.freeze({
+  plny: 'textures/postavy/atlas-profese.webp',
+  pul: 'textures/postavy/atlas-profese-pul.webp',
+});
+export const PROFESSION_ATLAS_SIZE = Object.freeze({
+  plny: Object.freeze([2048, 1920]),
+  pul: Object.freeze([1024, 960]),
+});
+export const PROFESSION_NEUTRAL_TEXEL = Object.freeze([188, 188, 188, 255]);
 export const CHARACTER_ALPHA_TEST = 0.5;
 /**
  * Kalibrace jasu proti postavám E137 (Lambert bez světla oblohy, se zastíněním upečeným v barvách).
@@ -38,6 +54,14 @@ export function characterAtlasSize(quality, phone) {
   if (quality === 'low') return 'pul';
   if (quality === 'medium' && phone) return 'pul';
   return 'plny';
+}
+
+/**
+ * Velikost atlasu profesí (E145): telefon v každé předvolbě a nízká předvolba stáhnou poloviční
+ * (1024 × 960, stejné UV), ostatní plný (2048 × 1920).
+ */
+export function professionAtlasSize(quality, phone) {
+  return phone || quality === 'low' ? 'pul' : 'plny';
 }
 
 /**
@@ -75,9 +99,9 @@ export function characterColor(atlas, vertex, gain = CHARACTER_GAIN) {
 }
 
 // Neutrální i načtený atlas mají stejný typ a filtry: na nich závisí kód shaderu, takže výměna textury
-// v uzlu nezakládá novou pipeline.
-function configure(texture) {
-  texture.colorSpace = THREE.NoColorSpace;
+// v uzlu nezakládá novou pipeline. Atlas chodců je datový (NoColorSpace), atlas profesí sRGB.
+function configure(texture, colorSpace = THREE.NoColorSpace) {
+  texture.colorSpace = colorSpace;
   texture.flipY = false;
   texture.premultiplyAlpha = false;
   texture.type = THREE.UnsignedByteType;
@@ -90,96 +114,144 @@ function configure(texture) {
   return texture;
 }
 
-/** Neutrální textura 1×1 (128, 128, 128, 255): barva = barva palety. */
-export function neutralCharacterTexture() {
-  const tex = new THREE.DataTexture(new Uint8Array(NEUTRAL_TEXEL), 1, 1);
-  tex.name = 'postavy-neutralni';
-  return configure(tex);
+// Dvě sady: chodci MakeHuman (E144) a profese z Rocketboxu (E145). Liší se jen atlasem a jménem.
+const KINDS = {
+  postavy: {
+    files: CHARACTER_ATLAS,
+    size: (size) => [CHARACTER_ATLAS_SIDE[size], CHARACTER_ATLAS_SIDE[size]],
+    neutral: NEUTRAL_TEXEL,
+    colorSpace: THREE.NoColorSpace,
+    material: 'postava',
+    warning: 'Atlas postav se nepodařilo načíst, zůstanou barvy palety.',
+  },
+  profese: {
+    files: PROFESSION_ATLAS,
+    size: (size) => PROFESSION_ATLAS_SIZE[size],
+    neutral: PROFESSION_NEUTRAL_TEXEL,
+    colorSpace: THREE.SRGBColorSpace,
+    material: 'profese',
+    warning: 'Atlas profesí se nepodařilo načíst, profese zůstanou v barvách L2.',
+  },
+};
+
+function neutralTexture(kind) {
+  const tex = new THREE.DataTexture(new Uint8Array(KINDS[kind].neutral), 1, 1);
+  tex.name = kind + '-neutralni';
+  return configure(tex, KINDS[kind].colorSpace);
 }
 
-/** Textura atlasu z obrázku (ImageBitmap) se stejným nastavením jako neutrální. */
-export function characterAtlasTexture(image) {
+function atlasTexture(kind, image) {
   const tex = new THREE.Texture(image);
-  tex.name = 'postavy-atlas';
+  tex.name = kind + '-atlas';
   tex.anisotropy = 4;
-  return configure(tex);
+  return configure(tex, KINDS[kind].colorSpace);
 }
 
-let shared = null;
-const atlasState = { size: null, ready: false, loading: null };
+/** Neutrální textura 1×1 (128, 128, 128, 255): barva = barva palety. */
+export const neutralCharacterTexture = () => neutralTexture('postavy');
+/** Textura atlasu z obrázku (ImageBitmap) se stejným nastavením jako neutrální. */
+export const characterAtlasTexture = (image) => atlasTexture('postavy', image);
+/** Neutrální textura profesí 1×1 (188, 188, 188, 255) v sRGB, tedy 0,5 lineárně. */
+export const neutralProfessionTexture = () => neutralTexture('profese');
+/** Textura atlasu profesí v sRGB se stejným nastavením jako neutrální textura profesí. */
+export const professionAtlasTexture = (image) => atlasTexture('profese', image);
 
-/** Sdílené materiály { L0, L1 }, uzel atlasu a uniforma 2 × kalibrace (vznikají jednou). */
-export function characterMaterials() {
-  if (shared) return shared;
-  const atlas = texture(neutralCharacterTexture(), uv());
+const sets = {};
+const atlasStates = {
+  postavy: { size: null, ready: false, loading: null },
+  profese: { size: null, ready: false, loading: null },
+};
+
+function materialsFor(kind) {
+  if (sets[kind]) return sets[kind];
+  const atlas = texture(neutralTexture(kind), uv());
   const vertex = vertexColor();
   // Kalibrace je uniforma, aby šla při měření jasu doladit bez nové pipeline.
   const gain = uniform(2 * CHARACTER_GAIN);
   const color = atlas.rgb.mul(sRGBTransferEOTF(vertex.rgb)).mul(gain);
+  const name = KINDS[kind].material;
   const make = (l0) => {
     const material = new THREE.MeshStandardNodeMaterial({ side: l0 ? THREE.DoubleSide : THREE.FrontSide });
-    material.name = l0 ? 'postava-L0' : 'postava-L1';
+    material.name = name + (l0 ? '-L0' : '-L1');
     material.colorNode = color;
     material.roughnessNode = vertex.a;
     material.metalnessNode = float(0);
     material.userData.atlas = atlas;
+    // Stejné nastavení jako u chodců i u profesí (atlas profesí má alfu 255): stejný kód shaderu.
     if (l0) {
       material.opacityNode = atlas.a;
       material.alphaTest = CHARACTER_ALPHA_TEST;
     }
     return material;
   };
-  shared = { L0: make(true), L1: make(false), atlas, gain };
-  return shared;
+  sets[kind] = { L0: make(true), L1: make(false), atlas, gain };
+  return sets[kind];
 }
+
+/** Sdílené materiály { L0, L1 }, uzel atlasu a uniforma 2 × kalibrace (vznikají jednou). */
+export const characterMaterials = () => materialsFor('postavy');
+/** Sdílené materiály profesí { L0, L1 } se stejnými uzly a atlasem profesí (E145). */
+export const professionMaterials = () => materialsFor('profese');
 
 /** Materiál pro výsledek characterMaterialSpec. */
 export function characterMaterial(spec) {
   return characterMaterials()[spec.material];
 }
+/** Materiál profese pro výsledek characterMaterialSpec. */
+export function professionMaterial(spec) {
+  return professionMaterials()[spec.material];
+}
 
 /** Je načtený atlas (ne neutrální textura)? L0 se smí použít až potom. */
-export const characterAtlasReady = () => atlasState.ready;
+export const characterAtlasReady = () => atlasStates.postavy.ready;
 /** Načítaná nebo načtená velikost atlasu ('plny' | 'pul'), null bez atlasu. */
-export const characterAtlasLoaded = () => atlasState.size;
+export const characterAtlasLoaded = () => atlasStates.postavy.size;
+/** Je načtený atlas profesí? Do té doby mají profese jen barvy vrcholů L2. */
+export const professionAtlasReady = () => atlasStates.profese.ready;
+/** Načítaná nebo načtená velikost atlasu profesí ('plny' | 'pul'), null bez atlasu. */
+export const professionAtlasLoaded = () => atlasStates.profese.size;
 
 /**
  * Načte atlas dané velikosti ('plny' | 'pul') přes graphicAsset (kontrola otisku) a vymění ho v uzlu
  * materiálu. size null atlas nestahuje a vrátí neutrální texturu. Chyba (404, cizí otisk, rozměr)
  * hru nezastaví: zůstane neutrální textura a varování v konzoli. Vrací Promise<boolean> (atlas platí).
  */
-export function loadCharacterAtlas(size, { base, decode = decodeBitmap } = {}) {
-  const { atlas } = characterMaterials();
-  if (size === atlasState.size && atlasState.loading) return atlasState.loading;
-  atlasState.size = size;
+export const loadCharacterAtlas = (size, options) => loadAtlas('postavy', size, options);
+/** Totéž pro atlas profesí (E145). */
+export const loadProfessionAtlas = (size, options) => loadAtlas('profese', size, options);
+
+function loadAtlas(kind, size, { base, decode = decodeBitmap } = {}) {
+  const { atlas } = materialsFor(kind);
+  const state = atlasStates[kind];
+  if (size === state.size && state.loading) return state.loading;
+  state.size = size;
   if (!size) {
-    useTexture(atlas, neutralCharacterTexture(), false);
-    atlasState.loading = Promise.resolve(false);
-    return atlasState.loading;
+    useTexture(state, atlas, neutralTexture(kind), false);
+    state.loading = Promise.resolve(false);
+    return state.loading;
   }
-  const path = CHARACTER_ATLAS[size];
+  const path = KINDS[kind].files[size];
   const loading = graphicAsset(path, base)
     .then((blob) => decode(blob))
     .then((image) => {
-      if (atlasState.loading !== loading) {
+      if (state.loading !== loading) {
         image.close?.();
         return false;
       }
-      const side = CHARACTER_ATLAS_SIDE[size];
-      if (image.width !== side || image.height !== side) {
+      const [width, height] = KINDS[kind].size(size);
+      if (image.width !== width || image.height !== height) {
         image.close?.();
-        throw new Error('Nesprávný rozměr atlasu postav ' + path);
+        throw new Error('Nesprávný rozměr atlasu ' + path);
       }
-      useTexture(atlas, characterAtlasTexture(image), true);
+      useTexture(state, atlas, atlasTexture(kind, image), true);
       return true;
     })
     .catch((error) => {
-      if (atlasState.loading === loading)
-        console.warn('Atlas postav se nepodařilo načíst, zůstanou barvy palety.', error);
+      if (state.loading === loading) console.warn(KINDS[kind].warning, error);
       return false;
     });
   // Dosavadní atlas jiné velikosti má stejné UV a platí, dokud se nový nenačte.
-  atlasState.loading = loading;
+  state.loading = loading;
   return loading;
 }
 
@@ -187,10 +259,10 @@ function decodeBitmap(blob) {
   return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
-function useTexture(node, tex, ready) {
+function useTexture(state, node, tex, ready) {
   const previous = node.value;
   node.value = tex;
-  atlasState.ready = ready;
+  state.ready = ready;
   if (previous !== tex) {
     previous.image?.close?.();
     previous.dispose();

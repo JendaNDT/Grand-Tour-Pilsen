@@ -22,6 +22,7 @@ import {
   characterSwitches,
   loadCharacterAtlas,
   neutralCharacterTexture,
+  professionMaterials,
 } from '../src/entities/character-material.js';
 import {
   MH_MODEL_URL,
@@ -268,10 +269,12 @@ test('realistické postavy mají sdílený materiál, přijímají stín a zahř
       assert.equal(skinned.material, L1);
       assert.equal(skinned.receiveShadow, true);
     }
+    // E145: s profesemi (výchozí, bez ?profese=0) se zahřejí i jejich materiály se stejnými uzly.
     const warm = characterWarmupMeshes();
+    const profese = professionMaterials();
     assert.deepEqual(
       warm.map((mesh) => mesh.material),
-      [L0, L1],
+      [L0, L1, profese.L0, profese.L1],
     );
     assert.ok(warm.every((mesh) => mesh.isSkinnedMesh && mesh.receiveShadow && mesh.castShadow && !mesh.frustumCulled));
   } finally {
