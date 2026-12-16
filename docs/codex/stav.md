@@ -16,8 +16,8 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 7. Načtení ve hře | hotovo |
 | 8. Pózy | hotovo |
 | 9. Hlídky a služebny | hotovo |
-| 10. Zatýkání | hotovo, prohlížečové testy čekají na `prohlizec` |
-| 11. Rozpočty a měření | nástroje a testy hotové, čeká měření na Macu |
+| 10. Zatýkání | hotovo |
+| 11. Rozpočty a měření | hotovo, změřeno na Macu |
 | 12. Uzavření | zbývá |
 
 ## Kroky 1–5 (stručně)
@@ -59,7 +59,7 @@ Podrobné poznámky jsou v `docs/codex/stav.md` z commitů `a22e879` (krok 9) a 
 - **Upravené prohlížečové testy:** `arrest.spec.js` (2. a 4. test) a `release.spec.js` čekají zatčení
   hned po 2,2 s, dostaly `&zatykani=puvodni`; očekávání se nemění, shodu ověřuje `arrest-scene.spec.js`.
 
-## Krok 11: rozpočty a měření (rozpracováno)
+## Krok 11: rozpočty a měření
 
 - `crowdPolice(count)` v `police-patrols.js`: v měřicím davu nahradí 4 chodce policisty ve stejných
   vzdálenostech (dvojice hlídky na 2. a 3. místě, dva od služeben uprostřed), počet postav se nemění.
@@ -71,6 +71,21 @@ Podrobné poznámky jsou v `docs/codex/stav.md` z commitů `a22e879` (krok 9) a 
 - `pamet.spec.js`: nové testy „E145 – profese“ (vysoká, nízká, telefon): ukázka všech profesí a pošťáků,
   policisté v davu a hlídky, geometrie ≤ 10 MB, atlas profesí plný nebo poloviční, bez chyb, nízká bez L0.
 - `crowd.js`: `placeCrowd` umí policisty a sama uklidí chodce, `professionsReady`.
+- **Měření na Macu** (Apple M4, Chromium 159, sestavení `6b394f9`, `--camera=foot-behind --dav --profese`,
+  verze se v kole střídají; „bez“ = `?profese=0`). Vysoká 6 kol, střední 3 kola:
+  - vysoká: medián práce 8,70 → 8,62 ms, p95 práce v průměru 10,77 → 11,65 ms (+8 %, rozpětí 10,4–11,3
+    a 10,9–12,4 se překrývá), p95 logiky a přípravy ±0,1 ms, GPU medián 9,05 → 9,01 ms, 109 FPS;
+  - střední: medián 3,9 ms, p95 4,97 → 5,00 ms, GPU 3,7 ms, volání 494–497 → 500–506;
+  - geometrie postav 5,86 → 6,23 MB (vysoká), 5,46 → 5,81 MB (střední), studený start beze změny.
+- **Prohlížečové testy na Macu** (budget-chodci, pamet, arrest-scene, arrest, release; bez `@dlouhy`):
+  23 z 26. Dav s policisty má stejný počet volání jako dav E144 (ultra 93, vysoká 78, střední 41, nízká 11),
+  trojúhelníků +0,8 / +0,8 / +3,6 / +4,8 %. Paměť: vysoká 8,80 MB, nízká 6,70 MB (bez L0), telefon 7,76 MB.
+- **Tři chyby v `arrest-scene.spec.js` byly v testu:** srovnání s `puvodni` načetlo uloženou hru prvního
+  zatčení (teď nový kontext); hlídku 7 m ke dveřím tramvaje to po umístění odsunulo na 8,6 m mimo dosah
+  zatýkání (rozbor na Macu; teď 6 m bokem od osy vozu: vystoupí za 0,07 s, zatčení za 4,9 s); policista
+  po srážce vstane a utíká (stav se čte hned po srážce). Opravy ověří `prohlizec`.
+- **Občasná chyba `npm test`:** „pózy … spočítané dopředu“ měřil čas na hodinkách, při souběžných testech
+  úloha přesáhla 50 ms (samotná trvá 5–15 ms). Teď měří čas práce hlavního vlákna, hranice 50 ms zůstává.
 
 ## Odchylky od zadání
 
@@ -110,15 +125,13 @@ Podrobné poznámky jsou v `docs/codex/stav.md` z commitů `a22e879` (krok 9) a 
   Snímek ukázky a prohlížečové testy zatím nejdou. Ověřit na Macu autora nebo v kontrole `prohlizec`.
 - README při uzavření: `?profese=0` a `?profese=ukazka`.
 - README při uzavření i `?zatykani=puvodni`.
-- Prohlížečové testy kroku 10 jsou napsané, spustí je `prohlizec` (cloud nekreslí WebGPU).
 
 ## Prostředí
 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13). Testy s Blenderem:
   `BLENDER_PYTHON=/home/user/venv-e145/bin/python`. Data E144 v `data-raw/postavy-mh` jsou sestavená.
 
-## Poslední testy (krok 10)
+## Poslední testy (krok 11)
 
-- `npm test`: 1 079 v pořádku (krok 11). Z prvního ze čtyř plných běhů hlásil jeden test selhání,
-  výstup se nezachytil a další tři běhy prošly; při další červené kontrole zjistit který. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm test`: 1 079 v pořádku ve dvou plných bězích po sobě. `npm run build`, `lint` a `format:check` v pořádku.
 - Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.

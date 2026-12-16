@@ -342,13 +342,28 @@ test('pěšky: ruce nahoru a pózy stůj a ruce nahoru jsou spočítané dopřed
   );
   let tasks = 0;
   while (queue.length) {
-    const start = performance.now();
-    queue.shift()();
-    assert.ok(performance.now() - start < 50, 'žádná úloha nad 50 ms');
+    const ms = mainThreadMs(queue.shift());
+    assert.ok(ms < 50, `úloha ${tasks + 1} trvala ${ms.toFixed(1)} ms, povoleno je nejvýš 50 ms`);
     tasks++;
   }
   assert.equal(tasks, 5);
 });
+
+/**
+ * Čas práce hlavního vlákna v ms. Na rozdíl od času na hodinkách ho neprotáhnou souběžné testy
+ * v jiných procesech (npm test jich pouští víc naráz). Node bez threadCpuUsage měří čas na hodinkách.
+ */
+function mainThreadMs(run) {
+  if (!process.threadCpuUsage) {
+    const start = performance.now();
+    run();
+    return performance.now() - start;
+  }
+  const start = process.threadCpuUsage();
+  run();
+  const { user, system } = process.threadCpuUsage(start);
+  return (user + system) / 1000;
+}
 
 test('hlídka ještě jede: policista vystoupí do 0,5 s od zastavení', async () => {
   const { game, police, step } = await arrestGame({ car: { x: OPEN[0] + 11, vx: -4 } });

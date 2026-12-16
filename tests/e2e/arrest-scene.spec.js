@@ -118,6 +118,7 @@ const outcome = (page) =>
 
 test('pěšky: policista vystoupí, doběhne, ukáže stůj, ruce jdou nahoru, obraz ztmavne a zatčení je jako dřív', async ({
   page,
+  browser,
 }) => {
   test.setTimeout(testTimeout(150_000));
   expect(await footArrest(page)).toBe(true);
@@ -140,15 +141,19 @@ test('pěšky: policista vystoupí, doběhne, ukáže stůj, ruce jdou nahoru, o
   const scene = await outcome(page);
   expect(scene.toast).toContain('Zatčen!');
 
-  // stejné zatčení s původním chováním: okamžitě po 2,2 s a se stejným výsledkem
-  expect(await footArrest(page, '&zatykani=puvodni')).toBe(false);
-  const original = await page.evaluate(() => window.__run(6, 'busted'));
+  // stejné zatčení s původním chováním: okamžitě po 2,2 s a se stejným výsledkem; nová stránka bez
+  // uložené hry z prvního zatčení
+  const context = await browser.newContext({ viewport: page.viewportSize() });
+  const fresh = await context.newPage();
+  expect(await footArrest(fresh, '&zatykani=puvodni')).toBe(false);
+  const original = await fresh.evaluate(() => window.__run(6, 'busted'));
   expect(original.exit).toBeNull();
   expect(original.busted).toBeCloseTo(2.2, 1);
-  expect(await outcome(page)).toEqual(scene);
+  expect(await outcome(fresh)).toEqual(scene);
+  await context.close();
 });
 
-test('ve scéně se nedá hýbat, klávesa nebo klepnutí ji přeskočí a Esc otevře menu', async ({ page }) => {
+test('ve scéně se nedá hýbat a klávesa nebo klepnutí ji přeskočí', async ({ page }) => {
   test.setTimeout(testTimeout(150_000));
   expect(await footArrest(page)).toBe(true);
   await page.evaluate(() => window.__run(6, 'scene'));
@@ -218,11 +223,16 @@ test('ve voze MHD běží policista k předním dveřím', async ({ page }) => {
     // vůz počká na zastávce, aby zkouška nezávisela na době stání
     g.ride.wait = Math.max(g.ride.wait, 60);
     g.addWanted(1, 'Zkušební pátrání');
-    const p = g.transit.exitPoint(g.ride, {});
-    const dx = p.x - g.ride.x,
-      dz = p.z - g.ride.z,
-      d = Math.hypot(dx, dz);
-    window.__patrol((dx / d) * 7, (dz / d) * 7, g.ride.yaw);
+    // hlídka stojí 6 m bokem od středu vozu na straně dveří, rovnoběžně s ním
+    const v = g.ride,
+      p = g.transit.exitPoint(v, {});
+    const fx = Math.sin(v.yaw),
+      fz = Math.cos(v.yaw);
+    const along = (p.x - v.x) * fx + (p.z - v.z) * fz;
+    const sx = p.x - v.x - fx * along,
+      sz = p.z - v.z - fz * along,
+      side = Math.hypot(sx, sz);
+    window.__patrol((sx / side) * 6, (sz / side) * 6, v.yaw);
     return { x: p.x, z: p.z };
   });
   const log = await page.evaluate(() => window.__run(10, 'end'));
@@ -291,8 +301,10 @@ test('srážka policisty: scéna skončí a zatčení přijde jako dřív po 2,2
     const officer = g.arrest.officer,
       patrol = g.arrest.car;
     g.applyPedHit(officer, { car: patrol, vx: 0, vz: 10, speed: 10 });
+    const down = officer.state;
+    // po pádu se policista zvedne a uteče jako chodec
     const result = window.__run(4, 'busted');
-    return { ...result, down: officer.state, arrest: officer.arrest, sceneOfficer: g.arrest.officer };
+    return { ...result, down, arrest: officer.arrest, sceneOfficer: g.arrest.officer };
   });
   expect(log.down).toBe('down');
   expect(log.arrest).toBe(false);
