@@ -133,6 +133,23 @@ export function patrolCrew(n) {
 }
 
 /**
+ * Policisté v měřicím davu (E145: `tools/measure_map.mjs --dav --profese` a budget-chodci.spec.js).
+ * V davu count chodců seřazených od kamery nahradí čtyři postavy policisty ve stejných vzdálenostech:
+ * dvojici hlídky na 2. a 3. místě a dva policisty od služeben uprostřed davu. Počet postav se nemění.
+ * Vrací [[pořadí v davu, profese], …].
+ */
+export function crowdPolice(count) {
+  const middle = Math.floor(count / 2);
+  const [first, second] = patrolCrew(2);
+  return [
+    [1, first],
+    [2, second],
+    [middle, 'policista2'],
+    [middle + 1, 'policistka'],
+  ];
+}
+
+/**
  * Boční posun druhého člena hlídky (vpravo od osy silnice ve směru chůze, jako side u chodců):
  * o PATROL_GAP blíž k vozovce. Chodník chodců je 1,75 m od okraje vozovky, druhý člen jde 0,65 m
  * od něj, takže ani jeden nevejde do domu.

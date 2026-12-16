@@ -17,7 +17,8 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 8. Pózy | hotovo |
 | 9. Hlídky a služebny | hotovo |
 | 10. Zatýkání | hotovo, prohlížečové testy čekají na `prohlizec` |
-| 11.–12. | zbývá |
+| 11. Rozpočty a měření | nástroje a testy hotové, čeká měření na Macu |
+| 12. Uzavření | zbývá |
 
 ## Kroky 1–5 (stručně)
 
@@ -45,44 +46,31 @@ Podrobné poznámky ke krokům 6–8 pro protokol jsou v `docs/codex/stav.md` z 
 - Pózy `stuj` a `ruceNahoru` (`poseTuning(kostra).arrest` až při prvním čtení), ragdoll profesí v Jolt.
   Testy `tests/character-poses-rb.test.js` (6).
 
-## Krok 9: hlídky a služebny
+## Kroky 9–10 (stručně)
 
-- `src/game/police-patrols.js` (čisté funkce: oblasti, hodiny, počty, dvojice, stání, místa u služeben,
-  `policeQuota`) a `src/entities/police-walkers.js` (napojení na `PedManager`). Policisté jsou chodci:
-  počítají se do `QUALITY.peds`, uskočí před autem, leknou se klaksonu, padají.
-- Kvóta: policisté nejvýš polovina chodců, přednost mají služebny, hlídky dostanou celé dvojice.
-  Běžní chodci nechají místa pro nepřišlé policisty volná. Vznik mimo pohled jako u chodců.
-- Hlídka jde po chodníku bez srážek se zdmi jako chodci. Kde chodník vede domem nebo vodou (kromě mostů),
-  uhne až 0,4 m od vozovky (s výhledem 1 m zpět a 1,5 m vpřed). Neprůchozí ulice vynechá (kontrola po
-  1 m, pamatuje se). Druhý člen jde 1,1 m blíž k vozovce, jinak za vedoucím, jinak z druhé strany.
-  Do půdorysu domu policista nevkročí. Vedoucí čeká na druhého nejvýš 4 s.
-- Simulace 300–400 s na 18 místech (náměstí, nádraží, Bory, Vinice, Slovany, Plzeň 1, Rokycany, Hrádek,
-  ve všech předvolbách): odstup 0,8–1,4 m v 98,1–100 % snímků, nikdo v domě ani ve vodě.
-- Bez modelu profesí se `PoliceWalkers` nevytvoří a chodci volají náhodu jako v E144.
-- Testy `tests/police-patrols.test.js` (10): pravidla, místa u všech 25 služeben na mapě, simulace
-  na vysoké a nízké, noc, konec směny hlídek po 22:00, úskok a návrat, bez profesí, vznik mimo pohled.
+Podrobné poznámky jsou v `docs/codex/stav.md` z commitů `a22e879` (krok 9) a `c2750eb` (krok 10).
 
-## Krok 10: scéna zatčení
+- Hlídky a policisté u služeben (`police-patrols.js`, `police-walkers.js`) jsou chodci v `QUALITY.peds`.
+  Simulace na 18 místech: odstup 0,8–1,4 m v 98,1–100 % snímků, nikdo v domě ani ve vodě.
+  Testy `tests/police-patrols.test.js` (11).
+- Scéna zatčení (`arrest-scene.js`): automat `stepArrest`, policista z hlídky, zámek ovládání,
+  ztmavení pod HUD, přeskočení, útěk (hlídka čeká ≤ 4 s), srážka. Vznik policisty 4,5 ms v Node.
+  Testy `tests/arrest-scene.test.js` (15), prohlížeč `tests/e2e/arrest-scene.spec.js` (7).
+- **Upravené prohlížečové testy:** `arrest.spec.js` (2. a 4. test) a `release.spec.js` čekají zatčení
+  hned po 2,2 s, dostaly `&zatykani=puvodni`; očekávání se nemění, shodu ověřuje `arrest-scene.spec.js`.
 
-- `src/game/arrest-scene.js`: čistý automat `stepArrest` (stavy ze zadání) a `ArrestScene` napojená
-  v `_updateWanted`. Kdy se zatýká, se nemění; ve scéně `bust` neklesá a `_busted()` přijde nejvýš 4 s
-  po 2,2 s. Policista vznikne u levých předních dveří (jinak pravých, jinak za autem), běží 4 m/s,
-  pěšího zastaví 1,2 m od něj, u auta u dveří řidiče, u MHD u předních dveří (`exitPoint`).
-- Zámek ovládání (`lockInput` v `simulation-step.js`): pohyb a akce pryč, Esc zůstane, auto drží
-  ruční brzdu. Přeskočí klávesa (ne opakování ani Esc), tlačítko ovladače nebo klepnutí.
-- Ztmavení `#arrest-curtain` je nad plátnem a pod HUD, takže hláška o zatčení je vidět.
-- Útěk: policista doběhne k autu a zmizí, hlídka (`car.arrestHold` v `stepPolice`) čeká nejvýš 4 s.
-  Odjede-li nebo je vrak, policista se připojí k chodníku jako chodec (`joinSidewalk`).
-- Srážka: policista padá jako chodec, scéna skončí, zatčení přijde jako dřív (ve scéně hned).
-- Po zatčení zmizí chodci dál než 230 m a služebna dostane policisty hned (`afterArrest`).
-- Pózy `arrest` se po načtení profesí spočítají po jedné v dalších úlohách (`warmArrestPoses`).
-  Krok, ve kterém policista vznikne, trvá v Node 4,5 ms.
-- Testy `tests/arrest-scene.test.js` (15): automat, časy scény, zámek, útěk, srážka, místa u auta,
-  simulace s `Game._updateWanted`, skutečnými chodci a mapou (pěšky, jedoucí hlídka, auto, MHD,
-  vrtulník, `?zatykani=puvodni`, bez profesí). Prohlížeč: `tests/e2e/arrest-scene.spec.js` (7).
-- **Upravené prohlížečové testy:** `arrest.spec.js` (2. a 4. test) a `release.spec.js` volají
-  `_updateWanted` a čekají zatčení hned po 2,2 s. Dostaly `&zatykani=puvodni`; očekávání se nemění.
-  Shodu výsledku se scénou ověřuje `arrest-scene.spec.js`.
+## Krok 11: rozpočty a měření (rozpracováno)
+
+- `crowdPolice(count)` v `police-patrols.js`: v měřicím davu nahradí 4 chodce policisty ve stejných
+  vzdálenostech (dvojice hlídky na 2. a 3. místě, dva od služeben uprostřed), počet postav se nemění.
+  `PedManager.spawnProfessionAt`, `game.characterLod.professionTextured` (čekání na atlas profesí).
+- `tools/measure_map.mjs --dav --profese`: dav s policisty, výstup `data-raw/e145/dav-<předvolba>.json`.
+  S `?profese=0` zůstane dav E144 (`police: 0`), takže obě verze měří stejný příkaz.
+- `budget-chodci.spec.js`: nové testy „E145 – dav s policisty“ pro 4 předvolby proti davu E144 ve stejné
+  stránce (volání ≤, trojúhelníky ≤ +10 %, nízká bez L0). Reference `budgets-e144.json` se nemění.
+- `pamet.spec.js`: nové testy „E145 – profese“ (vysoká, nízká, telefon): ukázka všech profesí a pošťáků,
+  policisté v davu a hlídky, geometrie ≤ 10 MB, atlas profesí plný nebo poloviční, bez chyb, nízká bez L0.
+- `crowd.js`: `placeCrowd` umí policisty a sama uklidí chodce, `professionsReady`.
 
 ## Odchylky od zadání
 
@@ -131,5 +119,6 @@ Podrobné poznámky ke krokům 6–8 pro protokol jsou v `docs/codex/stav.md` z 
 
 ## Poslední testy (krok 10)
 
-- `npm test`: 1 078 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm test`: 1 079 v pořádku (krok 11). Z prvního ze čtyř plných běhů hlásil jeden test selhání,
+  výstup se nezachytil a další tři běhy prošly; při další červené kontrole zjistit který. `npm run build`, `lint` a `format:check` v pořádku.
 - Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.

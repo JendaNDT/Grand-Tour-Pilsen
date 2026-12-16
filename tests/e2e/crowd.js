@@ -30,17 +30,32 @@ export async function openCrowdGame(page, quality, query = '') {
   return { errors, requests };
 }
 
+/** Počká na model profesí a jejich atlas (E145); vrací, zda se profese kreslí s atlasem. */
+export function professionsReady(page) {
+  return page.evaluate(async () => {
+    const g = __game;
+    if (!(await g.professions.ready)) return false;
+    for (let i = 0; i < 600 && !g.characterLod.professionTextured(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    return g.characterLod.professionTextured();
+  });
+}
+
 /**
  * Postaví hrdinu a `count` chodců (CROWD: počet chodců předvolby), nastaví kameru a nechá úrovně
- * ustálit (frames snímků výběru úrovní, každý složí nejvýš jednu geometrii L0). Vrací místo.
+ * ustálit (frames snímků výběru úrovní, každý složí nejvýš jednu geometrii L0). police: [[pořadí, profese]]
+ * z crowdPolice (E145), tyto postavy budou policisté ve stejném místě. Vrací místo.
  */
-export async function placeCrowd(page, { count, frames = 40 } = {}) {
+export async function placeCrowd(page, { count, frames = 40, police = [] } = {}) {
   const spot = await findSpot(page, true);
   if (!spot) throw new Error('Na náměstí se nenašlo volné místo na slunci.');
   await page.evaluate(
-    async ({ spot, count, frames }) => {
+    async ({ spot, count, frames, police }) => {
       const g = __game,
         p = g.player;
+      g.peds.timer = Infinity;
+      while (g.peds.peds.length) g.peds.remove(0);
+      const professions = new Map(police);
       p.place(spot.x, spot.z);
       p.yaw = spot.yaw;
       p.sync(0);
@@ -55,7 +70,11 @@ export async function placeCrowd(page, { count, frames = 40 } = {}) {
         const side = ((i % 5) - 2) * (0.9 + d * 0.12);
         const x = spot.x + fx * d - fz * side,
           z = spot.z + fz * d + fx * side;
-        const ped = g.peds.spawnAt(x, z, spot.yaw + Math.PI + (i % 7) * 0.4);
+        const yaw = spot.yaw + Math.PI + (i % 7) * 0.4;
+        const ped = professions.has(i)
+          ? g.peds.spawnProfessionAt(professions.get(i), x, z, yaw)
+          : g.peds.spawnAt(x, z, yaw);
+        if (!ped) throw new Error('Chybí model profesí.');
         ped.state = 'walk';
         ped.mesh.position.set(x, g.world.walkY(x, z, g.world.heightAt(x, z) + 1), z);
         ped.mesh.rotation.set(0, ped.yaw, 0);
@@ -65,7 +84,7 @@ export async function placeCrowd(page, { count, frames = 40 } = {}) {
       g.render();
       await g.renderer.backend.device?.queue.onSubmittedWorkDone();
     },
-    { spot, count, frames },
+    { spot, count, frames, police },
   );
   return spot;
 }

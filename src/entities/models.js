@@ -1108,7 +1108,8 @@ const geoMaterialSpec = (geo, level) =>
     : mhMaterialSpec(level);
 const geoMaterial = (geo, spec) => (geo.profession ? professionMaterial(spec) : characterMaterial(spec));
 // Profese bez atlasu (do načtení, při chybě a s ?textury-postav=0) mají jen síť L2 s barvami stěn.
-const professionTextured = () => MH_SWITCHES.textures && professionAtlasReady();
+/** Kreslí se profese s atlasem (L0 a L1)? Do načtení atlasu jsou na L2. */
+export const professionTextured = () => MH_SWITCHES.textures && professionAtlasReady();
 /** Kreslí postavy realistický model MakeHuman (E144)? */
 export const characterModelMhActive = () => characterModelMh !== null;
 

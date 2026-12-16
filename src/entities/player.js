@@ -8,7 +8,7 @@ import { nearestSidewalk, servicePlatform, stepPassenger, waitAtDeparturePlatfor
 import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater, waterWalking } from '../world/water-profile.js';
 import { WalkingCharacter } from '../physics/character.js';
-import { makePedMesh, poseCharacter, professionsActive, releaseCharacterMesh } from './models.js';
+import { makePedMesh, makeProfessionMesh, poseCharacter, professionsActive, releaseCharacterMesh } from './models.js';
 import { PoliceWalkers } from './police-walkers.js';
 import {
   DODGE_TIME,
@@ -402,8 +402,8 @@ export class PedManager {
   }
 
   /** Chodec vyhozený z auta. */
-  spawnAt(x, z, yaw) {
-    const p = new Ped(this.seq++);
+  spawnAt(x, z, yaw, mesh = null) {
+    const p = new Ped(this.seq++, mesh);
     p.x = x;
     p.z = z;
     p.yaw = yaw;
@@ -415,6 +415,12 @@ export class PedManager {
     this.peds.push(p);
     this.scene.add(p.mesh);
     return p;
+  }
+
+  /** Chodec s modelem profese id (E145, měřicí dav a zkoušky), jinak jako spawnAt. Bez profesí null. */
+  spawnProfessionAt(id, x, z, yaw) {
+    const mesh = makeProfessionMesh(id);
+    return mesh ? this.spawnAt(x, z, yaw, mesh) : null;
   }
 
   remove(i) {

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { QUALITY, RF, applyQualityProfile } from '../src/config.js';
 import { MH_MODEL_URL, mhModelParts } from '../src/entities/character-mh.js';
 import { CHARACTER_MODEL_URL, characterModelParts } from '../src/entities/character-model.js';
-import { PROFESSION_MODEL_URL } from '../src/entities/character-profession.js';
+import { PROFESSION_MODEL_URL, PROFESSION_ROLES } from '../src/entities/character-profession.js';
 import { installCharacterModel, installProfessionModel, professionsActive } from '../src/entities/models.js';
 import { PedManager } from '../src/entities/player.js';
 import { POLICE_STATIONS } from '../src/game/police-stations.js';
@@ -15,6 +15,7 @@ import {
   PATROL_GAP_RANGE,
   PATROL_ZONES,
   POST_RADIUS,
+  crowdPolice,
   freeSpot,
   inPatrolZone,
   nearPatrolZone,
@@ -271,6 +272,36 @@ test('bez modelu profesí chodí jen běžní chodci jako v E144', async () => {
   assert.equal(r.manager.police, undefined);
   assert.equal(r.maxPolice, 0);
   assert.ok(r.maxPeds > 0);
+  installCharacterModel(null);
+});
+
+test('měřicí dav: čtyři policisté místo chodců ve stejném počtu, všechny tři policejní postavy', async () => {
+  for (const count of [32, 20, 10]) {
+    const slots = crowdPolice(count);
+    assert.equal(slots.length, 4);
+    const indices = slots.map(([i]) => i);
+    assert.equal(new Set(indices).size, 4);
+    assert.ok(indices.every((i) => i > 0 && i < count));
+    assert.deepEqual([...new Set(slots.map(([, id]) => id))].sort(), [...PROFESSION_ROLES.policie].sort());
+    // dvojice hlídky stojí vedle sebe blízko kamery, dva od služeben uprostřed davu
+    assert.deepEqual(patrolCrew(2), [slots[0][1], slots[1][1]]);
+    assert.equal(indices[2], Math.floor(count / 2));
+  }
+  const world = await worldFixture();
+  installCharacterModel(e137, mh, 'realisticka');
+  const manager = new PedManager({ add() {}, remove() {} }, world, {
+    clock: { hour: 10, now: 0, day: 0 },
+    trafficRhythm: { pedestrianWeight: () => 1 },
+    transit: { vehicles: [], timetable: { stops: [] }, obstacles: [] },
+    falls: { active: new Map(), enabled: false, start() {}, finish() {} },
+  });
+  assert.equal(installProfessionModel(null), false);
+  assert.equal(manager.spawnProfessionAt('policistka', square.x, square.z, 0), null);
+  assert.ok(installProfessionModel(rb));
+  const p = manager.spawnProfessionAt('policistka', square.x + 1, square.z, 0.5);
+  assert.equal(p.mesh.userData.geo.profession, 'policistka');
+  assert.deepEqual([p.x, p.z, p.yaw], [square.x + 1, square.z, 0.5]);
+  assert.ok(manager.peds.includes(p));
   installCharacterModel(null);
 });
 

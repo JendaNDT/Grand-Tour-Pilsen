@@ -45,6 +45,7 @@ import {
   characterLodStats,
   installCarModel,
   installCharacterModel,
+  professionTextured,
   updateCharacterAtlas,
   updateCharacterLevels,
 } from '../entities/models.js';
@@ -202,6 +203,8 @@ export function initPopulation(game, data, physics) {
     stats: characterLodStats,
     install: characterInstallStats,
     geometryBytes: characterGeometryBytes,
+    // profese s atlasem (E145): měřicí dav s policisty čeká na atlas profesí
+    professionTextured,
     update: () => updateCharacterLevels(game.peds.peds, game.player.mesh, game.camera.position),
   };
   game.player = new Player(game.scene, game.world, physics, game.colliders);

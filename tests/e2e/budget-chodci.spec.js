@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { CROWD, crowdCost, openCrowdGame, placeCrowd } from './crowd.js';
+import { CROWD, crowdCost, openCrowdGame, placeCrowd, professionsReady } from './crowd.js';
+import { crowdPolice } from '../../src/game/police-patrols.js';
 
 // E144, krok 10: rozpočet vykreslování davu na náměstí Republiky. Reference tests/budgets-e144.json
 // drží volání a trojúhelníky, které přidají postavy E137 (?postava=stylizovana, do kroku 10 výchozí hra)
@@ -54,6 +55,45 @@ for (const quality of ['ultra', 'high', 'medium', 'low']) {
         expect(info.hero).toBeLessThanOrEqual(2400);
         expect(info.levels.L0).toBe(0);
       } else expect(info.levels.L0).toBeGreaterThan(0);
+    },
+  );
+}
+
+// E145, krok 11: dav s policisty. V davu E144 nahradí crowdPolice čtyři chodce policisty ve stejných
+// vzdálenostech (dvojice hlídky a dva od služeben). Proti davu E144 ve stejné stránce smí mít v každé
+// předvolbě nejvýš o 10 % víc trojúhelníků a nejvýš stejně volání; nízká nepoužije L0 ani u policistů.
+for (const quality of ['ultra', 'high', 'medium', 'low']) {
+  test(
+    `E145 – dav s policisty v předvolbě ${quality} se vejde do rozpočtu davu E144`,
+    { tag: '@webgpu' },
+    async ({ page }) => {
+      test.setTimeout(600_000);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      const { errors } = await openCrowdGame(page, quality);
+      await page.waitForFunction(
+        () => __game.player.mesh.material.userData.atlas?.value.name === 'postavy-atlas',
+        null,
+        { timeout: 60_000 },
+      );
+      expect(await professionsReady(page)).toBe(true);
+      await placeCrowd(page, { count: CROWD[quality] });
+      const e144 = await crowdCost(page);
+      const police = crowdPolice(CROWD[quality]);
+      await placeCrowd(page, { count: CROWD[quality], police });
+      const cost = await crowdCost(page);
+      const info = await page.evaluate(() => ({
+        levels: { ...__game.characterLod.stats.levels },
+        peds: __game.peds.peds.length,
+        police: __game.peds.peds.filter((p) => p.mesh.userData.geo?.profession).length,
+      }));
+      console.log(quality, JSON.stringify({ e144, cost, ...info }));
+      expect(info.peds).toBe(CROWD[quality]);
+      expect(info.police).toBe(police.length);
+      expect(errors).toEqual([]);
+      expect(cost.calls, 'volání proti davu E144').toBeLessThanOrEqual(e144.calls);
+      expect(cost.triangles, 'trojúhelníky proti davu E144').toBeLessThanOrEqual(e144.triangles * 1.1);
+      if (quality === 'low') expect(info.levels.L0).toBe(0);
+      else expect(info.levels.L0).toBeGreaterThan(0);
     },
   );
 }
