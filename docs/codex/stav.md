@@ -15,7 +15,8 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 6. Data hry | hotovo |
 | 7. Načtení ve hře | hotovo |
 | 8. Pózy | hotovo |
-| 9.–12. | zbývá |
+| 9. Hlídky a služebny | hotovo |
+| 10.–12. | zbývá |
 
 ## Kroky 1–5 (stručně)
 
@@ -30,63 +31,35 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
 - Pošťák: typy MakeHuman z E144, paleta `posta`, brašna `tools/postavy_rb/brasna.py`.
 - Náhledy `docs/E145/nahledy-*.jpg` (`nahledy.py`).
 
-## Krok 6: data hry
+## Kroky 6–8 (stručně)
 
-- **Atlas E144 nestačí:** profese potřebují při stejné hustotě 3,41 Mpx, v atlasu E144 je volných
-  1,03 Mpx (24,6 %). Vznikl proto druhý atlas.
-- `tools/postavy_rb/atlas.py`: ostrovy UV z L0 a L1 každé textury, měřítko podle hustoty E144
-  (obličej 517 px/m, oblečení na hrudníku 210 px/m, změřeno na `postavy-mh.glb`). Na L0 vyšlo
-  513–520 a 209–211 px/m. Sbalení a okraje přes `tools/postavy_mh/atlas.py`. Bloky: neutrální
-  (sRGB 188) pro L2 a bez textury (pistole, sRGB 33, 33, 36).
-- `atlas-profese.webp` 2048 × 1920 (obsah 1 912 px, 67 obdélníků, volno 13,4 %), 453 466 B;
-  `atlas-profese-pul.webp` 1024 × 960, 177 060 B.
-- `tools/postavy_rb/glb.py`: `postavy-profese.glb` 1 964 800 B (mez 2,0 MB). Sítě
-  `profese-<jméno>-L0|L1|L2` (L0 3 013–3 918, L2 521–634 vrcholů) a brašna `kus-brasna-muz|zena-L0|L1|L2`
-  jako vázaný kus E144 s UV neutrálu atlasu E144. Extras: verze `rb-1`, role, pohlaví, výška,
-  kostra, díly, rozsahy materiálů, otisky obou atlasů, kódování, licence (`MIT`, brašna `CC0-1.0`).
-- Dvojice stěn zády k sobě mají vlastní vrcholy, takže normála každé strany je správná.
-- `kandidat.py` sestaví vše do `data-raw/kandidat/` z převodu v paměti (ověřené npz), upravených
-  textur (otisk a sha256) a brašny (otisk). `prevezmi.py --porovnej|--prevzit` ověří úplnost, meze
-  velikostí a sha256 atlasu v GLB, převezme a spustí `freeze_graphics.mjs`.
-- Licence `public/licence/rocketbox-mit.txt`, README a O hře (Rocketbox MIT, revize, odstraněné odznaky).
-- Kontrola vykreslením dekódovaného GLB s atlasem: textury sedí zepředu i zezadu, L2 má barvy vrcholů.
-- Testy `tests/test_postavy_rb_data.py` (25): atlas, formát GLB, meze, převzetí, UV jen v obsahu
-  atlasu, hustota ± 20 %, brašna, dvě sestavení se shodným sha256, reference E144 na 1 %.
-  Test O hře a README pro Rocketbox v `tests/about-text.test.js`.
+Podrobné poznámky ke krokům 6–8 pro protokol jsou v `docs/codex/stav.md` z commitu `837ef55`.
 
-## Krok 7: načtení ve hře
+- Druhý atlas `atlas-profese.webp` 2048 × 1920 (453 466 B), poloviční 177 060 B, `postavy-profese.glb`
+  1 964 800 B. `kandidat.py` a `prevezmi.py`, licence MIT v README a O hře. Testy
+  `tests/test_postavy_rb_data.py` (25).
+- `character-profession.js` (`?profese=0|ukazka`, kontrola modelu, stropy), druhé materiály
+  `profese-L0|L1`, `installProfessionModel`, `makeProfessionMesh`, stažení po startu (`professions.js`).
+  Testy `tests/character-profession.test.js` (13); test zahřátí oprávněně čeká i materiály profesí.
+- Pózy `stuj` a `ruceNahoru` (`poseTuning(kostra).arrest` až při prvním čtení), ragdoll profesí v Jolt.
+  Testy `tests/character-poses-rb.test.js` (6).
 
-- `src/entities/character-profession.js`: přepínač `professionMode` (`?profese=0`, `?profese=ukazka`, bez
-  MakeHuman vypnuto), kontrola modelu (verze, sítě, stropy L0 ≤ 5 000, L1 ≤ 2 400, L2 ≤ 1 000, rozsahy
-  materiálů, sha256 atlasu proti `graphics-manifest.json`, otisk atlasu E144 a vazby brašny),
-  `composeProfession` (stejné atributy jako `composeMh`), kostra, `withPostBags` (pošťák) a rozestavení ukázky.
-- `character-material.js`: druhá dvojice materiálů `profese-L0|L1` se stejnými uzly. Atlas profesí je
-  `SRGBColorSpace` (WGSL kód je stejný, převod dělá formát textury), neutrální textura 188 sRGB.
-  Telefon v každé předvolbě a nízká předvolba stáhnou poloviční atlas (`professionAtlasSize`).
-- `models.js`: `installProfessionModel`, `makeProfessionMesh`, `makePostaMesh`, sdílené stropy a mezipaměť
-  L0 (klíče `rb:<jméno>`), do načtení atlasu profesí síť L2 s barvami stěn, zahřátí materiálů profesí
-  při startu, `addCharacterMesh` pro postavy mimo chodce.
-- `src/data.js` `loadProfessionModel` a `src/game/professions.js`: stažení po startu (`main.js` po
-  `warmup`), stav `game.professions`, ukázka 10 profesí, pošťáka a pošťačky 4 m před hrdinou.
-- Složení všech 30 sítí trvá v Node 25 ms, kontrola modelu 12 ms.
-- Testy `tests/character-profession.test.js` (13). Test zahřátí v `tests/character-material.test.js`
-  oprávněně čeká i materiály profesí.
+## Krok 9: hlídky a služebny
 
-## Krok 8: pózy
-
-- Profese mají tabulku kostry jako typy MakeHuman, chůze, činnosti, reakce, pád a ragdoll jdou stejnými
-  funkcemi. Tabulka profese nese i normálu pravé dlaně (`dlan`, `palmNormal`).
-- `character-skeleton.js`: `poseTuning(kostra).arrest` se počítá až při prvním čtení (IK přes `reachArm`
-  s dalším residuem pro natočení dlaně). Ruce nahoru: dlaně 8 cm nad temenem, loket 40°, předloktí skoro
-  svisle, dlaně dopředu. Stůj: pravá dlaň asi 0,27 m před ramenem a 0,31 m nad ním, normála dlaně
-  12–17° od směru k hrudníku hráče 1,2 m před policistou (E137 1°). Levé zápěstí u opasku do 2 cm.
-- `character-pose.js`: `s.stuj` a `s.ruceNahoru` (váhy 0–1) nahradí pohyb paží (chůze, gesta, činnosti),
-  platí i s `?animace=puvodni`. Výsledek je v mezích kloubů ještě před oříznutím.
-- Policisté nemají telefon (`geo.look` chybí), pizzu nosí jen hráč. Mávání řeší chodci (krok 9).
-- Náhled póz z Blenderu (CPU skinning z herních dat) viděl autor v rozhovoru.
-- Testy `tests/character-poses-rb.test.js` (6): čísla póz profesí, ruce v bok, prokluz, dlaň, ruce nahoru
-  a stůj u E137, 12 typů, hrdiny a 10 profesí, váhy a přednost póz, Jolt u policistů a druhé nejmenší
-  profese (bez NaN, klid do 4 s, vstanou do 5 cm, srážky překrytých dílů vypnuté).
+- `src/game/police-patrols.js` (čisté funkce: oblasti, hodiny, počty, dvojice, stání, místa u služeben,
+  `policeQuota`) a `src/entities/police-walkers.js` (napojení na `PedManager`). Policisté jsou chodci:
+  počítají se do `QUALITY.peds`, uskočí před autem, leknou se klaksonu, padají.
+- Kvóta: policisté nejvýš polovina chodců, přednost mají služebny, hlídky dostanou celé dvojice.
+  Běžní chodci nechají místa pro nepřišlé policisty volná. Vznik mimo pohled jako u chodců.
+- Hlídka jde po chodníku bez srážek se zdmi jako chodci. Kde chodník vede domem nebo vodou (kromě mostů),
+  uhne až 0,4 m od vozovky (s výhledem 1 m zpět a 1,5 m vpřed). Neprůchozí ulice vynechá (kontrola po
+  1 m, pamatuje se). Druhý člen jde 1,1 m blíž k vozovce, jinak za vedoucím, jinak z druhé strany.
+  Do půdorysu domu policista nevkročí. Vedoucí čeká na druhého nejvýš 4 s.
+- Simulace 300–400 s na 18 místech (náměstí, nádraží, Bory, Vinice, Slovany, Plzeň 1, Rokycany, Hrádek,
+  ve všech předvolbách): odstup 0,8–1,4 m v 98,1–100 % snímků, nikdo v domě ani ve vodě.
+- Bez modelu profesí se `PoliceWalkers` nevytvoří a chodci volají náhodu jako v E144.
+- Testy `tests/police-patrols.test.js` (10): pravidla, místa u všech 25 služeben na mapě, simulace
+  na vysoké a nízké, noc, konec směny hlídek po 22:00, úskok a návrat, bez profesí, vznik mimo pohled.
 
 ## Odchylky od zadání
 
@@ -112,6 +85,9 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
 - **Prokluz profesí při 1,4 m/s 1,95–2,10 cm** (typy MakeHuman 1,72–1,92 cm). Krok se řídí výškou kyčlí jako
   u MakeHuman. Hlídky chodí 1,2 m/s (do 2 cm). Krok podle délky nohou by zlepšil profese, ale zhoršil
   typy MakeHuman na 2,10 cm; návrh pro E147 (řidiči MHD a pošťák chodí jako chodci).
+- **Místa u služeben.** `yaw` služebny míří k domu (hráč po zatčení stojí čelem ke služebně, E46) a zeď
+  je u 15 služeben do 2,5 m před bodem. Policista stojí 2–3 m před bodem, kde je volno (11 z 28 míst),
+  jinak 2–3 m vedle bodu podél domu (17), nebo za ním (0), vždy zády k domu. Místo má všech 25 služeben.
 - **Nové moduly místo rozšíření:** `tools/postavy_rb/atlas.py` a `glb.py` používají funkce
   `tools/postavy_mh` (sbalení, okraje, vázaný kus, kanonický zápis). `tools/postavy_mh`
   a `postavy-mh.glb` se nemění.
@@ -130,7 +106,7 @@ Podrobné poznámky ke krokům 1–5 pro protokol jsou v `docs/codex/stav.md` z 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13). Testy s Blenderem:
   `BLENDER_PYTHON=/home/user/venv-e145/bin/python`. Data E144 v `data-raw/postavy-mh` jsou sestavená.
 
-## Poslední testy (krok 8)
+## Poslední testy (krok 9)
 
-- `npm test`: 1 053 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm test`: 1 063 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
 - Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.
