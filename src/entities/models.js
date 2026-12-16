@@ -52,6 +52,7 @@ import {
 } from './character-material.js';
 import {
   PROFESSIONS,
+  PROFESSION_ROLES,
   composeProfession,
   professionMode,
   professionModelProblem,
@@ -1049,6 +1050,12 @@ export function installProfessionModel(model, atlasSha = graphicAssetSha256) {
 
 /** Jsou profese k dispozici (model načtený a v pořádku)? */
 export const professionsActive = () => professionModel !== null;
+
+/** Čísla póz policistů (poseTuning), jejichž pózy zatčení scéna spočítá dopředu (E145). Bez profesí []. */
+export function policeTunings() {
+  if (!professionModel) return [];
+  return PROFESSION_ROLES.policie.map((id) => poseTuning(professionSkeleton(professionModel, id)));
+}
 
 /**
  * Načte atlas realistických postav ve velikosti podle předvolby (souběžně se startem a po změně

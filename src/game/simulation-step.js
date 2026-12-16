@@ -98,6 +98,8 @@ export function updateFrame(game, dt, elapsed) {
         readMotion();
       }
     }
+    // scéna zatčení (E145): ovládání zamčené, tlačítko ovladače ji přeskočí
+    game.arrest?.lockInput(input, pad);
     if (game.activities.playingTargets) {
       game.activities.targets.update(dt);
       return;

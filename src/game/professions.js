@@ -9,6 +9,7 @@ import {
   installProfessionModel,
   makePostaMesh,
   makeProfessionMesh,
+  policeTunings,
   poseCharacter,
   professionModeActive,
   removeCharacterMesh,
@@ -30,9 +31,26 @@ export function startProfessions(game, { load = loadProfessionModel, mode = prof
     const ok = installProfessionModel(model);
     state.state = ok ? 'pripraveno' : 'chyba';
     if (ok && mode === 'ukazka') state.showcase = buildShowcase(game);
+    if (ok) warmArrestPoses(game);
     return ok;
   });
   return state.ready;
+}
+
+/**
+ * Pózy zatčení (E145) hrdiny a policistů se počítají až při prvním čtení (IK, 3–7 ms na postavu).
+ * Spočítá je po jedné v dalších úlohách (defer), aby scéna zatčení neztratila snímek. Vrací počet.
+ */
+export function warmArrestPoses(game, defer = (next) => setTimeout(next, 0)) {
+  const tunings = [game.player?.mesh?.userData.geo?.tuning, ...policeTunings()].filter((t) => t && 'arrest' in t);
+  let i = 0;
+  const next = () => {
+    if (i >= tunings.length) return;
+    void tunings[i++].arrest;
+    defer(next);
+  };
+  defer(next);
+  return tunings.length;
 }
 
 /** Postaví ukázku: profese podle PROFESSIONS, pak pošťák a pošťačka, 4 m před hrdinou čelem k němu. */

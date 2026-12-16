@@ -56,6 +56,7 @@ import { dirtLevel } from '../entities/car-appearance.js';
 import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
 import { clamp } from '../util/math.js';
+import { ArrestScene } from './arrest-scene.js';
 
 const _road = {};
 
@@ -224,6 +225,8 @@ export function initPlayerState(game) {
   game.wanted = 0;
   game.cool = 0;
   game.bust = 0;
+  // scéna zatčení s policistou (E145); s ?zatykani=puvodni a bez profesí se nespustí
+  game.arrest = new ArrestScene(game);
   game.pursuitOffence = null;
   game.stats = {};
   game.time = 0;

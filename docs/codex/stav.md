@@ -16,7 +16,8 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 7. Načtení ve hře | hotovo |
 | 8. Pózy | hotovo |
 | 9. Hlídky a služebny | hotovo |
-| 10.–12. | zbývá |
+| 10. Zatýkání | hotovo, prohlížečové testy čekají na `prohlizec` |
+| 11.–12. | zbývá |
 
 ## Kroky 1–5 (stručně)
 
@@ -61,6 +62,28 @@ Podrobné poznámky ke krokům 6–8 pro protokol jsou v `docs/codex/stav.md` z 
 - Testy `tests/police-patrols.test.js` (10): pravidla, místa u všech 25 služeben na mapě, simulace
   na vysoké a nízké, noc, konec směny hlídek po 22:00, úskok a návrat, bez profesí, vznik mimo pohled.
 
+## Krok 10: scéna zatčení
+
+- `src/game/arrest-scene.js`: čistý automat `stepArrest` (stavy ze zadání) a `ArrestScene` napojená
+  v `_updateWanted`. Kdy se zatýká, se nemění; ve scéně `bust` neklesá a `_busted()` přijde nejvýš 4 s
+  po 2,2 s. Policista vznikne u levých předních dveří (jinak pravých, jinak za autem), běží 4 m/s,
+  pěšího zastaví 1,2 m od něj, u auta u dveří řidiče, u MHD u předních dveří (`exitPoint`).
+- Zámek ovládání (`lockInput` v `simulation-step.js`): pohyb a akce pryč, Esc zůstane, auto drží
+  ruční brzdu. Přeskočí klávesa (ne opakování ani Esc), tlačítko ovladače nebo klepnutí.
+- Ztmavení `#arrest-curtain` je nad plátnem a pod HUD, takže hláška o zatčení je vidět.
+- Útěk: policista doběhne k autu a zmizí, hlídka (`car.arrestHold` v `stepPolice`) čeká nejvýš 4 s.
+  Odjede-li nebo je vrak, policista se připojí k chodníku jako chodec (`joinSidewalk`).
+- Srážka: policista padá jako chodec, scéna skončí, zatčení přijde jako dřív (ve scéně hned).
+- Po zatčení zmizí chodci dál než 230 m a služebna dostane policisty hned (`afterArrest`).
+- Pózy `arrest` se po načtení profesí spočítají po jedné v dalších úlohách (`warmArrestPoses`).
+  Krok, ve kterém policista vznikne, trvá v Node 4,5 ms.
+- Testy `tests/arrest-scene.test.js` (15): automat, časy scény, zámek, útěk, srážka, místa u auta,
+  simulace s `Game._updateWanted`, skutečnými chodci a mapou (pěšky, jedoucí hlídka, auto, MHD,
+  vrtulník, `?zatykani=puvodni`, bez profesí). Prohlížeč: `tests/e2e/arrest-scene.spec.js` (7).
+- **Upravené prohlížečové testy:** `arrest.spec.js` (2. a 4. test) a `release.spec.js` volají
+  `_updateWanted` a čekají zatčení hned po 2,2 s. Dostaly `&zatykani=puvodni`; očekávání se nemění.
+  Shodu výsledku se scénou ověřuje `arrest-scene.spec.js`.
+
 ## Odchylky od zadání
 
 - **Úrovně jen z plné sítě.** FBX obsahují jen síť `hipoly`, nižší sítě jsou jen v `.max`.
@@ -98,15 +121,15 @@ Podrobné poznámky ke krokům 6–8 pro protokol jsou v `docs/codex/stav.md` z 
   Instance reference no longer exists“ už u prázdné stránky (`getCurrentTexture`), stejně u verze kroku 6.
   Snímek ukázky a prohlížečové testy zatím nejdou. Ověřit na Macu autora nebo v kontrole `prohlizec`.
 - README při uzavření: `?profese=0` a `?profese=ukazka`.
-- **Pózy zatčení předem (krok 10):** líný výpočet trvá u hrdiny a profesí 3–7 ms, u E137 asi 30 ms (IK
-  rukou nahoře nedosáhne cíle kvůli dlani posunuté k tělu). Scéna je spočítá při startu hry a vzniku hlídky.
+- README při uzavření i `?zatykani=puvodni`.
+- Prohlížečové testy kroku 10 jsou napsané, spustí je `prohlizec` (cloud nekreslí WebGPU).
 
 ## Prostředí
 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13). Testy s Blenderem:
   `BLENDER_PYTHON=/home/user/venv-e145/bin/python`. Data E144 v `data-raw/postavy-mh` jsou sestavená.
 
-## Poslední testy (krok 9)
+## Poslední testy (krok 10)
 
-- `npm test`: 1 063 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
+- `npm test`: 1 078 v pořádku. `npm run build`, `lint` a `format:check` v pořádku.
 - Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.

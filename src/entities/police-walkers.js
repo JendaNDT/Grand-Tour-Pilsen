@@ -200,10 +200,59 @@ export class PoliceWalkers {
    * když se má policista odebrat (druhý člen hlídky zmizel). p.policeWait = stojí a rozhlíží se.
    */
   step(p, dt) {
+    if (p.arrest) return this._stepArrest(p, dt);
     if (p.post) return this._stepPost(p, dt);
     const patrol = p.patrol;
     if (!patrol || patrol.gone) return -1;
     return p === patrol.leader ? this._stepLeader(p, patrol, dt) : this._stepFollower(p, patrol, dt);
+  }
+
+  /**
+   * Policista ze scény zatčení (game/arrest-scene.js) běží k p.arrestGoal rychlostí p.speed a obíhá
+   * překážky; na místě se otočí k p.arrestFace (hráči).
+   */
+  _stepArrest(p, dt) {
+    const w = this.m.world,
+      goal = p.arrestGoal,
+      face = p.arrestFace;
+    let moved = 0;
+    if (goal) {
+      const dx = goal.x - p.x,
+        dz = goal.z - p.z,
+        d = Math.hypot(dx, dz);
+      if (d > 0.02) {
+        moved = Math.min(d, p.speed * dt);
+        p.x += (dx / d) * moved;
+        p.z += (dz / d) * moved;
+        p.yaw += clamp(wrapAngle(Math.atan2(dx, dz) - p.yaw), -8 * dt, 8 * dt);
+        if (w.collideCircle(p.x, p.z, 0.31, p.y + 0.24, p.y + 1.6)) {
+          p.x = w.hit.x;
+          p.z = w.hit.z;
+        }
+      }
+    }
+    if (moved === 0 && face) p.yaw += clamp(wrapAngle(Math.atan2(face.x - p.x, face.z - p.z) - p.yaw), -6 * dt, 6 * dt);
+    p.policeWait = false;
+    return moved / dt;
+  }
+
+  /**
+   * Po zatčení (hráč stojí u služebny a obraz je tmavý) postaví policisty u nejbližších služeben hned,
+   * v mezích kvóty a počtu chodců. Vrací počet postavených.
+   */
+  placePosts(player) {
+    const { world, game } = this.m;
+    const density = game.trafficRhythm.pedestrianWeight(player.x, player.z, game.clock);
+    const target = Math.ceil(QUALITY.peds * (0.1 + 0.9 * density));
+    const posts = stationPosts(player.x, player.z, (x, z) => freeSpot(world, x, z), { radius: POST_RADIUS });
+    const quota = policeQuota(target, posts.length, 0);
+    let placed = 0;
+    for (const post of posts.slice(0, quota.posts)) {
+      if (this.posts.has(post.key) || this.m.peds.length >= target) continue;
+      this._spawnPost(post);
+      placed++;
+    }
+    return placed;
   }
 
   /** Policista u služebny stojí na svém místě; po úskoku nebo pádu se na něj vrátí. */

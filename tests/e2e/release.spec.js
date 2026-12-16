@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 import { gameUrl } from './game-url.js';
 
 test('E12 – Krkavec, policejní pokuta a nákup s nízkým zůstatkem přímo u garáže', async ({ page }, info) => {
-  await page.goto(gameUrl('/?debug&quality=low'));
+  // práh zatčení bez scény (E145), scénu ověřuje arrest-scene.spec.js
+  await page.goto(gameUrl('/?debug&quality=low&zatykani=puvodni'));
   await waitForGame(page);
   await page.getByRole('button', { name: 'Hrát', exact: true }).click();
   const krkavec = await page.evaluate(() => {
