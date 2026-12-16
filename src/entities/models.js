@@ -32,6 +32,10 @@ import {
   mhSkeleton,
   podobaChodce,
   podobaHrdiny,
+  podobaPostaka,
+  POSTA_COLORS,
+  postaFemale,
+  postaHairStyle,
   validMhModel,
 } from './character-mh.js';
 import {
@@ -41,7 +45,22 @@ import {
   characterMaterialSpec,
   characterSwitches,
   loadCharacterAtlas,
+  loadProfessionAtlas,
+  professionAtlasReady,
+  professionAtlasSize,
+  professionMaterial,
 } from './character-material.js';
+import {
+  PROFESSIONS,
+  PROFESSION_ROLES,
+  composeProfession,
+  professionMode,
+  professionModelProblem,
+  professionPhonePivot,
+  professionSkeleton,
+  withPostBags,
+} from './character-profession.js';
+import { graphicAssetSha256 } from '../world/graphic-asset.js';
 import { L0Cache, L0_CACHE_LIMIT, LOD_INTERVAL, characterLevels, characterLodEnabled } from './character-lod.js';
 import { characterPose } from './character-pose.js';
 import { composeCar, validCarModel } from './car-model.js';
@@ -965,6 +984,11 @@ let characterModel = null;
 // MakeHuman → E137 → kód.
 let characterModelMh = null;
 const CHARACTER_STYLE = characterStyle(PARAMS.get('postava'));
+// Profese z Rocketboxu (E145): model se stahuje po startu (installProfessionModel), jen s realistickými
+// postavami a bez ?profese=0. Model MakeHuman s brašnou pošťáka (postaModel) vzniká s ním.
+const PROFESSION_MODE = professionMode((name) => PARAMS.get(name));
+let professionModel = null;
+let postaModel = null;
 
 /**
  * Nastaví modely postav (nebo null). Volá se před vytvořením hráče a chodců. Realistický model
@@ -976,6 +1000,7 @@ export function installCharacterModel(model, mhModel = null, style = CHARACTER_S
   characterModelMh =
     !ORIGINAL_CHARACTER && style === 'realisticka' && mhModel && validMhModel(mhModel) ? mhModel : null;
   characterModel = !ORIGINAL_CHARACTER && !characterModelMh && validCharacterModel(model) ? model : null;
+  professionModel = postaModel = null;
   pedGeoCache.clear();
   l0Cache.clear();
   if (characterModelMh) prepareMhShapes();
@@ -999,6 +1024,39 @@ function prepareMhShapes() {
 
 export const characterModelActive = () => characterModel !== null || characterModelMh !== null;
 
+/** Režim profesí podle adresy ('vypnuto' | 'zapnuto' | 'ukazka', viz professionMode). */
+export const professionModeActive = () => PROFESSION_MODE;
+
+/**
+ * Nastaví model profesí (E145). Použije se jen s realistickými postavami MakeHuman a jen když projde
+ * kontrolou (professionModelProblem: verze, sítě, stropy, otisk atlasu z manifestu vydání a návaznost
+ * brašny na model MakeHuman); jinak profese chybí a hra se chová jako E144. Sítě profesí se skládají
+ * až při prvním použití. Vrací true, když jsou profese k dispozici.
+ */
+export function installProfessionModel(model, atlasSha = graphicAssetSha256) {
+  if (professionModel === model && model) return true;
+  professionModel = postaModel = null;
+  if (!model || !characterModelMh) return false;
+  const problem = professionModelProblem(model, characterModelMh, atlasSha);
+  if (problem) {
+    console.warn('Vynechávám model profesí · ' + problem);
+    return false;
+  }
+  professionModel = model;
+  postaModel = withPostBags(characterModelMh, model);
+  updateProfessionAtlas();
+  return true;
+}
+
+/** Jsou profese k dispozici (model načtený a v pořádku)? */
+export const professionsActive = () => professionModel !== null;
+
+/** Čísla póz policistů (poseTuning), jejichž pózy zatčení scéna spočítá dopředu (E145). Bez profesí []. */
+export function policeTunings() {
+  if (!professionModel) return [];
+  return PROFESSION_ROLES.policie.map((id) => poseTuning(professionSkeleton(professionModel, id)));
+}
+
 /**
  * Načte atlas realistických postav ve velikosti podle předvolby (souběžně se startem a po změně
  * předvolby). Bez realistických postav a s ?textury-postav=0 nic nestahuje.
@@ -1006,7 +1064,14 @@ export const characterModelActive = () => characterModel !== null || characterMo
 export function updateCharacterAtlas() {
   if (!characterModelMh) return Promise.resolve(false);
   l0Cache.setLimit(MH_LOD ? (L0_CACHE_LIMIT[QUALITY.name] ?? 0) : 0);
+  updateProfessionAtlas();
   return loadCharacterAtlas(MH_SWITCHES.textures ? characterAtlasSize(QUALITY.name, IS_MOBILE) : null);
+}
+
+/** Atlas profesí (E145): telefon a nízká předvolba poloviční, bez profesí a s ?textury-postav=0 nic. */
+export function updateProfessionAtlas() {
+  if (!professionModel) return Promise.resolve(false);
+  return loadProfessionAtlas(MH_SWITCHES.textures ? professionAtlasSize(QUALITY.name, IS_MOBILE) : null);
 }
 
 /**
@@ -1015,21 +1080,36 @@ export function updateCharacterAtlas() {
  */
 export function characterWarmupMeshes() {
   if (!characterModelMh) return [];
-  return (MH_SWITCHES.textures ? ['L0', 'L1'] : ['L1']).map((level) => {
-    const spec = characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: true });
-    const mesh = makePedMesh(0, true);
-    mesh.material = characterMaterial(spec);
-    mesh.castShadow = spec.castShadow;
-    mesh.receiveShadow = spec.receiveShadow;
-    mesh.frustumCulled = false;
-    return mesh;
-  });
+  const levels = MH_SWITCHES.textures ? ['L0', 'L1'] : ['L1'];
+  // Profese (E145) mají vlastní materiály se stejnými uzly: zahřejí se spolu s chodci, i když se jejich
+  // model teprve stáhne, aby první policista neztratil snímek.
+  const sets = PROFESSION_MODE === 'vypnuto' ? [characterMaterial] : [characterMaterial, professionMaterial];
+  return sets
+    .flatMap((materialOf) => levels.map((level) => [materialOf, level]))
+    .map(([materialOf, level]) => {
+      const spec = characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: true });
+      const mesh = makePedMesh(0, true);
+      mesh.material = materialOf(spec);
+      mesh.castShadow = spec.castShadow;
+      mesh.receiveShadow = spec.receiveShadow;
+      mesh.frustumCulled = false;
+      return mesh;
+    });
 }
 
 /** Materiál a stín úrovně realistické postavy podle přepínačů a stavu atlasu (viz characterMaterialSpec). */
 export function mhMaterialSpec(level) {
   return characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: characterAtlasReady() });
 }
+// Profese mají vlastní atlas a materiály (E145).
+const geoMaterialSpec = (geo, level) =>
+  geo.profession
+    ? characterMaterialSpec(level, { ...MH_SWITCHES, atlasReady: professionAtlasReady() })
+    : mhMaterialSpec(level);
+const geoMaterial = (geo, spec) => (geo.profession ? professionMaterial(spec) : characterMaterial(spec));
+// Profese bez atlasu (do načtení, při chybě a s ?textury-postav=0) mají jen síť L2 s barvami stěn.
+/** Kreslí se profese s atlasem (L0 a L1)? Do načtení atlasu jsou na L2. */
+export const professionTextured = () => MH_SWITCHES.textures && professionAtlasReady();
 /** Kreslí postavy realistický model MakeHuman (E144)? */
 export const characterModelMhActive = () => characterModelMh !== null;
 
@@ -1038,9 +1118,10 @@ const scale = (rgb, k) => rgb.map((c) => Math.min(1, c * k));
 /**
  * Podoba postavy z modelu: tělo, účes, doplněk a barvy skupin. Chodci se střídají po čtyřech:
  * 0–3 muži, 4–7 ženy atd.; styl (variant % 4) určuje 0 krátký rukáv, 1 košili (u žen halenku
- * s výstřihem), 2 batoh a 3 kšiltovku jako u postavy z kódu.
+ * s výstřihem), 2 batoh a 3 kšiltovku jako u postavy z kódu. S role 'posta' (E145) dá pošťáka:
+ * pleť, vlasy a oči jako chodec stejné varianty, oblečení a brašna z palety posta (POSTA_COLORS).
  */
-export function modelLook(variant, hero = false) {
+export function modelLook(variant, hero = false, role = '') {
   const colors = {
     oci: lin(0x141416),
     pasek: lin(0x2a211b),
@@ -1067,6 +1148,35 @@ export function modelLook(variant, hero = false) {
       boty: lin(0xf4f2ee),
       podrazka: lin(0x2a2a2a),
       doplnek: jacket,
+    });
+  } else if (role === 'posta') {
+    const female = postaFemale(variant),
+      posta = (name) => lin(POSTA_COLORS[name]);
+    const skin = SKIN_WIDE[variant % SKIN_WIDE.length],
+      top = posta(female ? 'tricko' : 'bunda');
+    look = {
+      body: female ? 'zena' : 'muz',
+      hair: postaHairStyle(variant),
+      accessory: 'brasna',
+      female,
+      style: female ? 0 : 1,
+      role,
+      phone: false,
+    };
+    Object.assign(colors, {
+      kuze: skin,
+      vlasy: HAIR[(variant >> 1) % HAIR.length],
+      vrsek: top,
+      rukav: top,
+      lem: female ? top : posta('lem'),
+      tricko: female ? top : posta('kosile'),
+      vystrih: top,
+      kalhoty: posta('kalhoty'),
+      boty: posta('boty'),
+      podrazka: posta('podrazka'),
+      doplnek: top,
+      batoh: posta('brasna'),
+      duhovka: variant % SKIN_WIDE.length >= 4 ? IRIS[0] : IRIS[(variant * 3 + (variant >> 2)) % IRIS.length],
     });
   } else {
     const female = Math.floor(variant / 4) % 2 === 1,
@@ -1148,7 +1258,52 @@ function mhShape(variant, hero) {
 }
 
 // Oči nesou ve vrcholu 0,5 a skutečnou barvu v atlasu; zastínění characterOcclusion se nepeče.
-const composeMhLevel = (geo, level) => composeMh(characterModelMh, geo.podoba, level, geo.paleta, { atlas: true });
+// Profese se skládají z modelu profesí, pošťák z modelu MakeHuman s brašnou.
+const composeMhLevel = (geo, level) =>
+  geo.profession
+    ? composeProfession(professionModel, geo.profession, level)
+    : composeMh(geo.posta ? postaModel : characterModelMh, geo.podoba, level, geo.paleta, { atlas: true });
+
+// Profese (E145): L1 a L2 se složí při prvním použití, L0 líně ve sdílené mezipaměti. Kostra z tabulky profese.
+function professionShape(id) {
+  const key = 'rb:' + id;
+  if (pedGeoCache.has(key)) return pedGeoCache.get(key);
+  const geo = { profession: id, role: professionModel.extras.profese[id].role };
+  const levels = { L1: mhGeometry(composeMhLevel(geo, 'L1')), L2: mhGeometry(composeMhLevel(geo, 'L2')) };
+  Object.assign(geo, {
+    body: levels.L1,
+    levels,
+    key,
+    model: true,
+    mh: true,
+    phonePivot: professionPhonePivot(professionModel, id),
+    ...characterSkeleton(professionSkeleton(professionModel, id)),
+  });
+  pedGeoCache.set(key, geo);
+  return geo;
+}
+
+// Pošťák (E145): typ MakeHuman, oblečení a brašna z palety posta, atlas a materiál chodců.
+function postaShape(variant) {
+  const key = 'posta:' + variant;
+  if (pedGeoCache.has(key)) return pedGeoCache.get(key);
+  const look = modelLook(variant, false, 'posta');
+  const podoba = podobaPostaka(variant);
+  const geo = { look, podoba, paleta: mhPalette(look.palette, podoba), posta: true };
+  const levels = { L1: mhGeometry(composeMhLevel(geo, 'L1')) };
+  if (MH_LOD) levels.L2 = mhGeometry(composeMhLevel(geo, 'L2'));
+  Object.assign(geo, {
+    body: levels.L1,
+    levels,
+    key,
+    model: true,
+    mh: true,
+    phonePivot: mhPhonePivot(characterModelMh, podoba.typ),
+    ...characterSkeleton(mhSkeleton(characterModelMh, podoba.typ)),
+  });
+  pedGeoCache.set(key, geo);
+  return geo;
+}
 
 function mhGeometry(c) {
   const body = new THREE.BufferGeometry();
@@ -1252,11 +1407,30 @@ function pedestrianShape(variant, hero) {
 }
 
 export function makePedMesh(variant, hero = false) {
+  return makeCharacterMesh(pedestrianShape(variant, hero));
+}
+
+/**
+ * Síť profese (jméno z PROFESSIONS, E145) se stejnými kostmi, pády a úrovněmi jako chodec. Do načtení
+ * atlasu profesí má síť L2 s barvami stěn. Bez modelu profesí vrací null.
+ */
+export function makeProfessionMesh(id) {
+  if (!professionModel || !PROFESSIONS.includes(id)) return null;
+  return makeCharacterMesh(professionShape(id));
+}
+
+/** Síť pošťáka varianty 0–23 (E145, ve hře od E147, zatím jen ukázka). Bez modelu profesí null. */
+export function makePostaMesh(variant) {
+  if (!postaModel) return null;
+  return makeCharacterMesh(postaShape(((variant % 24) + 24) % 24));
+}
+
+function makeCharacterMesh(geo) {
   pedMat ??= new THREE.MeshLambertMaterial({ vertexColors: true });
-  const geo = pedestrianShape(variant, hero);
   const { joints, parts } = geo;
-  const spec = geo.mh ? mhMaterialSpec(MH_LEVEL) : null;
-  const mesh = new THREE.SkinnedMesh(geo.body, spec ? characterMaterial(spec) : pedMat);
+  const level = geo.profession && !professionTextured() ? 'L2' : MH_LEVEL;
+  const spec = geo.mh ? geoMaterialSpec(geo, level) : null;
+  const mesh = new THREE.SkinnedMesh(geo.mh ? geo.levels[level] : geo.body, spec ? geoMaterial(geo, spec) : pedMat);
   // kosti leží v kloubech kostry postavy (pánev v kořeni), v klidu bez natočení
   const bones = parts.map(() => new THREE.Bone());
   parts.forEach(({ name, parent }, i) => {
@@ -1284,7 +1458,7 @@ export function makePedMesh(variant, hero = false) {
   const radius = geo.kostra === KOSTRA_E137 ? 1.14 : boundRadius(geo.kostra);
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...geo.kostra.body.panev), radius);
   mesh.userData.geo = geo;
-  if (geo.mh) mesh.userData.level = MH_LEVEL;
+  if (geo.mh) mesh.userData.level = level;
   return mesh;
 }
 
@@ -1296,8 +1470,9 @@ export function makePedMesh(variant, hero = false) {
 export function setCharacterLevel(mesh, level) {
   const { geo } = mesh.userData;
   if (!geo?.mh) return null;
+  if (geo.profession && !professionTextured()) level = 'L2';
   if (!geo.levels[level] && level !== 'L0') level = 'L1';
-  if (level === 'L0' && mhMaterialSpec('L0').level !== 'L0') level = 'L1'; // bez atlasu nebo textur
+  if (level === 'L0' && geoMaterialSpec(geo, 'L0').level !== 'L0') level = 'L1'; // bez atlasu nebo textur
   let geometry = geo.levels[level];
   if (level === 'L0') {
     geometry = mesh.userData.level === 'L0' ? mesh.geometry : l0Cache.acquire(geo.key);
@@ -1309,9 +1484,9 @@ export function setCharacterLevel(mesh, level) {
   }
   if (level === mesh.userData.level) return level;
   if (mesh.userData.level === 'L0') l0Cache.release(geo.key);
-  const spec = mhMaterialSpec(level);
+  const spec = geoMaterialSpec(geo, level);
   mesh.geometry = geometry;
-  mesh.material = characterMaterial(spec);
+  mesh.material = geoMaterial(geo, spec);
   mesh.castShadow = spec.castShadow;
   mesh.receiveShadow = spec.receiveShadow;
   mesh.userData.level = level;
@@ -1326,6 +1501,17 @@ export function releaseCharacterMesh(mesh) {
 const lodActors = [];
 const lodLevels = [];
 const lodState = { frame: 0 };
+// Postavy mimo chodce (ukázka profesí), které se účastní výběru úrovní.
+const extraCharacters = new Set();
+/** Přidá síť postavy mimo seznam chodců do výběru úrovní (např. ukázka ?profese=ukazka). */
+export function addCharacterMesh(mesh) {
+  extraCharacters.add(mesh);
+}
+/** Odebere síť z výběru úrovní a uvolní její geometrii L0. */
+export function removeCharacterMesh(mesh) {
+  extraCharacters.delete(mesh);
+  releaseCharacterMesh(mesh);
+}
 /**
  * Poslední výběr úrovní (pro ladění a testy): snímek, čas logiky v ms (výběr a výměna geometrie, bez
  * skládání L0), nejdelší čas logiky, čas posledního složení L0, počty postav po úrovních a složených L0.
@@ -1360,6 +1546,7 @@ export function updateCharacterLevels(actors, hero, cameraPosition) {
     lodActors.length = 0;
     if (hero?.userData.geo?.mh) pushLodActor(hero, cameraPosition, true);
     for (const actor of actors) if (actor.mesh.userData.geo?.mh) pushLodActor(actor.mesh, cameraPosition, false);
+    for (const mesh of extraCharacters) if (mesh.userData.geo?.mh) pushLodActor(mesh, cameraPosition, false);
     characterLevels(lodActors, lodOptions(), lodLevels);
     const counts = characterLodStats.levels;
     counts.L0 = counts.L1 = counts.L2 = 0;

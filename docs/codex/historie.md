@@ -1,3 +1,20 @@
+# E145 · Policisté a modely profesí z Rocketboxu
+
+Ve hře chodí policisté z postav Microsoft Rocketbox (MIT, revize `0943055`, 41 souborů připnutých sha256
+v `tools/postavy-rb.json`). Deset profesí (3 policie, 5 dělníků, 2 řidiči MHD) převádí Blender a čistý Python
+(`tools/postavy_rb/`) do klidové pózy hry s kostrou pro `character-skeleton.js` a úrovněmi L0/L1/L2 z plné sítě;
+34 úprav textur odstranilo nápisy, odznaky a výložky, čepice řidičů jsou vynechané. Pošťák je typ MakeHuman
+s paletou `posta` a brašnou. Vlastní atlas `atlas-profese.webp` 453 kB (poloviční 177 kB) a `postavy-profese.glb`
+1,96 MB se stahují po startu. Pěší hlídky po dvou chodí 6:00–22:00 u náměstí, nádraží a služeben, před
+služebnami stojí policisté; počítají se do chodců předvolby. Scéna zatčení (`arrest-scene.js`): policista
+vystoupí z hlídky, doběhne, ukáže „stůj“, hrdina zvedne ruce, obraz ztmavne; výsledek zatčení beze změny,
+nejvýš 4 s, přeskočení, útěk. `?profese=0`, `?profese=ukazka`, `?zatykani=puvodni`. Mac (Apple M4): dav
+s policisty má stejně volání a o 0,8–4,8 % víc trojúhelníků než dav E144, p95 práce ve vysoké +8 %, GPU
+stejné, geometrie postav ≤ 8,8 MB. Vzor otisku simulace je nový (policisté mezi chodci; s `?profese=0` starý
+vzor beze změny). Node 1 079/1 079, Python 387 (16 přeskočeno), prohlížeč na Macu 62 z 63 (otisk simulace
+s novým vzorem ověří `prohlizec`).
+[Protokol](../E145.md)
+
 # E144 · Realističtí chodci a hlavní postava z MakeHuman
 
 Hráč i chodci jsou od kroku 11 výchozí realistické postavy z dat MakeHuman (CC0 1.0: anny 0.6.2 s daty

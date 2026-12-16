@@ -4,11 +4,12 @@ import { effectsRandom, simulationRandom } from '../game/random.js';
 import { visibleFromOverhead } from '../game/camera-view.js';
 import { nearStationPlatform, stationEntrance, stationTicket, stepStationWalk } from './station-walk.js';
 import { followParkTrip, parkCrossing, parkTrip } from './pedestrian-walks.js';
-import { servicePlatform, stepPassenger, waitAtDeparturePlatform } from './platform-passengers.js';
+import { nearestSidewalk, servicePlatform, stepPassenger, waitAtDeparturePlatform } from './platform-passengers.js';
 import { EDGE_MARGIN } from '../world/travel-bounds.js';
 import { sampleWater, waterWalking } from '../world/water-profile.js';
 import { WalkingCharacter } from '../physics/character.js';
-import { makePedMesh, poseCharacter, releaseCharacterMesh } from './models.js';
+import { makePedMesh, makeProfessionMesh, poseCharacter, professionsActive, releaseCharacterMesh } from './models.js';
+import { PoliceWalkers } from './police-walkers.js';
 import {
   DODGE_TIME,
   LANDING_TIME,
@@ -233,6 +234,8 @@ export class Player {
     s.accel = this.accel;
     s.pivotPhase = this.pivotPhase;
     s.waveTime = this.waveTime;
+    // zvednuté ruce ve scéně zatčení (E145)
+    s.ruceNahoru = this.handsUp ?? 0;
     s.landing =
       this.landing > 0
         ? this.landingPower *
@@ -243,9 +246,9 @@ export class Player {
 }
 
 class Ped {
-  constructor(variant) {
+  constructor(variant, mesh = null) {
     this.id = variant;
-    this.mesh = makePedMesh(variant);
+    this.mesh = mesh ?? makePedMesh(variant);
     this.x = 0;
     this.y = 0;
     this.z = 0;
@@ -344,8 +347,9 @@ export class PedManager {
     p.yaw = Math.atan2(_pt.tx, _pt.tz);
   }
 
-  _person(x, z) {
-    const p = new Ped(this.seq++);
+  /** Chodec v (x, z); mesh = vlastní síť (policista, E145), jinak běžný chodec podle čísla. */
+  _person(x, z, mesh = null) {
+    const p = new Ped(this.seq++, mesh);
     p.x = x;
     p.z = z;
     p.y = this.world.walkY(x, z, this.world.heightAt(x, z) + 1);
@@ -383,13 +387,23 @@ export class PedManager {
     }
   }
 
+  /** Může chodec vzniknout v (x, z), aniž by to hráč viděl? Stejné pravidlo jako ve spawn(). */
+  _spawnHidden(cam, player, x, z) {
+    const dd = Math.hypot(x - player.x, z - player.z);
+    if (cam && !cam.frustum && dd < 70) {
+      const dot = ((x - cam.x) * cam.fx + (z - cam.z) * cam.fz) / (Math.hypot(x - cam.x, z - cam.z) || 1);
+      if (dot > 0.5) return false;
+    }
+    return !this._visibleFromOverhead(cam, x, z);
+  }
+
   _visibleFromOverhead(cam, x, z) {
     return cam?.frustum && visibleFromOverhead(cam, x, this.world.walkY(x, z, this.world.heightAt(x, z) + 1) + 1, z, 1);
   }
 
   /** Chodec vyhozený z auta. */
-  spawnAt(x, z, yaw) {
-    const p = new Ped(this.seq++);
+  spawnAt(x, z, yaw, mesh = null) {
+    const p = new Ped(this.seq++, mesh);
     p.x = x;
     p.z = z;
     p.yaw = yaw;
@@ -403,13 +417,51 @@ export class PedManager {
     return p;
   }
 
+  /** Chodec s modelem profese id (E145, měřicí dav a zkoušky), jinak jako spawnAt. Bez profesí null. */
+  spawnProfessionAt(id, x, z, yaw) {
+    const mesh = makeProfessionMesh(id);
+    return mesh ? this.spawnAt(x, z, yaw, mesh) : null;
+  }
+
   remove(i) {
+    this.peds[i].removed = true;
+    if (this.peds[i].police) this.police?.forget(this.peds[i]);
     this.game.falls.finish(this.peds[i]);
     this.world.traffic.leaveCrossing(this.peds[i]);
     releaseCharacterMesh(this.peds[i].mesh);
     this.peds[i].mesh.skeleton.dispose();
     this.scene.remove(this.peds[i].mesh);
     this.peds.splice(i, 1);
+  }
+
+  /**
+   * Po zatčení stojí hráč u služebny (E145): chodci daleko od něj zmizí hned (jinak až v dalším snímku)
+   * a policisté u služebny se postaví ve tmě, ne až mimo pohled hráče.
+   */
+  afterArrest(player) {
+    for (let i = this.peds.length - 1; i >= 0; i--) {
+      const p = this.peds[i];
+      if ((p.x - player.x) ** 2 + (p.z - player.z) ** 2 > 230 * 230) this.remove(i);
+    }
+    if (professionsActive()) (this.police ??= new PoliceWalkers(this)).placePosts(player);
+  }
+
+  /**
+   * Policista, na kterého hlídka nepočkala (E145), se stane chodcem: napojí se na nejbližší chodník,
+   * jinak odejde a zmizí jako chodec vyhozený z auta.
+   */
+  joinSidewalk(p) {
+    p.police = undefined;
+    p.arrest = false;
+    p.state = 'walk';
+    p.fx = Math.sin(p.yaw);
+    p.fz = Math.cos(p.yaw);
+    const road = nearestSidewalk(this.world, { x: p.x, z: p.z, tx: p.fx, tz: p.fz });
+    if (road) Object.assign(p, road);
+    else {
+      p.state = 'flee';
+      p.timer = 3;
+    }
   }
 
   resetStationDepartures() {
@@ -510,12 +562,16 @@ export class PedManager {
       const localLimit = target - Number(nearStationPlatform(player.x, player.z));
       const streetTarget = Math.min(localLimit, target - Number(waitingForTransit));
       this.timer = this.peds.length + 3 < streetTarget ? 0.13 : 0.2;
-      if (this.peds.length < streetTarget) this.spawn(player.x, player.z, cam);
-      if (this.peds.length > localLimit && cam) {
+      // policisté (E145) jsou chodci: místa pro ty, kteří ještě nepřišli, zůstanou volná
+      let reserved = 0;
+      if (professionsActive()) reserved = (this.police ??= new PoliceWalkers(this)).tick(player, cam, streetTarget);
+      if (this.peds.length + reserved < streetTarget) this.spawn(player.x, player.z, cam);
+      if (this.peds.length + reserved > localLimit && cam) {
         const offscreen = this.peds.findIndex(
           (p) =>
             p.state === 'walk' &&
             p.stationWaypoint === undefined &&
+            !p.police &&
             (p.x - player.x) ** 2 + (p.z - player.z) ** 2 > 85 ** 2 &&
             (cam.frustum
               ? !visibleFromOverhead(cam, p.x, p.y + 1, p.z, 1)
@@ -605,11 +661,17 @@ export class PedManager {
         }
         moving = sp;
         if (p.timer <= 0) {
-          if (p.edge < 0 && p.stationWaypoint === undefined) {
+          if (p.edge < 0 && p.stationWaypoint === undefined && !p.post && !p.arrest) {
             this.remove(i);
             continue;
           }
           p.state = 'walk';
+        }
+      } else if (p.police) {
+        moving = this.police.step(p, dt);
+        if (moving < 0) {
+          this.remove(i);
+          continue;
         }
       } else if (p.stationWaypoint !== undefined) {
         if (stepStationWalk(p, dt)) {
@@ -685,8 +747,10 @@ export class PedManager {
         pose.time = p.time;
         pose.idle = p.idle;
         // čekání u přechodu a na nástupišti: telefon, ruce v bok, přešlapování, rozhlížení (E137)
-        pose.waiting = p.state === 'crossWait' || p.state === 'platform';
+        // policista u služebny a hlídka při zastávce se také rozhlíží (E145)
+        pose.waiting = p.state === 'crossWait' || p.state === 'platform' || (p.state === 'walk' && !!p.policeWait);
         pose.dodgeTime = p.dodgeTime;
+        if (p.police) pose.stuj = p.stuj ?? 0;
         pose.startleTime = p.startleTime;
         pose.waveTime = p.waveTime;
         // hlava se k autu nebo hráči otáčí plynule, i když se zdroj reakce změní

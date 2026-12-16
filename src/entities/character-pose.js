@@ -182,6 +182,31 @@ function gesturePose(pose, s, add) {
 }
 
 /**
+ * Pózy zatčení (E145, i s ?animace=puvodni, řídí je scéna zatčení): s.stuj = policista ukazuje „stůj“
+ * (pravá dlaň vpřed k hráči, levá ruka u opasku), s.ruceNahoru = obě dlaně nad temenem, lokty mírně
+ * pokrčené. Váhy 0–1 plynule nahradí pohyb paží (chůzi, gesta i činnosti v klidu). Úhly počítá IK podle
+ * kostry postavy (poseTuning(kostra).arrest).
+ */
+function arrestPose(pose, s, tuning) {
+  const stop = clamp(s.stuj ?? 0, 0, 1),
+    up = clamp(s.ruceNahoru ?? 0, 0, 1);
+  if (!(stop > 0) && !(up > 0)) return;
+  const J = pose.joints,
+    { stuj, ruceNahoru } = tuning.arrest;
+  // úhly paže strany side (přírůstky k póze v klidu); mirror = úhly strany 1 zrcadlené na stranu side
+  const arm = (side, { paze, predlokti }, mirror, w) => {
+    const k = mirror ? side : 1;
+    blendJoint(J, 'paze' + side, [paze[0], k * paze[1], k * paze[2] + side * ARM_REST.odklon], w);
+    blendJoint(J, 'predlokti' + side, [predlokti + ARM_REST.loket, 0, 0], w);
+  };
+  if (stop > 0) {
+    arm(-1, stuj.prava, false, stop);
+    arm(1, stuj.leva, false, stop);
+  }
+  if (up > 0) for (const side of [1, -1]) arm(side, ruceNahoru, true, up);
+}
+
+/**
  * Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. tuning = čísla póz podle
  * kostry (poseTuning): paže a natočení telefonu v ruce a úhly rukou v bok.
  */
@@ -250,7 +275,8 @@ function drift(t, seed) {
  * s.landing: síla dopadu 0–1 (doznívá), s.swimming, s.turn: rychlost otáčení (rad/s),
  * s.seed: odlišení postav, s.calm: 1 = chodec (menší rozmach, bez rozhlížení při chůzi).
  * Od E137: s.waiting = chodec čeká (činnosti v klidu), s.phone = chodec má telefon, gesta a reakce
- * viz gesturePose(), rozběh, zastavení a otočka hráče viz playerMoves().
+ * viz gesturePose(), rozběh, zastavení a otočka hráče viz playerMoves(). Od E145: s.stuj a s.ruceNahoru
+ * (váhy 0–1) viz arrestPose().
  * extras = false vrátí pohyby z E136 (?animace=puvodni). tuning = čísla póz podle kostry postavy
  * (poseTuning z entities/character-skeleton.js), výchozí jsou dnešní postavy.
  * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation } } – root je
@@ -333,6 +359,7 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
 
   if (extras && s.grounded !== false) playerMoves(pose, s, pivot, run, add);
   if (extras) gesturePose(pose, s, add);
+  arrestPose(pose, s, tuning);
 
   // ---- ve vzduchu: při stoupání pokrčené nohy, při pádu natažené a ruce do stran
   if (s.grounded === false) {

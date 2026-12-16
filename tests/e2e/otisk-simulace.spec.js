@@ -85,6 +85,9 @@ test('otisk simulace po minutě chůze a jízdy odpovídá vzoru', { tag: '@zakl
   await page.goto(gameUrl('/?debug&seed=1&date=2026-11-09&hour=7.5&weather=clear&quality=low&adapt=0'));
   await waitForGame(page);
   expect(await page.evaluate(() => window.__game.renderer.backend.isWebGPUBackend === true)).toBe(true);
+  // Model profesí (E145) se stahuje až po startu a policisté pak chodí mezi chodci. Scénář proto začne
+  // až po jeho načtení, jinak by otisk závisel na rychlosti stahování.
+  expect(await page.evaluate(() => window.__game.professions.ready)).toBe(true);
   const actual = await page.evaluate(runScenario, true);
   const [startX, , startZ] = actual[0].car;
   const [endX, , endZ] = actual.at(-1).car;

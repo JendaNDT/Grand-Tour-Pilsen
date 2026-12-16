@@ -8,6 +8,11 @@ export function matchesGraphicAsset(path, bytes) {
   );
 }
 
+/** sha256 souboru z manifestu vydání (hex), nebo null pro soubor mimo manifest. */
+export function graphicAssetSha256(path) {
+  return manifest.files[path]?.sha256 ?? null;
+}
+
 export async function fetchGraphicResponse(path, url, options) {
   const response = await fetch(url, options);
   if (!response.ok) throw new Error('Nedostupný soubor ' + path);

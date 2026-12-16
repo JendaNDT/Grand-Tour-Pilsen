@@ -1308,6 +1308,8 @@ export class VehicleManager {
     vmax *= Math.sqrt(this.game.weather?.surfaceGrip(car.x, car.z) ?? 1);
     let limit = this._obstacleLimit(car, vmax, target);
     if (car.blocked > 1.2) limit = Math.max(limit, 4);
+    // policista je venku (scéna zatčení, E145): hlídka stojí a čeká na něj
+    if (car.arrestHold) limit = 0;
     car.policeDist = dist;
     if (physical) {
       let pointAt = (look) => {

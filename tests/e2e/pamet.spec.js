@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { gameUrl } from './game-url.js';
 import { waitForGame } from './ready.js';
-import { CROWD, openCrowdGame, placeCrowd } from './crowd.js';
+import { CROWD, openCrowdGame, placeCrowd, professionsReady } from './crowd.js';
+import { crowdPolice } from '../../src/game/police-patrols.js';
+import { PROFESSIONS } from '../../src/entities/character-profession.js';
 
 const stops = [
   ['Lochotín', -800, -1533],
@@ -143,6 +145,57 @@ for (const [quality, phone, atlas] of [
     expect(result.bytes).toBeGreaterThan(MB);
     expect(result.bytes).toBeLessThanOrEqual(8 * MB);
     if (quality === 'low') expect(result.lod.levels.L0).toBe(0);
+    await context.close();
+  });
+}
+
+// E145, krok 11: profese. Geometrie všech postav (chodci MakeHuman, všechny profese a pošťáci z ukázky
+// ?profese=ukazka, policisté v davu a hlídky ze hry) nejvýš 10 MB. Telefon a nízká předvolba stáhnou
+// poloviční atlas profesí, nízká nepoužije L0. Hra běží v emulaci telefonu i v nízké předvolbě bez chyb.
+const PROFESSION_ATLAS = /\/textures\/postavy\/(atlas-profese(?:-pul)?)\.webp$/;
+
+for (const [quality, phone, atlas] of [
+  ['high', false, 'atlas-profese'],
+  ['low', false, 'atlas-profese-pul'],
+  ['medium', true, 'atlas-profese-pul'],
+]) {
+  const name = `E145 – profese (${quality}${phone ? ', telefon' : ''}): geometrie ≤ 10 MB, ${atlas}.webp, bez chyb`;
+  test(name, { tag: '@webgpu' }, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const context = await browser.newContext(
+      phone
+        ? { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1280, height: 720 } },
+    );
+    const page = await context.newPage();
+    const { errors, requests } = await openCrowdGame(page, quality, '&profese=ukazka');
+    await page.waitForFunction(() => __game.player.mesh.material.userData.atlas?.value.name === 'postavy-atlas', null, {
+      timeout: 60_000,
+    });
+    expect(await professionsReady(page)).toBe(true);
+    await placeCrowd(page, { count: CROWD[quality], police: crowdPolice(CROWD[quality]) });
+    const result = await page.evaluate(async () => {
+      const g = __game;
+      // herní smyčka s hlídkami a policisty u služeben (2 s)
+      g.peds.timer = 0;
+      for (let i = 0; i < 120; i++) g.update(1 / 60);
+      g.render();
+      await g.renderer.backend.device?.queue.onSubmittedWorkDone();
+      return {
+        bytes: g.characterLod.geometryBytes(),
+        showcase: g.professions.showcase.length,
+        levels: { ...g.characterLod.stats.levels },
+        police: g.peds.peds.filter((p) => p.mesh.userData.geo?.profession).length,
+      };
+    });
+    const atlases = requests.map((url) => url.match(PROFESSION_ATLAS)?.[1]).filter(Boolean);
+    console.log(quality, phone ? 'telefon' : 'počítač', JSON.stringify({ ...result, atlases }));
+    expect(errors).toEqual([]);
+    expect(atlases).toEqual([atlas]);
+    expect(result.showcase).toBe(PROFESSIONS.length + 2);
+    expect(result.police).toBeGreaterThanOrEqual(4);
+    expect(result.bytes).toBeLessThanOrEqual(10 * MB);
+    if (quality === 'low') expect(result.levels.L0).toBe(0);
     await context.close();
   });
 }

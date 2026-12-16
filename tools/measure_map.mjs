@@ -2,6 +2,7 @@ import { recordFrameAllocations } from './frame-allocations.mjs';
 // Měří běžnou smyčku hry v Chromiu. Jízda a let mají pevné výchozí body.
 import { CABIN_SERVICES, PILOT_TRIP } from '../src/game/tram-cabin.js';
 import { frameBudgets } from '../src/game/frame-budget.js';
+import { crowdPolice } from '../src/game/police-patrols.js';
 import { chromium } from '@playwright/test';
 import { webgpuFlags } from '../tests/e2e/browser-flags.js';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -27,6 +28,11 @@ const pizza = args.includes('--pizza');
 const cameraScenario = args.find((arg) => arg.startsWith('--camera='))?.slice('--camera='.length);
 // --dav: hrdina stojí na náměstí Republiky a před ním stojí chodci předvolby 3–95 m daleko (E144).
 const crowd = args.includes('--dav');
+// --profese (s --dav, E145): v davu stojí čtyři policisté místo chodců ve stejných vzdálenostech
+// (crowdPolice). S ?profese=0 nebo bez modelu profesí zůstane dav E144, výsledek to uvede (police: 0).
+const professionCrowd = args.includes('--profese');
+// stejný počet jako QUALITY.peds v src/game/graphics-quality.js
+const CROWD = { ultra: 32, high: 32, medium: 20, low: 10 };
 const cameraCases = {
   'foot-behind': { name: 'foot', mode: 'foot', cameraView: 'behind' },
   'foot-overhead': { name: 'foot', mode: 'foot', cameraView: 'overhead' },
@@ -36,6 +42,7 @@ const cameraCases = {
 if (cameraScenario !== undefined && !Object.hasOwn(cameraCases, cameraScenario))
   throw new Error('Zadej --camera=foot-behind, foot-overhead, car-behind nebo car-overhead.');
 if (crowd && cameraScenario !== 'foot-behind') throw new Error('Dav měř s --camera=foot-behind.');
+if (professionCrowd && !crowd) throw new Error('Policisty v davu měř s --dav.');
 if (cameraScenario && (pizza || pool || cabin || rush || release || centerFlight || args.includes('--pilot')))
   throw new Error('Pohled kamery měř samostatně.');
 const work = Boolean(cameraScenario) || pizza || pool || cabin || rush || args.includes('--work');
@@ -125,7 +132,7 @@ try {
       await page.getByRole('button', { name: 'Hrát', exact: true }).click();
       const allocationSample = allocations ? await recordFrameAllocations(page) : null;
       report[name] = await page.evaluate(
-        async ({ mode, pilot, site, work, pilotTrip, eightBall, opponent, cameraView, crowd, quality }) => {
+        async ({ mode, pilot, site, work, pilotTrip, eightBall, opponent, cameraView, crowd, count, police }) => {
           const game = window.__game,
             world = game.world;
           if (mode === 'pizza') {
@@ -170,8 +177,12 @@ try {
             const [x0, z0] = [-42, 52];
             game.player.place(x0, z0);
             game.player.yaw = game.camYaw = Math.PI;
-            // stejný počet jako QUALITY.peds v src/game/graphics-quality.js
-            const count = { ultra: 32, high: 32, medium: 20, low: 10 }[quality] ?? 32;
+            // policisté až s modelem profesí a jejich atlasem (nejvýš 60 s)
+            const professions = police.length > 0 && (await game.professions.ready);
+            for (let i = 0; professions && i < 600 && !game.characterLod.professionTextured(); i++)
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            if (professions && !game.characterLod.professionTextured()) throw new Error('Atlas profesí se nenačetl.');
+            const slots = new Map(professions ? police : []);
             for (let i = 0; i < count; i++) {
               const d = 3 + (92 * i) / Math.max(1, count - 1);
               let x = x0,
@@ -181,7 +192,9 @@ try {
                 x = x0 + side;
                 if (world.buildingAt(x, z) < 0) break;
               }
-              const ped = peds.spawnAt(x, z, (i % 7) * 0.4);
+              const ped = slots.has(i)
+                ? peds.spawnProfessionAt(slots.get(i), x, z, (i % 7) * 0.4)
+                : peds.spawnAt(x, z, (i % 7) * 0.4);
               // stojí a přešlapuje; bez hrany ani výletu nikam nejde
               ped.state = 'walk';
               ped.timer = 0;
@@ -373,6 +386,7 @@ try {
             ...(mode === 'traffic' && { peakCars, peakDriven, obstacleSearch }),
             ...(crowd && {
               peds: game.peds.peds.length,
+              police: game.peds.peds.filter((p) => p.mesh.userData.geo?.profession).length,
               characterLod: game.characterLod && {
                 ...game.characterLod.stats,
                 msPerFrame:
@@ -400,7 +414,8 @@ try {
           pilotTrip: cabinTrip,
           cameraView,
           crowd,
-          quality: report.quality ?? 'high',
+          count: CROWD[report.quality ?? 'high'] ?? 32,
+          police: professionCrowd ? crowdPolice(CROWD[report.quality ?? 'high'] ?? 32) : [],
         },
       );
       if (allocationSample) report[name].memory = await allocationSample();
@@ -422,7 +437,7 @@ try {
     const output =
       args.find((arg) => arg.startsWith('--output='))?.slice('--output='.length) ??
       (crowd
-        ? `data-raw/e144/dav-${report.quality}.json`
+        ? `data-raw/${professionCrowd ? 'e145' : 'e144'}/dav-${report.quality}.json`
         : cameraScenario
           ? `data-raw/e115/${cameraScenario}.json`
           : pizza

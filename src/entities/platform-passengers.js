@@ -29,7 +29,7 @@ export function passengerMatches(person, v) {
 }
 
 // Pěší se po výstupu napojí na chodník na stejné straně silnice.
-function sidewalk(world, point) {
+export function nearestSidewalk(world, point) {
   const road = world.nearestRoad(point.x, point.z, 14, RC.LIVING, RC.PRIMARY);
   if (!road) return null;
   const direction = road.dx * point.tx + road.dz * point.tz >= 0 ? 1 : -1;
@@ -43,7 +43,7 @@ function sidewalk(world, point) {
 
 export function waitAtDeparturePlatform(person, world, now) {
   const goal = { x: person.x, z: person.z, ...departureHeading };
-  const road = sidewalk(world, goal);
+  const road = nearestSidewalk(world, goal);
   if (road) Object.assign(person, road);
   person.stationWaypoint = undefined;
   person.state = 'platform';
@@ -76,7 +76,7 @@ function gatherPassengers(manager, v, focus, capacity, queue) {
   });
   let p = walker;
   if (!p && peds.length < capacity - 1 && Math.hypot(place.x - focus.x, place.z - focus.z) > 38) {
-    const road = sidewalk(world, place);
+    const road = nearestSidewalk(world, place);
     if (road) p = Object.assign(manager._person(place.x, place.z), road);
   }
   if (p) {
@@ -113,7 +113,7 @@ export function servicePlatform(manager, v, focus, capacity) {
     v.leaving = 0;
   }
   if (v.leaving > 0) {
-    const road = sidewalk(world, platform);
+    const road = nearestSidewalk(world, platform);
     v.leaving--;
     v.passengerCount--;
     if (road && !world.blocked(platform.x, platform.z, 0.4)) {

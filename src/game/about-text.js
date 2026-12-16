@@ -148,6 +148,12 @@ export const aboutHtml = (meta, rendering, version) => `
   <a href="https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md" target="_blank" rel="noopener">oficiálního prohlášení MakeHuman</a>
   jsou základní síť, proxy, targety, textury a oblečení uvolněné pod CC0 1.0. Logo a vodoznak MakeHuman se z textur
   odstraňují, protože CC0 nekryje ochranné známky.</p>
+  <p>Policisté, dělníci a řidiči MHD z etapy E145 vycházejí z postav
+  <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a>
+  (revize <a href="https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9" target="_blank" rel="noopener">0943055</a>)
+  pod licencí MIT, Copyright (c) 2020 Microsoft. <a href="licence/rocketbox-mit.txt" target="_blank" rel="noopener">Plné znění licence</a>
+  je přiložené ke hře. Postavy jsou převedené do pózy hry a zjednodušené, z textur jsou odstraněné nápisy, odznaky,
+  nášivky a výložky. Brašnu pošťáka vytvořil projekt.</p>
   <p>Východní sadový okruh až k Mlýnské strouze využívá geometrii OpenStreetMap (ODbL) a porovnání s ortofotem ČÚZK (CC BY 4.0). Loutky, lavičku, bustu, malované hlavy, terasu, lávku a pobřežní rostliny vymodeloval projekt podle městské dokumentace a katalogu Křížky a vetřelci.</p>
   <p>Modely pěti vodních prvků ve Smetanových a Kopeckého sadech, pomníků, loubí a výsadby vytvořil projekt. Polohy vycházejí z OpenStreetMap (ODbL), zeleň z ortofota ČÚZK (CC BY 4.0). Podobu děl zachycují katalog Sochy a města, městská encyklopedie, galerie v Chebu a dokumentace města Plzně.</p>
   <p>Historický exteriér věznice Bory je vlastní model a kresba projektu podle herních půdorysů OpenStreetMap (ODbL), dodaných leteckých pohledů a fotografie průčelí od autora Aisano (Wikimedia Commons, CC BY-SA 3.0).</p>

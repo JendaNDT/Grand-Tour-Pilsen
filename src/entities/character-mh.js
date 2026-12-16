@@ -100,11 +100,16 @@ const FEMALE_CLOTHES = [
 // Duhovky IRIS z modelLook (hnědá, modrá, světle hnědá, zelená, šedá) na nejbližší ze tří barev atlasu.
 export const MH_IRIS = Object.freeze(['hneda', 'modra', 'hneda', 'seda', 'seda']);
 
-/** Smí se doplněk ('ksiltovka', 'batoh') nosit s účesem a oblečením (pravidla z manifestu)? */
+/**
+ * Smí se doplněk ('ksiltovka', 'batoh', 'brasna') nosit s účesem a oblečením (pravidla z manifestu)?
+ * Brašna pošťáka (E145) se nosí jen s oblečením pošťáka a ne s účesy, se kterými se nenosí batoh.
+ */
 export function accessoryAllowed(accessory, hair, clothes) {
   if (accessory === 'ksiltovka') return MH_RULES.ksiltovka_jen_s.includes(hair);
   if (accessory === 'batoh')
     return !MH_RULES.batoh_ne_s.includes(hair) && !MH_RULES.batoh_ne_s_obleceni.includes(clothes);
+  if (accessory === 'brasna')
+    return !MH_RULES.batoh_ne_s.includes(hair) && Object.values(POSTA_CLOTHES).includes(clothes);
   return !accessory;
 }
 
@@ -144,6 +149,63 @@ export function podobaChodce(variant) {
 /** Podoba hlavní postavy: pevné sítě typu hrdina ve variantě 'tricko' (výchozí) nebo 'kosile'. */
 export function podobaHrdiny(varianta = 'tricko') {
   return { hrdina: true, varianta, typ: 'hrdina', pohlavi: 'muz' };
+}
+
+// Pošťák a pošťačka (E145, krok 4): oblečení podle pohlaví, brašna přes rameno (vázaný kus brasna-<pohlaví>
+// z postavy-profese.glb, tools/postavy_rb/brasna.py). Brašna se nenosí s účesy, se kterými se nenosí batoh
+// (dlouhé vlasy a cop by ležely přes popruh na zádech).
+export const POSTA_CLOTHES = Object.freeze({ muz: 'casualsuit05', zena: 'female_casualsuit01' });
+export const POSTA_VARIANTS = 24;
+// Paleta posta (sRGB, ve hře lineární): muž tmavomodrá bunda se žlutými lemy (límec, manžety, spodní lem)
+// a světle modrou košilí pod ní, žena modré tričko; oba tmavé kalhoty, černé boty a tmavě hnědá brašna.
+export const POSTA_COLORS = Object.freeze({
+  bunda: 0x1f3a6b,
+  lem: 0xf2c200,
+  kosile: 0xb7cde3,
+  tricko: 0x2f62b0,
+  kalhoty: 0x262b33,
+  boty: 0x1e1f22,
+  podrazka: 0x2a2a2a,
+  brasna: 0x4a3324,
+});
+
+/** Je pošťák varianty žena? Muži a ženy se střídají (sudé muži, liché ženy). */
+export const postaFemale = (variant) => (((variant % POSTA_VARIANTS) + POSTA_VARIANTS) % POSTA_VARIANTS) % 2 === 1;
+
+/** Účes pošťáka varianty (jméno účesu z MALE_HAIR a FEMALE_HAIR): jen ty, se kterými se brašna nosí. */
+export function postaHairStyle(variant) {
+  const v = ((variant % POSTA_VARIANTS) + POSTA_VARIANTS) % POSTA_VARIANTS;
+  const female = postaFemale(v),
+    i = v >> 1;
+  const styles = (female ? FEMALE_HAIR_ORDER : MALE_HAIR_ORDER).filter((name) =>
+    accessoryAllowed('brasna', MH_HAIR[name], POSTA_CLOTHES[female ? 'zena' : 'muz']),
+  );
+  return styles[(i + Math.floor(i / 6)) % styles.length];
+}
+
+/**
+ * Podoba pošťáka pro variantu (0–23, deterministicky): muži a ženy se střídají, každý typ těla pohlaví
+ * se objeví dvakrát, účesy jen ty, se kterými se brašna nosí. Vrací stejná pole jako podobaChodce.
+ */
+export function podobaPostaka(variant) {
+  const v = ((variant % POSTA_VARIANTS) + POSTA_VARIANTS) % POSTA_VARIANTS;
+  const female = postaFemale(v),
+    i = v >> 1; // pořadí v pohlaví 0–11
+  const sex = female ? 'zena' : 'muz';
+  const types = female ? FEMALE_TYPES : MALE_TYPES;
+  const iris = v % 6 >= 4 ? 0 : (v * 3 + (v >> 2)) % 5; // jako duhovka v modelLook
+  return {
+    variant: v,
+    posta: true,
+    typ: types[i % types.length],
+    pohlavi: sex,
+    obleceni: POSTA_CLOTHES[sex],
+    boty: MH_SHOES[POSTA_CLOTHES[sex]],
+    vlasy: MH_HAIR[postaHairStyle(v)],
+    oci: 'oci-' + sex,
+    doplnek: 'brasna-' + sex,
+    duhovka: MH_IRIS[iris],
+  };
 }
 
 // Oblek (elegantsuit01) nemá v paletách modelLook vlastní barvu: E137 kreslí jen tričko a kalhoty. Sako,
@@ -785,3 +847,5 @@ export function composeMh(model, podoba, level, paleta, { atlas = false } = {}) 
 }
 
 export { PHONE_BONE as MH_PHONE_BONE };
+// Kontrola vázaného kusu pro brašnu pošťáka v modelu profesí (character-profession.js, E145).
+export { checkMesh as checkMhMesh, PIECE_FORMATS as MH_PIECE_FORMATS };

@@ -27,6 +27,7 @@ import { IS_TOUCH, DEBUG, PARAMS, QUALITY, refreshSavedGraphics } from './config
 import { setupRenderer } from './game/renderer-setup.js';
 import { enterFullscreen, fullscreenOnPlay } from './game/fullscreen.js';
 import { createConfirmDialog } from './game/confirm-dialog.js';
+import { startProfessions } from './game/professions.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -359,6 +360,8 @@ async function boot() {
 
   const initialCamera = await warmup(game, renderer, canvas, loadText, bar, stopped);
   if (stopped()) return;
+  // Model profesí (E145) se stahuje až po startu, start hry nezdrží (?profese=0 nic nestahuje).
+  startProfessions(game);
   canvas.style.visibility = '';
   $('loading').classList.add('hidden');
   $('menu-buttons').classList.remove('hidden');

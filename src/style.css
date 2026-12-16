@@ -37,6 +37,32 @@ canvas#game {
   height: 100%;
   display: block;
 }
+/* Scéna zatčení (E145): ztmavení nad hrou a pod HUD, aby hláška o zatčení zůstala vidět. */
+#arrest-curtain {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+#arrest-skip {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  color: var(--paper);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#arrest-curtain[hidden],
+#arrest-skip[hidden] {
+  display: none;
+}
 .hidden {
   display: none !important;
 }

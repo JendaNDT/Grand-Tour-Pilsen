@@ -826,9 +826,19 @@ export class Game {
 
   _updateWanted(dt) {
     const f = this.focus;
-    let near = 1e9;
-    for (const c of this.vehicles.cars)
-      if (c.mode === 'police') near = Math.min(near, Math.hypot(c.x - f.x, c.z - f.z));
+    let near = 1e9,
+      nearCar = null;
+    for (const c of this.vehicles.cars) {
+      if (c.mode !== 'police') continue;
+      const d = Math.hypot(c.x - f.x, c.z - f.z);
+      if (d < near) {
+        near = d;
+        nearCar = c;
+      }
+    }
+    // Scéna zatčení (E145) odloží _busted() o nejvýš 4 s; během ní doba zatýkání neklesá.
+    const scene = this.arrest?.enabled ? this.arrest : null;
+    const previous = this.bust;
     if (this.wanted > 0) {
       if (near > 125) this.cool += dt;
       else this.cool = 0;
@@ -842,9 +852,10 @@ export class Game {
       }
       const speed = this.mode === 'transit' ? Math.abs(this.ride?.v || 0) : Math.hypot(f.vx || 0, f.vz || 0);
       if (near < 9 && speed < 2.2 && this.mode !== 'heli') this.bust += dt;
-      else this.bust = Math.max(0, this.bust - dt * 2);
-      if (this.bust > ARREST_SECONDS) this._busted();
+      else if (!scene?.locked) this.bust = Math.max(0, this.bust - dt * 2);
+      if (this.bust > ARREST_SECONDS && !scene) this._busted();
     } else this.bust = 0;
+    scene?.update(dt, previous, nearCar);
   }
 
   _platformClear(point, radius = 0.65) {

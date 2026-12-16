@@ -38,7 +38,8 @@ test('místa návratu leží na volné pěší ploše a služebnu v Rokycanech l
 });
 
 test('zatčení po srážce při prodlevě mezi hvězdami vede na Bory i po načtení hry', async ({ page }) => {
-  await page.goto(gameUrl('/?debug&quality=low'));
+  // okamžité zatčení bez scény (E145); scénu a shodný výsledek ověřuje arrest-scene.spec.js
+  await page.goto(gameUrl('/?debug&quality=low&zatykani=puvodni'));
   await waitForGame(page);
   await page.click('#btn-play');
   await page.evaluate(() => {
@@ -102,7 +103,8 @@ test('po úniku nebo ošetření začíná nové pátrání bez předchozí srá
 });
 
 test('ukazatel zatýkání roste u hlídky, při vzdálení klesá a po zatčení zmizí', async ({ page }) => {
-  await page.goto(gameUrl('/?debug&quality=low&view=300'));
+  // okamžité zatčení bez scény (E145); scénu ověřuje arrest-scene.spec.js
+  await page.goto(gameUrl('/?debug&quality=low&view=300&zatykani=puvodni'));
   await waitForGame(page);
   await page.click('#btn-play');
   await page.evaluate(() => {
