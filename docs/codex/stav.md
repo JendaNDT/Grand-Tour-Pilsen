@@ -18,7 +18,7 @@ Zadání: [E145](E145.md). Větev: `claude/stoic-carson-cveem2`. Autor schválil
 | 9. Hlídky a služebny | hotovo |
 | 10. Zatýkání | hotovo |
 | 11. Rozpočty a měření | hotovo, změřeno na Macu |
-| 12. Uzavření | zbývá |
+| 12. Uzavření | protokol, README a snímky (Mac) hotové; čeká závěrečný běh prohlížeče na Macu |
 
 ## Kroky 1–5 (stručně)
 
@@ -131,7 +131,8 @@ Podrobné poznámky jsou v `docs/codex/stav.md` z commitů `a22e879` (krok 9) a 
 - Blender: `bpy` 5.3.0 v `/home/user/venv-e145` (Python 3.13). Testy s Blenderem:
   `BLENDER_PYTHON=/home/user/venv-e145/bin/python`. Data E144 v `data-raw/postavy-mh` jsou sestavená.
 
-## Poslední testy (krok 11)
+## Poslední testy (kroky 11–12)
 
 - `npm test`: 1 079 v pořádku ve dvou plných bězích po sobě. `npm run build`, `lint` a `format:check` v pořádku.
+- Krok 12: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených). Snímky `mereni/e145-snimky/` na Macu.
 - Krok 6: `npm run test:python` s `BLENDER_PYTHON` 387 (16 přeskočených), `flake8` bez nálezů.
