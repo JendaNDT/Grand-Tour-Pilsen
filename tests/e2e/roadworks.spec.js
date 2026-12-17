@@ -64,6 +64,17 @@ async function crewRun(page, seconds, site = 'lochotin') {
         log.crews = Math.max(log.crews, g.peds.crew?.crews.size ?? 0);
         if (workers.length && log.first === null) log.first = k / 60;
       }
+      // Dělníci se po činnosti střídají a asi 2 s přecházejí na nová místa (nikdo nekope). Stav místa se
+      // proto čte, až všichni aspoň 1 s stojí na svých místech; čekání nesmí přesáhnout 10 s.
+      const settled = () => g.peds.peds.every((p) => !p.worker || p.worker.layout !== layout || p.settled);
+      let calm = 0,
+        extra = 0;
+      while (calm < 60 && extra < 600) {
+        g.update(1 / 60);
+        if (++extra % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+        calm = settled() ? calm + 1 : 0;
+      }
+      log.waitS = extra / 60;
       const workers = g.peds.peds.filter((p) => p.worker);
       log.end = {
         hour: g.clock.hour,
@@ -91,6 +102,7 @@ test('E146 – dělníci pracují ve všední den v 9:00', async ({ page }) => {
   expect(weekday.end.leaning).toBeLessThanOrEqual(1);
   expect(weekday.end.holding).toBeGreaterThanOrEqual(1);
   expect(weekday.max).toBeLessThanOrEqual(6);
+  expect(weekday.waitS, 'dělníci stojí na místech do 10 s').toBeLessThan(10);
 });
 
 test('E146 – v sobotu v 9:00 dělníci nejsou', async ({ page }) => {
@@ -134,6 +146,7 @@ test.describe('telefon', () => {
     expect(crew.professions).toBe(true);
     expect(crew.end, JSON.stringify(crew)).toMatchObject({ atSite: 2, digging: 1 });
     expect(crew.max).toBeLessThanOrEqual(2);
+    expect(crew.waitS, 'dělníci stojí na místech do 10 s').toBeLessThan(10);
     expect(view).toMatchObject({ lights: false, shadows: false, visible: true });
     expect(view.sites).toBeGreaterThanOrEqual(1);
     expect(view.workers).toBe(2);
