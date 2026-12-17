@@ -1,3 +1,19 @@
+# E146 · Pracovní místa s dělníky
+
+Ve městě je 12 pracovních míst (8 u silnic, 4 u kolejí, aspoň dvě v každém obvodu, nejméně 500 m od náměstí)
+s výkopem, hlínou, zábranami s blikajícími světly, kužely a tabulí A15 kreslenou vlastním kódem
+(`roadworks-sites.js`, `roadworks-props.js`, `roadworks-view.js`: jedna síť na místo, nejvýš 6 volání
+a 4 937 trojúhelníků, dosah 200/200/150/100 m). Kužel, zábrana a tabule jsou tělesa Jolt se stavem
+`moved` a návratem ve 4:00 (`roadworks-bodies.js`). Dělníci z E145 pracují Po–Pá 7:00–15:30 (nejvýš
+6/6/4/2, s policisty nejvýš polovina chodců): jeden kope s IK pózami lopaty (`character-skeleton.js`),
+nejvýš jeden se opírá, před autem uskočí a do 10 s se vrátí (`roadworks.js`, `roadworks-crew.js`).
+`?prace=0|vzdy`, `?svetla-prace=0`, `initRoadworks` v `roadworks-setup.js`. Mac (Apple M4) u místa se
+třemi dělníky: p95 práce vysoká −4 %, střední +3 %, GPU stejné, studený start +0,4 / +1,4 %; rozpočtové
+zkoušky se stejnými čísly jako E145. Node 1 134/1 134, prohlížeč na Macu `@zaklad` 19/19 (otisk
+simulace se vzorem E145), dotčené zkoušky 45 z 46 (zkouška telefonu četla stav při výměně míst dělníků,
+opravena v `002a75b`).
+[Protokol](../E146.md)
+
 # E145 · Policisté a modely profesí z Rocketboxu
 
 Ve hře chodí policisté z postav Microsoft Rocketbox (MIT, revize `0943055`, 41 souborů připnutých sha256
