@@ -17,6 +17,8 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
   game.env.update(game.camera);
   // Materiály realistických postav (E144) se připraví spolu se světem: dočasné postavy před kamerou.
   const characters = addCharacterWarmup(game);
+  // Materiál vybavení pracovních míst a štít tabule A15 (E146), ať první místo na dohled neztratí snímek.
+  const roadworks = game.roadworksView?.warmupMeshes(game.camera) ?? [];
   loadText.textContent = 'Připravuji vykreslování…';
   await game.env.prepareSkyLight();
   if (game.postfx) await game.postfx.prepare();
@@ -35,6 +37,7 @@ export async function warmup(game, renderer, canvas, loadText, bar, hasFailed) {
   }
   await renderer.backend.device?.queue.onSubmittedWorkDone();
   removeCharacterWarmup(characters);
+  game.roadworksView?.removeWarmup(roadworks);
   if (hasFailed()) return;
   game.camera.quaternion.copy(facing);
   if (initialCamera) {

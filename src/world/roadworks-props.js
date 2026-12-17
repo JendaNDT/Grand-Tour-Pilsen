@@ -70,10 +70,13 @@ function lin(hex) {
 }
 const COLORS = {
   povrch: lin(0x7d746a),
+  drn: lin(0x5c5a3a),
   stena: lin(0x4a3727),
   dno: lin(0x2f2219),
   hlina: lin(0x6e4f35),
   hlinaSucha: lin(0x7f6044),
+  pisek: lin(0x86796a),
+  pisekSuchy: lin(0x9a8e7e),
   bila: lin(0xf5ede0),
   cervena: lin(0xc92320),
   zaklad: lin(0x545357),
@@ -186,7 +189,10 @@ function ring(buf, outer, inner, col) {
   }
 }
 
-function buildPit(far) {
+/** Povrch pod místem mění barvu okraje výkopu a hlíny: 'trava' (drn, hlína), nebo 'dlazba' (štěrk, písek). */
+export const ROADWORKS_SURFACES = Object.freeze(['trava', 'dlazba']);
+
+function buildPit(far, surface) {
   const buf = new SolidBuf();
   const hx = VYKOP.sirka / 2,
     hz = VYKOP.delka / 2;
@@ -198,7 +204,7 @@ function buildPit(far) {
   const outer = rect(hx, hz, -0.02),
     crest = rect(hx - 0.08, hz - 0.1, VYKOP.hrana),
     floor = rect(hx - 0.2, hz - 0.25, VYKOP.dno);
-  ring(buf, outer, crest, COLORS.povrch);
+  ring(buf, outer, crest, surface === 'trava' ? COLORS.drn : COLORS.povrch);
   ring(buf, crest, floor, COLORS.stena);
   flat(buf, floor, COLORS.dno, [0, 1, 0]);
   return buf;
@@ -242,7 +248,7 @@ function dome(buf, rings, top, colorOf) {
     );
 }
 
-function buildPile(far) {
+function buildPile(far, surface) {
   const buf = new SolidBuf();
   const sides = far ? 8 : 16;
   // Profil valu: poměr poloměru a výška kroužku; spodní kroužek je těsně pod terénem.
@@ -274,7 +280,8 @@ function buildPile(far) {
   dome(buf, rings, top, ([x, y, z]) => {
     const t = Math.max(0, Math.min(1, y / HLINA.vyska));
     const spot = 0.9 + 0.2 * hash(Math.round(x * 97 + z * 61), 11);
-    return COLORS.hlina.map((v, i) => (v + (COLORS.hlinaSucha[i] - v) * t) * spot);
+    const [wet, dry] = surface === 'trava' ? [COLORS.hlina, COLORS.hlinaSucha] : [COLORS.pisek, COLORS.pisekSuchy];
+    return wet.map((v, i) => (v + (dry[i] - v) * t) * spot);
   });
   return buf;
 }
@@ -512,12 +519,18 @@ const BUILDERS = {
 };
 const cache = new Map();
 
-/** Barevná síť dílu (`SolidBuf`); `far` vrátí zjednodušenou podobu pro vzdálenost nad 60 m. */
-export function roadworksPropBuffer(kind, far = false) {
-  const key = kind + (far ? '/far' : '');
+/**
+ * Barevná síť dílu (`SolidBuf`); `far` vrátí zjednodušenou podobu pro vzdálenost nad 60 m. `surface`
+ * (ROADWORKS_SURFACES) mění jen barvy výkopu a hlíny.
+ */
+export function roadworksPropBuffer(kind, far = false, surface = 'trava') {
+  if (!ROADWORKS_SURFACES.includes(surface)) throw new Error('Neznámý povrch: ' + surface);
+  // Barva podle povrchu se týká jen výkopu a hlíny; ostatní díly mají jednu síť.
+  const variant = kind === 'vykop' || kind === 'hlina' ? surface : 'trava';
+  const key = kind + (far ? '/far' : '') + '/' + variant;
   if (!cache.has(key)) {
     if (!BUILDERS[kind]) throw new Error('Neznámý díl vybavení: ' + kind);
-    cache.set(key, BUILDERS[kind](far));
+    cache.set(key, BUILDERS[kind](far, variant));
   }
   return cache.get(key);
 }

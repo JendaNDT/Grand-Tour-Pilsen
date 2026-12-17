@@ -58,6 +58,8 @@ import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
 import { clamp } from '../util/math.js';
 import { ArrestScene } from './arrest-scene.js';
+import { ROADWORKS_SITES, roadworksLayout, roadworksMode } from './roadworks-sites.js';
+import { RoadworksView, roadworksGrassHoles } from '../world/roadworks-view.js';
 
 const _road = {};
 
@@ -155,6 +157,17 @@ export function initWorld(game, data, renderer, physics) {
     data.orthophotoSources,
     data.soundPlaces,
   );
+  // Pracovní místa (E146): rozložení všech míst, místa bez trávy a vykreslení vybavení. ?prace=0 je vypne.
+  game.roadworksMode = roadworksMode((name) => PARAMS.get(name));
+  game.roadworksLayouts =
+    game.roadworksMode === 'vypnuto' ? [] : ROADWORKS_SITES.map((site) => roadworksLayout(site, game.world));
+  if (game.roadworksLayouts.length) {
+    game.world.grassHoles = roadworksGrassHoles(game.roadworksLayouts);
+    game.roadworksView = new RoadworksView(game.scene, game.world, game.roadworksLayouts, {
+      params: PARAMS,
+      quality: QUALITY.name,
+    });
+  } else game.roadworksView = null;
   game.lampBodies = new LampBodies(physics, game.world.breakables, game.scene);
   game.trafficFurniture = new TrafficFurnitureBodies(physics, game.world, game.scene);
   game.colliders = new TileColliders(

@@ -9,7 +9,7 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | --- | --- |
 | 1. Místa | hotovo |
 | 2. Vybavení | hotovo |
-| 3. Vykreslení | zbývá |
+| 3. Vykreslení | hotovo |
 | 4. Fyzika a snímky pro autora (pak čekat) | zbývá |
 | 5.–10. | po schválení |
 
@@ -48,9 +48,29 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 - Testy `tests/roadworks-props.test.js` (6): stropy a poloviční zjednodušení, normály a líc, rozměry
   podle tabulky, kužel na patce se dvěma pruhy, barvy tabule A15, symbol v atlasu.
 
+## Krok 3: vykreslení
+
+- `src/world/roadworks-view.js` (`RoadworksView`): díly míst v dosahu se skládají do jedné společné
+  sítě ve světových souřadnicích, štít A15 je samostatný díl z atlasu značek. Sdílené instance
+  nepoužívám: `InstancedMesh` po druzích dá 6–7 volání a `BatchedMesh` kreslí ve WebGPU každou
+  geometrii zvlášť. Společná síť dá 1 volání + stín v každé kaskádě + 1 štít, tedy nejvýš 6 v ultra
+  (4 kaskády), 5 ve vysoké a 2 ve střední a nízké. Síť se staví jen při změně (0,2 ms na místo).
+- Dosah 200/200/150/100 m od kamery (3D), plná podoba do 60 m, hystereze 5 m. Stíny jen ultra
+  a vysoká. Výkop a hlína kopírují terén po vrcholech, ostatní díly stojí na nejnižším bodě půdorysu.
+- Světla: atribut záře ve společné síti, bliká 1× za sekundu podle `env.night` jako lampy, vypnutá
+  v nízké předvolbě a s `?svetla-prace=0`. Barva výkopu a hlíny podle povrchu (`isSoft`: drn a hlína,
+  jinde štěrk a písek).
+- Tráva neroste ve výkopu ani v hromadě (`world.grassHoles`, `inGrassHole` v `grass.js`); mimo díry
+  zůstanou trsy stejné. `?prace` přepínač (`roadworksMode`) zatím jen vypíná místa celá.
+- Zapojení: `game-setup.js` (rozložení 12 míst asi 50 ms při startu), `renderGame` volá `update`
+  s kamerou, zahřátí programů ve `warmup.js` a po změně předvolby.
+- Testy `tests/roadworks-view.test.js` (6) a nový test v `grass.test.js`: přepínače a dosahy, díly na
+  terénu, přírůstek volání a trojúhelníků u místa ve všech předvolbách, nula mimo dosah i ve všech
+  referenčních pohledech, přepnutí předvolby za běhu, díry v trávě.
+
 ## Poslední testy
 
-- Krok 2: `node --test tests/roadworks-props.test.js tests/traffic-sign-atlas.test.js` 8/8.
-  `npm test` 1 090/1 090, `npm run lint`, `format:check` a `build` bez chyb.
-- Krok 1: `npm test` 1 084/1 084 ve dvou bězích; jednou neprošla časová mez 5 ms
-  v `character-lod.test.js` (6,1 ms při souběhu testů, kód úrovní se nezměnil).
+- Krok 3: `node --test tests/roadworks-view.test.js tests/grass.test.js` 6/6 a 11/11. `npm test`
+  1 097/1 097, `npm run lint`, `format:check` a `build` bez chyb. Vzhled ve hře ověří snímky z Macu
+  v kroku 4 (cloudové Chromium WebGPU nevykreslí).
+- Krok 2: `npm test` 1 090/1 090.

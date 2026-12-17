@@ -25,6 +25,8 @@ export function renderGame(game) {
     if (game.postfx.sunBeams) game.postfx.sunBeams.enabled = game.sunBeamsEnabled;
     if (game.postfx.contactShadows) game.postfx.contactShadows.enabled = game.atmosphereFxEnabled;
   }
+  // Pracovní místa (E146): díly v dosahu kamery podle předvolby.
+  game.roadworksView?.update(cam, QUALITY.name);
   game.env.clouds?.render(game.camera);
   game.env.updateSkyLight();
   if (game.nightLights?.cones) game.nightLights.cones.enabled = game.atmosphereFxEnabled;
@@ -159,11 +161,14 @@ export async function rebuildGraphics(game, profile) {
   await game.chunks.prepareStart(game.focus, QUALITY.view);
   // pipeline realistických postav L0 a L1 pro nové stíny a prostředí (E144), ať přepnutí úrovně neztratí snímek
   const characters = addCharacterWarmup(game);
+  // vybavení pracovních míst (E146): stíny se mění s předvolbou
+  const roadworks = game.roadworksView?.warmupMeshes(game.camera) ?? [];
   await game.env.prepareSkyLight();
   if (game.postfx) await game.postfx.prepare();
   else await game.renderer.compileAsync(game.scene, game.camera);
   game.render();
   removeCharacterWarmup(characters);
+  game.roadworksView?.removeWarmup(roadworks);
   game.render();
 }
 

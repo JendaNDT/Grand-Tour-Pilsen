@@ -330,3 +330,13 @@ export function roadworksLayout(site, world) {
     crew: crewSpots(site).map(place),
   };
 }
+
+/**
+ * Režim pracovních míst podle adresy: 'vypnuto' s ?prace=0 (hra jako v E145), 'vzdy' s ?prace=vzdy
+ * (dělníci i mimo pracovní dobu), jinak 'zapnuto'. get(jméno) vrací hodnotu parametru (nebo null).
+ */
+export function roadworksMode(get) {
+  const value = get('prace');
+  if (value === '0') return 'vypnuto';
+  return value === 'vzdy' ? 'vzdy' : 'zapnuto';
+}
