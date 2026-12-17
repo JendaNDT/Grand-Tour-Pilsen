@@ -15,7 +15,7 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 6. Dělníci | hotovo |
 | 7. Přepínače a náhrady | hotovo |
 | 8. Zkoušky v prohlížeči | hotovo |
-| 9. Rozpočty a měření | připraveno, čeká na Mac |
+| 9. Rozpočty a měření | hotovo |
 | 10. Uzavření | zbývá |
 
 ## Kroky 1–3 (podrobnosti v historii commitů a v protokolu)
@@ -37,48 +37,22 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 
 ## Krok 5: pózy s lopatou
 
-- `character-skeleton.js`: 7 klíčových póz kopání (`DIG_KEYS`, cyklus 3,2 s: nápřah, zabodnutí,
-  zajetí listu, páčení, nabrání, odhoz s otočením trupu o 60° k +x, návrat) a opírání (`LEAN_KEY`).
-  IK (`leastSquares`) hledá obě paže, polohu rukojeti a předklon hrudníku tak, aby pravá dlaň držela
-  rukojeť, levá násadu 0,45 m pod ní a u póz „zem“ byla špička listu na zemi. Počítá se pro každou
-  kostru až při prvním použití (`poseTuning(kostra).shovel`, asi 50 ms), nebo po částech
-  (`prepareShovel()`, jedna póza asi 7 ms na snímek) – to použije krok 6.
-- `character-pose.js`: `s.kopani`, `s.opirani` (váhy 0–1) a `s.digTime`; `digFrame()` prolne klíčové
-  pózy křivkou Catmull-Rom. Póza vrací `lopata` (null, nebo režim a směr listu).
-- `shovelPlacement(kostra, pose)`: lopata se počítá z dlaní (počátek = pravá dlaň, osa k levé dlani),
-  takže ruce nikdy nesjedou z násady. Při opírání stojí svisle se špičkou na zemi pod pravou dlaní.
-- Mezipóza „zajetí listu“ (u 0,27) je navíc proti zadání: bez ní list mezi zabodnutím a páčením
-  zajel 6–8 cm pod zem. Naměřeno: zabodnutí −0,1 cm (dělnice −1,4), nejníž −3,4 (−3,8) cm.
-- Odchylka: lopata je dlouhá 1,456 m, při opírání je rukojeť 1,46 m nad zemí, u dělnice tedy až u krku
-  (krk 1,46 m). Test proto bere „výšku hrudníku“ jako rozsah pas až krk.
-- Testy `tests/roadworks-poses.test.js` (9): rozměry jako LOPATA, meze kloubů, ruce do 3 cm od násady
-  v celém cyklu, zabodnutí ± 3 cm a nejníž −5 cm, nabrání, otočení 60°, opírání, bez NaN u 5 dělníků,
-  beze změny bez lopaty, výpočet po částech.
+- `character-skeleton.js`: 7 klíčových póz kopání (`DIG_KEYS`, 3,2 s) a opírání; IK hledá paže, rukojeť
+  a předklon hrudníku, počítá se po částech (`prepareShovel()`, asi 7 ms na pózu). Lopata se odvozuje
+  z dlaní (`shovelPlacement`). Odchylky: mezipóza u 0,27 navíc (list jinak zajel 6–8 cm pod zem);
+  rukojeť při opírání 1,46 m, test bere výšku hrudníku jako pas až krk.
+- Testy `tests/roadworks-poses.test.js` (9).
 
 ## Krok 6: dělníci
 
-- `src/game/roadworks.js` (čistá pravidla): pracovní doba Po–Pá 7:00–15:30 (`?prace=vzdy` vždy),
-  strop 6/6/4/2, `crewQuota` (s policisty nejvýš polovina chodců, policisté mají přednost: E145 se
-  nemění), `crewSites` (nejbližší do 170 m, jen celé skupiny), `rotateCrew` (právě jeden kope, nejvýš
-  jeden se opírá, kopáč předá kopání a vymění si s nástupcem místo), `workerStand`, návrat do 10 s.
-- `src/entities/roadworks-crew.js` (`RoadworksCrew` v `PedManager` jako policisté): skupina vznikne
-  dál než 30 m a mimo záběr (ze země mimo výseč ±60° v jakékoli vzdálenosti, přísněji než chodci),
-  odejde mimo záběr za 200 m nebo po konci směny. Kope jen dělník na místě kopáče (hromada je od něj
-  vpravo, proto jsem odhoz z kroku 5 zrcadlil na stranu −x a test kroku 5 upravil).
-- Útěk a pád jako chodec, po pádu jen 0,4 s útěku a návrat (svižně nad 3 m). Při útěku pustí lopatu,
-  leží na zemi, dokud se nevrátí. Při mávání hráči lopatu odloží (zmizí) a zamává; leknutí z klaksonu
-  je vidět i s lopatou (`shovelPose` přidá trhnutí). Činnosti `rozhled` a `bok` přes `s.cinnost`.
-- Lopaty: místa ve společné síti místa (na dělníka jedno), bez lopaty stažená do bodu, zápis jen
-  změněných rozsahů (`setShovel`, `flushShovels`), bez volání navíc. Matice z kostry jen pro dělníky
-  ve výřezu kamery. Lopata má místo rukojeti D příčnou rukojeť (38 místo 56 trojúhelníků), jinak by
-  velké místo v ultra mělo 5 207 trojúhelníků (limit 5 000); teď 4 937.
-- Pózy s lopatou se počítají po načtení profesí po kouscích (`warmShovelPoses`), skupina počká.
-- Dělníci jdou na místo rovně a neobcházejí zábrany (po útěku na vozovku projdou zábranou).
-- Testy `tests/roadworks-crew.test.js` (13), nové testy ve `roadworks-view` a `roadworks-poses`.
-- Snímky `docs/E146/{delnici-zezadu,delnici-zepredu,kopani-zabodnuti,kopani-nabrani,kopani-odhoz,
-  utek-lopata-na-zemi,po-navratu}.jpg` (7 × 1 280 × 720 px, 163–192 kB) z Macu autora (sestavení
-  97f3291, vysoká předvolba, středa 10:00, Lochotín, činnosti nastavené skriptem). Bez chyb v konzoli,
-  pózy s lopatou už byly spočítané po načtení profesí. Ruce při opírání jsou skoro u brady.
+- `src/game/roadworks.js` (pravidla: doba Po–Pá 7:00–15:30, strop 6/6/4/2, s policisty nejvýš polovina
+  chodců, celé skupiny do 170 m, právě jeden kope, nejvýš jeden se opírá, návrat do 10 s) a
+  `src/entities/roadworks-crew.js` (`RoadworksCrew` v `PedManager`). Skupina vzniká mimo výseč ±60°
+  a dál než 30 m. Odhoz z kroku 5 zrcadlen (hromada je vpravo), test kroku 5 upraven.
+- Útěk, pád, klakson a mávání jako chodec; při útěku lopata leží na zemi, při mávání zmizí. Lopaty jsou
+  místa ve společné síti místa; lopata má příčnou rukojeť (38 trojúhelníků), jinak by velké místo
+  v ultra mělo 5 207 trojúhelníků místo 4 937. Dělníci jdou rovně a neobcházejí zábrany.
+- Testy `tests/roadworks-crew.test.js` (13). Snímky `docs/E146/` (7 snímků dělníků, Mac, 97f3291).
 
 ## Krok 7: přepínače a náhrady
 
@@ -113,10 +87,18 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
   s `?prace=0` `…-vypnuto.json`.
 - `RoadworksView.lights` (svítí výstražná světla?) a nová zkouška telefonu v nízké předvolbě
   v `roadworks.spec.js`: dva dělníci u malého místa, bez světel a stínů, bez chyb v konzoli.
+- **Mac** (Apple M4, Chromium 159, sestavení 4886093): `roadworks.spec.js` 6/6 (3,9 min);
+  `budget`, `budget-chodci`, `pamet` bez `@zaklad` 17/17 (13,4 min), čísla stejná jako v E145.
+- Měření 3 kola, „po“ a `?prace=0` střídavě (úterý 10:00, Lochotín, 3 dělníci v záběru, 13 těles,
+  dělníci přišli za 1,2–1,4 s). Práce p95 průměr: vysoká 10,60 ms proti 11,03 (−4 %), střední
+  5,77 proti 6,23 (3. kolo „před“ celé pomalejší, 175 fps; bez něj 5,60, tedy +3 %). GPU medián
+  vysoká 8,81 / 8,87 ms, střední 4,08 / 4,06 ms. Logika p95 ≤ 0,8 ms. Nejdelší krok těles 1,0 ms,
+  vykreslení míst 2,0 ms. Snímek nad 50 ms jen v 1. kole „po“ (96 a 128 ms, první běh nového
+  sestavení, místa k tomu přispěla nejvýš 3 ms). Studený start +0,4 % (vysoká) a +1,4 % (střední).
 
 ## Poslední testy
 
-- Krok 9: `npm test` 1 134/1 134, `lint`, `format:check`, `build` bez chyb.
+- Krok 9: `npm test` 1 134/1 134, `lint`, `format:check`, `build` bez chyb; Mac viz výše.
 
 - Krok 8: `roadworks.spec.js` na Macu 5/5; `lint` a `format:check` bez chyb.
 
