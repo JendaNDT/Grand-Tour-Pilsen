@@ -10,7 +10,7 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 1. Místa | hotovo |
 | 2. Vybavení | hotovo |
 | 3. Vykreslení | hotovo |
-| 4. Fyzika a snímky pro autora (pak čekat) | zbývá |
+| 4. Fyzika a snímky pro autora (pak čekat) | fyzika hotová, snímky z Macu zbývají |
 | 5.–10. | po schválení |
 
 ## Krok 1: místa
@@ -68,7 +68,27 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
   terénu, přírůstek volání a trojúhelníků u místa ve všech předvolbách, nula mimo dosah i ve všech
   referenčních pohledech, přepnutí předvolby za běhu, díry v trávě.
 
+## Krok 4: fyzika
+
+- `src/physics/roadworks-bodies.js` (`RoadworksBodies`): kužel 3 kg, zábrana 20 kg, tabule 8 kg jako
+  tělesa Jolt ve vrstvě trosek, vznikají při načtení dlaždice (`TileColliders`) a spí do nárazu. Každý
+  druh má jeden sdílený obal (kužel se zúžením, zábrana jako uzavírka, tabule s opěrou). Na místě je
+  nejvýš 13 těles (velké místo u silnice), u kolejí 8. Do rozpočtu trosek se nepočítají.
+- Posunutý díl: stav `moved`, poloha v evidenci, překážky pro chodce jdou s ním, ve 4:00 další den
+  se vrátí (`game.syncClock`). Výkop a hlína mají jen pevné překážky (výkop 3 kruhy, hlína 2), aby
+  hráč pěšky do výkopu nevešel; zezadu je místo otevřené pro dělníky.
+- Zvuk: kužel má materiál `plast`, bez jisker, nahrávka „dil“ (lehký dopad dílu) a nepočítá se jako
+  poškození majetku (bez hledanosti). Zábrana a tabule jako uzavírka: jiskry, kovový náraz, hledanost.
+- Vykreslení sleduje tělesa (`RoadworksView.update(..., moved)`): přepíše jen vrcholy míst s pohnutými
+  díly, světlo jde se svou zábranou, štít A15 s tabulí.
+- Testy `tests/physics-roadworks.test.js` (7) a nový test v `roadworks-view.test.js`. Naměřeno v Jolt:
+  auto 1,3 t ve 30 km/h zpomalí o 0,10 km/h u kužele, 0,64 u zábrany, 0,25 u tabule; rozházené díly
+  velkého místa se uklidní za 3,3 s.
+
 ## Poslední testy
+
+- Krok 4: `node --test tests/physics-roadworks.test.js tests/roadworks-view.test.js` 7/7 a 7/7.
+  `npm test` 1 105/1 105, `lint`, `format:check` a `build` bez chyb.
 
 - Krok 3: `node --test tests/roadworks-view.test.js tests/grass.test.js` 6/6 a 11/11. `npm test`
   1 097/1 097, `npm run lint`, `format:check` a `build` bez chyb. Vzhled ve hře ověří snímky z Macu

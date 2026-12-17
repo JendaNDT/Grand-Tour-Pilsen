@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, fract, smoothstep, step, uniform, vertexColor } from 'three/tsl';
 import { env, makeSolidMaterial } from './materials.js';
-import { ROADWORKS_FAR, TABULE, ZABRANA, roadworksPropBuffer } from './roadworks-props.js';
+import { ROADWORKS_FAR, TABULE, ZABRANA, roadworksPieceId, roadworksPropBuffer } from './roadworks-props.js';
 import { trafficSignAtlas } from './traffic-sign-atlas.js';
 
 /**
@@ -74,6 +74,7 @@ export function sitePlacements(world, layout) {
     const conform = CONFORM.has(piece.druh);
     const y = conform ? 0 : lowestGround(world, piece, piece.la, piece.lo);
     out.push({ druh: piece.druh, x: piece.x, y, z: piece.z, yaw: piece.yaw, conform, glow: false, piece });
+    // Světlo sedí na své zábraně (parent) a s převrženou zábranou se hne i ono.
     if (piece.druh === 'zabrana' && piece.natoceni)
       out.push({
         druh: 'svetlo',
@@ -84,6 +85,7 @@ export function sitePlacements(world, layout) {
         conform: false,
         glow: true,
         piece,
+        parent: out.length - 1,
       });
   }
   if (layout.sign) {
@@ -157,6 +159,36 @@ export function writePiece(world, item, buf, p, n, at, pose = null) {
   }
 }
 
+const poseMatrix = new THREE.Matrix4(),
+  faceScale = new THREE.Vector3(),
+  restPosition = new THREE.Vector3(),
+  restRotation = new THREE.Quaternion(),
+  unitScale = new THREE.Vector3(1, 1, 1),
+  upAxis = new THREE.Vector3(0, 1, 0),
+  offset = new THREE.Matrix4();
+
+/**
+ * Matice dílu `k` podle tělesa posunutého dílu (poloha z evidence rozbitného vybavení), nebo null,
+ * když díl stojí na svém místě. Světlo se řídí svou zábranou.
+ */
+export function placementPose(world, layout, placements, k, target) {
+  const item = placements[k];
+  const pose = world.breakables?.damaged.get(roadworksPieceId(layout, item.parent ?? k))?.pose;
+  if (!pose) return null;
+  restPosition.set(pose.x, pose.y, pose.z);
+  restRotation.set(pose.qx, pose.qy, pose.qz, pose.qw);
+  target.compose(restPosition, restRotation, unitScale);
+  if (item.parent !== undefined) target.multiply(offset.makeTranslation(0, ZABRANA.horni, 0));
+  return target;
+}
+
+/** Matice dílu na jeho místě (svisle, natočený o yaw). */
+export function restMatrix(item, target) {
+  restPosition.set(item.x, item.y, item.z);
+  restRotation.setFromAxisAngle(upAxis, item.yaw);
+  return target.compose(restPosition, restRotation, unitScale);
+}
+
 /** Obdélníky bez trávy pod výkopem a hromadou: { x, z, tx, tz, ha, ho, box }. */
 export function roadworksGrassHoles(layouts) {
   const holes = [];
@@ -216,7 +248,7 @@ export class RoadworksView {
     scene.add(this.mesh);
     this.faces = layouts.map(() => null);
     this.active = [];
-    this.stats = { sites: 0, triangles: 0, faces: 0, rebuilds: 0 };
+    this.stats = { sites: 0, triangles: 0, faces: 0, rebuilds: 0, refreshes: 0 };
     this.applyQuality(quality);
   }
 
@@ -226,8 +258,11 @@ export class RoadworksView {
     lightsOn.value = roadworksLightsOn(name, this.params) ? 1 : 0;
   }
 
-  /** Volá se před každým vykreslením s polohou kamery. Vrací true, když se změnila síť. */
-  update(camera, name = this.quality) {
+  /**
+   * Volá se před každým vykreslením s polohou kamery. `moved` je množina míst, jejichž díly se od
+   * minula hnuly nebo vrátily (RoadworksBodies.changed); vyprázdní se. Vrací true, když se změnila síť.
+   */
+  update(camera, name = this.quality, moved = null) {
     if (name !== this.quality) this.applyQuality(name);
     const draw = roadworksDrawDistance(name);
     let changed = false;
@@ -241,7 +276,43 @@ export class RoadworksView {
       }
     }
     if (changed) this.rebuild();
+    else if (moved?.size) changed = this.refresh(moved);
+    moved?.clear();
     return changed;
+  }
+
+  /** Zapíše vrcholy místa do společné sítě od vrcholu `start`, posunuté díly podle jejich těles. */
+  writeSite({ index, geometry, start }, p, n) {
+    p.set(geometry.p, start * 3);
+    n.set(geometry.n, start * 3);
+    const layout = this.layouts[index],
+      placements = this.placements[index],
+      far = this.detail[index] === 'far';
+    for (const range of geometry.ranges) {
+      const pose = placementPose(this.world, layout, placements, range.index, poseMatrix);
+      if (!pose) continue;
+      const item = placements[range.index];
+      writePiece(this.world, item, roadworksPropBuffer(item.druh, far), p, n, start + range.start, pose);
+    }
+  }
+
+  /** Přepíše v síti jen místa s pohnutými díly; síť se znovu neskládá. */
+  refresh(moved) {
+    const position = this.mesh.geometry.getAttribute('position'),
+      normal = this.mesh.geometry.getAttribute('normal');
+    let any = false;
+    for (const entry of this.active) {
+      if (!moved.has(entry.index)) continue;
+      this.writeSite(entry, position.array, normal.array);
+      this.placeFace(entry.index);
+      any = true;
+    }
+    for (const index of moved) if (!this.detail[index]) this.placeFace(index);
+    if (!any) return false;
+    position.needsUpdate = normal.needsUpdate = true;
+    this.mesh.geometry.computeBoundingSphere();
+    this.stats.refreshes++;
+    return true;
   }
 
   geometryFor(index, detail) {
@@ -267,11 +338,10 @@ export class RoadworksView {
         n = new Float32Array(vertices * 3),
         c = new Float32Array(vertices * 3),
         g = new Float32Array(vertices);
-      for (const { geometry: site, start } of this.active) {
-        p.set(site.p, start * 3);
-        n.set(site.n, start * 3);
-        c.set(site.c, start * 3);
-        g.set(site.g, start);
+      for (const entry of this.active) {
+        this.writeSite(entry, p, n);
+        c.set(entry.geometry.c, entry.start * 3);
+        g.set(entry.geometry.g, entry.start);
       }
       geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(n, 3));
@@ -296,17 +366,30 @@ export class RoadworksView {
     if (!face && visible) {
       face = trafficSignAtlas(this.world).fragment({ kind: 'prace' });
       face.name = 'tabule-a15';
-      const stand = this.placements[index].find((item) => item.druh === 'tabule');
-      const { y, z, velikost } = TABULE.stit;
-      face.position.set(stand.x + Math.sin(stand.yaw) * z, stand.y + y, stand.z + Math.cos(stand.yaw) * z);
-      face.rotation.y = stand.yaw;
-      face.scale.set(velikost, velikost, 1);
-      face.updateMatrix();
       face.matrixAutoUpdate = false;
       this.scene.add(face);
       this.faces[index] = face;
+      this.placeFace(index);
     }
     if (face) face.visible = visible;
+  }
+
+  /** Štít sedí na desce stojanu; s převrženou tabulí se hne i on. */
+  placeFace(index) {
+    const face = this.faces[index];
+    if (!face) return;
+    const placements = this.placements[index];
+    const k = placements.findIndex((item) => item.druh === 'tabule');
+    const base =
+      placementPose(this.world, this.layouts[index], placements, k, poseMatrix) ??
+      restMatrix(placements[k], poseMatrix);
+    const { y, z, velikost } = TABULE.stit;
+    face.matrix
+      .copy(base)
+      .multiply(offset.makeTranslation(0, y, z))
+      .scale(faceScale.set(velikost, velikost, 1));
+    face.matrix.decompose(face.position, face.quaternion, face.scale);
+    face.matrixWorldNeedsUpdate = true;
   }
 
   /** Dočasné sítě pro přípravu vykreslovacích programů při startu a po změně předvolby. */

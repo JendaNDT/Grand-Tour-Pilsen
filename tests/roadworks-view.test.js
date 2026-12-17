@@ -5,7 +5,13 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { PROFILES } from '../src/game/graphics-quality.js';
 import { ROADWORKS_SITES, roadworksLayout, roadworksMode } from '../src/game/roadworks-sites.js';
-import { ROADWORKS_FAR, TABULE, ZABRANA, roadworksPropTriangles } from '../src/world/roadworks-props.js';
+import {
+  ROADWORKS_FAR,
+  TABULE,
+  ZABRANA,
+  roadworksPieceId,
+  roadworksPropTriangles,
+} from '../src/world/roadworks-props.js';
 import {
   ROADWORKS_DRAW,
   ROADWORKS_HYSTERESIS,
@@ -239,4 +245,85 @@ test('E146 – tráva neroste ve výkopu ani v hromadě hlíny', async (t) => {
       }
       assert.equal(inGrassHole(holes, piece.x - tz * (piece.lo / 2 + 1), piece.z + tx * (piece.lo / 2 + 1)), false);
     }
+});
+
+test('E146 – posunutý díl se kreslí podle tělesa, světlo jde se zábranou a štít s tabulí', async (t) => {
+  const { world, layouts } = await setup(t);
+  const index = layouts.findIndex((layout) => layout.site.id === 'lochotin');
+  const layout = layouts[index];
+  const scene = new THREE.Scene();
+  const view = new RoadworksView(scene, world, layouts, { params: params(''), quality: 'high' });
+  const { x, z } = layout.site;
+  const near = { x: x + 12, y: world.heightAt(x, z) + 1.7, z };
+  view.update(near, 'high');
+  const placements = view.placements[index];
+  const position = () => view.mesh.geometry.getAttribute('position').array;
+  const rest = Float32Array.from(position());
+  const vertices = (k) => {
+    const entry = view.active.find((e) => e.index === index);
+    const range = entry.geometry.ranges.find((r) => r.index === k);
+    return [entry.start + range.start, entry.start + range.start + range.count];
+  };
+  const cone = placements.findIndex((p) => p.druh === 'kuzel');
+  const light = placements.findIndex((p) => p.druh === 'svetlo');
+  const barrier = placements[light].parent;
+  const sign = placements.findIndex((p) => p.druh === 'tabule');
+  assert.equal(placements[barrier].druh, 'zabrana');
+  const face = view.faces[index];
+  const faceRest = face.position.clone();
+  const registry = world.breakables;
+  const place = (k, pose) => {
+    registry.damage(roadworksPieceId(layout, k), 'moved', 0);
+    registry.setPose(roadworksPieceId(layout, k), pose);
+  };
+  // Kužel leží na boku 3 m východně, zábrana se světlem a tabule ustoupily o 1 m na sever.
+  const c = placements[cone];
+  place(cone, { x: c.x + 3, y: c.y + 0.19, z: c.z, qx: 0, qy: 0, qz: Math.SQRT1_2, qw: Math.SQRT1_2 });
+  for (const k of [barrier, sign]) {
+    const item = placements[k];
+    place(k, {
+      x: item.x,
+      y: item.y,
+      z: item.z - 1,
+      qx: 0,
+      qy: Math.sin(item.yaw / 2),
+      qz: 0,
+      qw: Math.cos(item.yaw / 2),
+    });
+  }
+  const rebuilds = view.stats.rebuilds;
+  const moved = new Set([index]);
+  assert.equal(view.update(near, 'high', moved), true);
+  assert.equal(moved.size, 0, 'množina změn se vyprázdní');
+  assert.equal(view.stats.rebuilds, rebuilds, 'síť se znovu neskládá');
+  assert.equal(view.stats.refreshes, 1);
+  let p = position();
+  const [c0, c1] = vertices(cone);
+  for (let v = c0; v < c1; v++) {
+    assert.ok(p[3 * v] >= c.x + 2.49 && p[3 * v] <= c.x + 3.01, 'kužel leží 3 m východně');
+    assert.ok(p[3 * v + 1] >= c.y - 0.01 && p[3 * v + 1] <= c.y + 0.39, 'kužel leží na zemi');
+  }
+  for (const k of [barrier, light, sign]) {
+    const [a, b] = vertices(k);
+    for (let v = a; v < b; v++) {
+      assert.ok(Math.abs(p[3 * v] - rest[3 * v]) < 1e-3);
+      assert.ok(Math.abs(p[3 * v + 1] - rest[3 * v + 1]) < 1e-3);
+      assert.ok(Math.abs(p[3 * v + 2] - (rest[3 * v + 2] - 1)) < 1e-3);
+    }
+  }
+  assert.ok(face.position.distanceTo(faceRest.clone().setZ(faceRest.z - 1)) < 1e-6, 'štít jde s tabulí');
+  // Ostatní díly stojí.
+  const [w0, w1] = vertices(placements.findIndex((pl) => pl.druh === 'vykop'));
+  for (let v = 3 * w0; v < 3 * w1; v++) assert.equal(p[v], rest[v]);
+  // Odjezd a návrat: nově složená síť drží posunuté díly.
+  view.update({ x: x + 400, y: near.y, z }, 'high');
+  view.update(near, 'high');
+  p = position();
+  assert.ok(p[3 * c0] >= c.x + 2.49);
+  // Další den ve 4:00 je vše zpátky.
+  registry.repairDue(28 * 3600);
+  view.update(near, 'high', new Set([index]));
+  assert.deepEqual(Array.from(position()), Array.from(rest));
+  assert.ok(face.position.distanceTo(faceRest) < 1e-6);
+  view.dispose();
 });

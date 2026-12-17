@@ -2,6 +2,7 @@ import { DebrisBudget } from '../physics/debris.js';
 import * as THREE from 'three/webgpu';
 import { QUALITY } from '../config.js';
 import { recordScrape, scrapeLevel } from './scrape-sound.js';
+import { coneThud } from '../physics/roadworks-bodies.js';
 
 export function attachContactEvents(game, physics) {
   game.pedHits = new Map();
@@ -18,6 +19,7 @@ export function attachContactEvents(game, physics) {
     game.lampBodies.contact(fixture, vehicle, impulse) ?? game.trafficFurniture.contact(fixture, vehicle, impulse);
   physics.onImpact = (first, second, impulse, manifold) => {
     game.colliders.roadFurniture.bump(first, second, impulse);
+    game.roadworksBodies?.bump(first, second, impulse);
     game.driver?.recordImpact(first, second, impulse, manifold);
     game.trafficBodies.recordImpact(first, second, impulse, manifold);
     const flight = game.heli?.physical;
@@ -65,6 +67,11 @@ export function attachDamageEvents(game, physics) {
   game.propertyHits = new Set();
   game.lastPropertyHit = -Infinity;
   physics.onFurnitureDamage = (fixture, hit, material) => {
+    // Plastový kužel pracovního místa (E146) nejiskří, jen lehce ťukne a nepočítá se jako škoda na majetku.
+    if (material === 'plast') {
+      game.audio.effect('dil', fixture, coneThud(hit.impulse));
+      return;
+    }
     game.particles.emit(
       material === 'metal' ? 'sparks' : material === 'stone' ? 'dust' : 'glass',
       fixture.x,

@@ -23,6 +23,11 @@ export const ROADWORKS_PROP_KINDS = Object.freeze(Object.keys(ROADWORKS_PROP_CAP
 /** Od této vzdálenosti se kreslí zjednodušená podoba (m). */
 export const ROADWORKS_FAR = 60;
 
+/** Označení dílu v evidenci rozbitného vybavení: `prace/<místo>/<pořadí umístění>`. */
+export function roadworksPieceId(layout, placement) {
+  return `prace/${layout.site.id}/${placement}`;
+}
+
 export const VYKOP = Object.freeze({ delka: 2.4, sirka: 1.0, hrana: 0.07, dno: 0.045 });
 export const HLINA = Object.freeze({ delka: 1.4, sirka: 0.8, vyska: 0.5 });
 export const ZABRANA = Object.freeze({ delka: 1.3, sirka: 0.3, spodni: 0.28, horni: 0.88, tloustka: 0.04 });

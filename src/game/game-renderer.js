@@ -26,7 +26,7 @@ export function renderGame(game) {
     if (game.postfx.contactShadows) game.postfx.contactShadows.enabled = game.atmosphereFxEnabled;
   }
   // Pracovní místa (E146): díly v dosahu kamery podle předvolby.
-  game.roadworksView?.update(cam, QUALITY.name);
+  game.roadworksView?.update(cam, QUALITY.name, game.roadworksBodies?.changed);
   game.env.clouds?.render(game.camera);
   game.env.updateSkyLight();
   if (game.nightLights?.cones) game.nightLights.cones.enabled = game.atmosphereFxEnabled;

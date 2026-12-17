@@ -114,6 +114,7 @@ export class Game {
     const repaired = this.lampBodies.repair(this.clock.now);
     this.trafficFurniture.repair(repaired);
     this.colliders.roadFurniture.repair(repaired);
+    this.roadworksBodies?.repair(repaired);
     if (reposition) {
       if (this.env.clouds) this.env.clouds.valid = false;
       this.postfx?.resetHistory();

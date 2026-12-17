@@ -85,7 +85,7 @@ export function staticMeshBody(physics, triangles, layer = layers.STATIC, triang
 }
 
 export class TileColliders {
-  constructor(physics, world, data, debug, lamps, trafficFurniture) {
+  constructor(physics, world, data, debug, lamps, trafficFurniture, roadworks = null) {
     this.physics = physics;
     this.exitHeightQuery = physics.prepareExitHeightQuery();
     this.exitHeightQuery.ray.mDirection.Set(0, -EXIT_RAY_LENGTH, 0);
@@ -93,6 +93,7 @@ export class TileColliders {
     this.debug = debug;
     this.lamps = lamps;
     this.trafficFurniture = trafficFurniture;
+    this.roadworks = roadworks;
     this.roadFurniture = new RoadFurnitureBodies(physics, world, staticMeshBody, debug);
     this.triangles = new TriangleBuffer();
     this.emitTriangle = this.triangles.triangle.bind(this.triangles);
@@ -166,6 +167,7 @@ export class TileColliders {
     }
     this.trafficFurniture?.load(ci);
     this.roadFurniture.load(ci);
+    this.roadworks?.load(ci);
     this.debug?.add(ci, positions);
   }
 
@@ -217,6 +219,7 @@ export class TileColliders {
     }
     this.trafficFurniture?.unload(ci);
     this.roadFurniture.unload(ci);
+    this.roadworks?.unload(ci);
     this.tiles.delete(ci);
     this.debug?.remove(ci);
   }
