@@ -1,7 +1,7 @@
 # Stav rozpracované etapy: E146 (pracovní místa s dělníky)
 
 Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E145 `a520382`, zadání
-`7ce5c44`). Po kroku 4 se čeká na schválení míst a vzhledu vybavení autorem.
+`7ce5c44`). Autor schválil náhledy po kroku 4 („Schvaluji náhledy“).
 
 ## Kroky
 
@@ -10,8 +10,9 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 1. Místa | hotovo |
 | 2. Vybavení | hotovo |
 | 3. Vykreslení | hotovo |
-| 4. Fyzika a snímky pro autora (pak čekat) | hotovo, čeká se na schválení autora |
-| 5.–10. | po schválení |
+| 4. Fyzika a snímky pro autora (pak čekat) | hotovo, schváleno |
+| 5. Pózy s lopatou | hotovo |
+| 6.–10. | zbývá |
 
 ## Krok 1: místa
 
@@ -90,12 +91,31 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
   Lochotín ve 22:00; vždy chodec (zezadu šikmo, aby byl vidět výkop) a auto (z vozovky před tabulí).
   Hra bez chyb. Na Lochotíně je u kamery sloup lampy, místo u tratě na Slovany je na dlážděném pásu.
 
+## Krok 5: pózy s lopatou
+
+- `character-skeleton.js`: 7 klíčových póz kopání (`DIG_KEYS`, cyklus 3,2 s: nápřah, zabodnutí,
+  zajetí listu, páčení, nabrání, odhoz s otočením trupu o 60° k +x, návrat) a opírání (`LEAN_KEY`).
+  IK (`leastSquares`) hledá obě paže, polohu rukojeti a předklon hrudníku tak, aby pravá dlaň držela
+  rukojeť, levá násadu 0,45 m pod ní a u póz „zem“ byla špička listu na zemi. Počítá se pro každou
+  kostru až při prvním použití (`poseTuning(kostra).shovel`, asi 50 ms), nebo po částech
+  (`prepareShovel()`, jedna póza asi 7 ms na snímek) – to použije krok 6.
+- `character-pose.js`: `s.kopani`, `s.opirani` (váhy 0–1) a `s.digTime`; `digFrame()` prolne klíčové
+  pózy křivkou Catmull-Rom. Póza vrací `lopata` (null, nebo režim a směr listu).
+- `shovelPlacement(kostra, pose)`: lopata se počítá z dlaní (počátek = pravá dlaň, osa k levé dlani),
+  takže ruce nikdy nesjedou z násady. Při opírání stojí svisle se špičkou na zemi pod pravou dlaní.
+- Mezipóza „zajetí listu“ (u 0,27) je navíc proti zadání: bez ní list mezi zabodnutím a páčením
+  zajel 6–8 cm pod zem. Naměřeno: zabodnutí −0,1 cm (dělnice −1,4), nejníž −3,4 (−3,8) cm.
+- Odchylka: lopata je dlouhá 1,456 m, při opírání je rukojeť 1,46 m nad zemí, u dělnice tedy až u krku
+  (krk 1,46 m). Test proto bere „výšku hrudníku“ jako rozsah pas až krk.
+- Testy `tests/roadworks-poses.test.js` (9): rozměry jako LOPATA, meze kloubů, ruce do 3 cm od násady
+  v celém cyklu, zabodnutí ± 3 cm a nejníž −5 cm, nabrání, otočení 60°, opírání, bez NaN u 5 dělníků,
+  beze změny bez lopaty, výpočet po částech.
+
 ## Poslední testy
+
+- Krok 5: `node --test tests/roadworks-poses.test.js` 9/9. `npm test` 1 114/1 114, `lint`,
+  `format:check` a `build` bez chyb.
 
 - Krok 4: `node --test tests/physics-roadworks.test.js tests/roadworks-view.test.js` 7/7 a 7/7.
   `npm test` 1 105/1 105, `lint`, `format:check` a `build` bez chyb.
-
-- Krok 3: `node --test tests/roadworks-view.test.js tests/grass.test.js` 6/6 a 11/11. `npm test`
-  1 097/1 097, `npm run lint`, `format:check` a `build` bez chyb. Vzhled ve hře ověří snímky z Macu
-  v kroku 4 (cloudové Chromium WebGPU nevykreslí).
-- Krok 2: `npm test` 1 090/1 090.
+- Krok 3: `npm test` 1 097/1 097; vzhled ověřily snímky z Macu (cloudové Chromium WebGPU nevykreslí).

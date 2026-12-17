@@ -7,7 +7,7 @@
 // dozadu, u kolena a lokte je to ohnutí), y = natočení kolem svislé osy, z = do strany
 // (kladné z posune konec končetiny ke straně +x). Strana 1 leží na +x, strana −1 na −x.
 import { parts } from '../physics/ragdoll.js';
-import { ARM_REST, PHONE_LEAN, TUNING_E137 } from './character-skeleton.js';
+import { ARM_REST, DIG_CYCLE, PHONE_LEAN, TUNING_E137 } from './character-skeleton.js';
 import { clamp } from '../util/math.js';
 
 const TAU = Math.PI * 2;
@@ -66,7 +66,8 @@ function emptyPose() {
   const joints = {};
   for (const part of parts) joints[part.name] = [0, 0, 0];
   // phone: velikost (0 = schovaný) a natočení pomocné kosti telefonu v pravé dlani (E137)
-  return { joints, root: { y: 0, x: 0, z: 0, yaw: 0 }, phone: { scale: 0, rotation: [0, 0, 0] } };
+  // lopata (E146): null, nebo { opirani, list } pro shovelPlacement() z entities/character-skeleton.js
+  return { joints, root: { y: 0, x: 0, z: 0, yaw: 0 }, phone: { scale: 0, rotation: [0, 0, 0] }, lopata: null };
 }
 
 /** Pseudonáhodné číslo 0–1 ze semínka (stejné semínko, stejné číslo). */
@@ -206,6 +207,50 @@ function arrestPose(pose, s, tuning) {
   if (up > 0) for (const side of [1, -1]) arm(side, ruceNahoru, true, up);
 }
 
+// Catmull-Rom: hladká křivka přes body b a c (t = 0 až 1), a a d jsou sousední body.
+const spline = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+
+/**
+ * Póza kopání v čase time: klíčové pózy (poseTuning(kostra).shovel.kopani) projde dokola za DIG_CYCLE
+ * a mezi nimi úhly plynule prolne. Vrací { joints, root, list }.
+ */
+export function digFrame(keys, time) {
+  const u = ((((Number.isFinite(time) ? time : 0) / DIG_CYCLE) % 1) + 1) % 1,
+    n = keys.length;
+  let i = n - 1;
+  while (i > 0 && keys[i].u > u) i--;
+  const at = (k) => keys[(k + n) % n],
+    end = i + 1 < n ? keys[i + 1].u : 1,
+    t = (u - keys[i].u) / (end - keys[i].u);
+  const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+  const curve = (get) => spline(get(a), get(b), get(c), get(d), t);
+  const joints = {};
+  for (const name of Object.keys(b.joints)) joints[name] = [0, 1, 2].map((k) => curve((key) => key.joints[name][k]));
+  const root = {};
+  for (const name of ['x', 'y', 'z', 'yaw']) root[name] = curve((key) => key.root[name]);
+  return { joints, root, list: [0, 1, 2].map((k) => curve((key) => key.list[k])) };
+}
+
+/**
+ * Pózy s lopatou (E146, dělníci u výkopu): s.kopani = kopání (cyklus DIG_CYCLE podle s.digTime, jinak
+ * s.time), s.opirani = opírání o lopatu. Váhy 0–1 plynule nahradí celé tělo. Pózy počítá IK podle
+ * kostry postavy (poseTuning(kostra).shovel); polohu lopaty v dlaních dá shovelPlacement().
+ */
+function shovelPose(pose, s, tuning) {
+  const dig = clamp(s.kopani ?? 0, 0, 1),
+    lean = clamp(s.opirani ?? 0, 0, 1);
+  if (!(dig > 0) && !(lean > 0)) return;
+  const { kopani, opirani } = tuning.shovel;
+  const apply = (target, w) => {
+    for (const [name, angles] of Object.entries(target.joints)) blendJoint(pose.joints, name, angles, w);
+    for (const name of ['x', 'y', 'z', 'yaw']) pose.root[name] = mix(pose.root[name], target.root[name], w);
+  };
+  const frame = dig > 0 ? digFrame(kopani, s.digTime ?? s.time) : null;
+  if (dig > 0) apply(frame, dig);
+  if (lean > 0) apply(opirani, lean);
+  pose.lopata = lean > dig ? { opirani: true, list: [...opirani.list] } : { opirani: false, list: frame.list };
+}
+
 /**
  * Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. tuning = čísla póz podle
  * kostry (poseTuning): paže a natočení telefonu v ruce a úhly rukou v bok.
@@ -276,10 +321,10 @@ function drift(t, seed) {
  * s.seed: odlišení postav, s.calm: 1 = chodec (menší rozmach, bez rozhlížení při chůzi).
  * Od E137: s.waiting = chodec čeká (činnosti v klidu), s.phone = chodec má telefon, gesta a reakce
  * viz gesturePose(), rozběh, zastavení a otočka hráče viz playerMoves(). Od E145: s.stuj a s.ruceNahoru
- * (váhy 0–1) viz arrestPose().
+ * (váhy 0–1) viz arrestPose(). Od E146: s.kopani, s.opirani a s.digTime viz shovelPose().
  * extras = false vrátí pohyby z E136 (?animace=puvodni). tuning = čísla póz podle kostry postavy
  * (poseTuning z entities/character-skeleton.js), výchozí jsou dnešní postavy.
- * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation } } – root je
+ * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation }, lopata } – root je
  * posun pánve nahoru (m), předklon (x) a náklon do strany (z) celé postavy.
  */
 export function characterPose(s, extras = true, tuning = TUNING_E137) {
@@ -360,6 +405,7 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
   if (extras && s.grounded !== false) playerMoves(pose, s, pivot, run, add);
   if (extras) gesturePose(pose, s, add);
   arrestPose(pose, s, tuning);
+  shovelPose(pose, s, tuning);
 
   // ---- ve vzduchu: při stoupání pokrčené nohy, při pádu natažené a ruce do stran
   if (s.grounded === false) {
