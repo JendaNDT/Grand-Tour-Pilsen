@@ -87,6 +87,10 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 - Pózy s lopatou se počítají po načtení profesí po kouscích (`warmShovelPoses`), skupina počká.
 - Dělníci jdou na místo rovně a neobcházejí zábrany (po útěku na vozovku projdou zábranou).
 - Testy `tests/roadworks-crew.test.js` (13), nové testy ve `roadworks-view` a `roadworks-poses`.
+- Snímky `docs/E146/{delnici-zezadu,delnici-zepredu,kopani-zabodnuti,kopani-nabrani,kopani-odhoz,
+  utek-lopata-na-zemi,po-navratu}.jpg` (7 × 1 280 × 720 px, 163–192 kB) z Macu autora (sestavení
+  97f3291, vysoká předvolba, středa 10:00, Lochotín, činnosti nastavené skriptem). Bez chyb v konzoli,
+  pózy s lopatou už byly spočítané po načtení profesí. Ruce při opírání jsou skoro u brady.
 
 ## Poslední testy
 
