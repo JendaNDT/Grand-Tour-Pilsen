@@ -14,7 +14,8 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 5. Pózy s lopatou | hotovo |
 | 6. Dělníci | hotovo |
 | 7. Přepínače a náhrady | hotovo |
-| 8.–10. | zbývá |
+| 8. Zkoušky v prohlížeči | napsáno, čeká na běh na Macu |
+| 9.–10. | zbývá |
 
 ## Kroky 1–3 (podrobnosti v historii commitů a v protokolu)
 
@@ -106,6 +107,15 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
   pracovní místa nic neukládají a uložení ve tvaru E145 se načte.
 - Stejná volání a trojúhelníky s `?prace=0` jako E145 ověří v prohlížeči kroky 8 a 9 (`budget.spec.js`,
   otisk simulace).
+
+## Krok 8: zkoušky v prohlížeči
+
+- `tests/e2e/roadworks.spec.js` (4): dělníci na Lochotíně ve středu v 9:00 (celá skupina, jeden kope,
+  nejvýš jeden se opírá) a v sobotu žádní; kužel rozhozený autem zůstane do 3:59 dalšího dne a ve 4:00
+  je zpět; chodec projde po chodníku kolem místa bez vstupu do překážek vybavení; hráč pěšky nevejde
+  do výkopu ani za zábrany ze čtyř stran.
+- Cloudové Chromium hru nespustí („A valid external Instance reference no longer exists“), zkoušky
+  proto běží na Macu autora.
 
 ## Poslední testy
 
