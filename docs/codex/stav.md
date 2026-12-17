@@ -8,7 +8,7 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | krok | stav |
 | --- | --- |
 | 1. Místa | hotovo |
-| 2. Vybavení | zbývá |
+| 2. Vybavení | hotovo |
 | 3. Vykreslení | zbývá |
 | 4. Fyzika a snímky pro autora (pak čekat) | zbývá |
 | 5.–10. | po schválení |
@@ -31,8 +31,26 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 - Testy `tests/roadworks-sites.test.js` (5): seznam a obvody, rozložení, pravidla pro každý díl
   a místo dělníka na datech světa, odstupy, tabule.
 
+## Krok 2: vybavení
+
+- `src/world/roadworks-props.js`: sítě sedmi dílů v místních souřadnicích (délka v ose z, aby šlo
+  natočení `yaw` z rozložení předat přímo). Plná podoba / nad 60 m (trojúhelníky): výkop 18/2,
+  hlína 144/40, zábrana 60/30, kužel 47/22, tabule 37 + 2 štít / 13 + 2, světlo 16/8, lopata 56/18.
+- Kužel má pětiboké tělo s hladkými normálami a plochou patku bez boků (2 cm nad zemí). Čtyřboký
+  kužel s plnou patkou by se do stropu 48 vešel, ale vypadal by jako jehlan.
+- Zábrana: deska 0,28–0,88 m jako u uzavírek, místo dvou dílů po 0,65 m má čtyři po 0,325 m, aby
+  na 1,3 m působila pruhovaně. Světlo je pětiboká svítilna s osou napříč deskou.
+- Tabule A15 (`A15_SHAPES` v `traffic-sign-atlas.js`): piktogram podle běžné podoby vídeňské úmluvy
+  (dělník vpravo, hromada vlevo). Autor ji posoudí při schválení po kroku 4. Atlas značek má symbol
+  `prace` vždy (jedna buňka navíc, bez vlivu na vzhled při `?prace=0`). Test atlasu
+  `traffic-sign-atlas.test.js` proto dostal v napodobeném plátně `stroke`, očekávání se nezměnila.
+- Náhled dílů `docs/E146/vybaveni.jpg` (1 280 × 790 px, 90 kB) je kreslený v Pythonu z geometrie hry.
+- Testy `tests/roadworks-props.test.js` (6): stropy a poloviční zjednodušení, normály a líc, rozměry
+  podle tabulky, kužel na patce se dvěma pruhy, barvy tabule A15, symbol v atlasu.
+
 ## Poslední testy
 
-- Krok 1: `node --test tests/roadworks-sites.test.js` 5/5. `npm test` 1 084/1 084 ve dvou bězích po sobě;
-  v prvním běhu jednou neprošla časová mez 5 ms v `character-lod.test.js` (6,1 ms, čas hodin při
-  souběhu testů na 4 jádrech, kód úrovní se nezměnil). `npm run lint`, `format:check` a `build` bez chyb.
+- Krok 2: `node --test tests/roadworks-props.test.js tests/traffic-sign-atlas.test.js` 8/8.
+  `npm test` 1 090/1 090, `npm run lint`, `format:check` a `build` bez chyb.
+- Krok 1: `npm test` 1 084/1 084 ve dvou bězích; jednou neprošla časová mez 5 ms
+  v `character-lod.test.js` (6,1 ms při souběhu testů, kód úrovní se nezměnil).

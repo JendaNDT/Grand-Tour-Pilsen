@@ -36,6 +36,8 @@ function canvasForTest(t) {
     lineTo: noop,
     arc: noop,
     fill: noop,
+    // Tabule A15 pracovních míst (E146) kreslí piktogram čarami.
+    stroke: noop,
     save: noop,
     restore: noop,
     translate: noop,
