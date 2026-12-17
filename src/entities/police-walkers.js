@@ -78,6 +78,7 @@ export class PoliceWalkers {
     /** Hlídky { n, leader, follower, walk, stand, count, gone }. */
     this.patrols = [];
     this.patrolSeq = 0;
+    this.wanted = 0;
     /** Průchodnost hran pro hlídky (budovy a voda se nemění). */
     this.clearEdges = new Map();
   }
@@ -94,6 +95,8 @@ export class PoliceWalkers {
     const pairsWanted =
       patrolHours(game.clock.hour) && nearPatrolZone(player.x, player.z) ? patrolPairs(QUALITY.name) : 0;
     const quota = policeQuota(streetTarget, posts.length, pairsWanted);
+    /** Kolik policistů hra právě chce (dělníci E146 dostanou jen zbytek poloviny chodců). */
+    this.wanted = quota.posts + 2 * quota.pairs;
     const keep = new Set(posts.slice(0, quota.posts).map((post) => post.key));
     // odchody mimo záběr: místa za POST_KEEP nebo nad kvótou, hlídky nad kvótou (i po 22:00)
     for (const [key, p] of this.posts) if (!keep.has(key) && offscreen(p, player, cam)) this._remove(p);

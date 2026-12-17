@@ -17,7 +17,7 @@ import {
   poseTuning,
   shovelPlacement,
 } from '../src/entities/character-skeleton.js';
-import { JOINT_LIMITS, characterPose, digFrame } from '../src/entities/character-pose.js';
+import { JOINT_LIMITS, characterPose, chosenActivity, digFrame } from '../src/entities/character-pose.js';
 import { LOPATA } from '../src/world/roadworks-props.js';
 
 const rb = mhModelParts(readFileSync('public/' + PROFESSION_MODEL_URL));
@@ -136,11 +136,11 @@ test('kopání: nabrání se záklonem, otočení trupu o 60° k hromadě a náv
     const slope = Math.asin(-lift.shovel.osa[1]) * DEG;
     assert.ok(slope < 25, `${id} nabrání ${slope.toFixed(0)}°`);
     assert.ok(lift.pose.root.x < stab.pose.root.x - 0.15, `${id} záklon při nabrání`);
-    // odhoz: hrudník natočený o 60° (± 6°) k hromadě na straně +x
+    // odhoz: hrudník natočený o 60° (± 6°) k hromadě vpravo (strana −x, viz roadworks-sites.js)
     const chest = at(0.7).frames[PART_NAMES.indexOf('hrudnik')].rotation;
     const turn = Math.atan2(chest[0][2], chest[2][2]) * DEG;
-    assert.ok(Math.abs(turn - 60) < 6, `${id} otočení trupu ${turn.toFixed(0)}°`);
-    assert.ok(keyAt(0.7).root.yaw > 0, 'hromada leží vlevo (+x)');
+    assert.ok(Math.abs(turn + 60) < 6, `${id} otočení trupu ${turn.toFixed(0)}°`);
+    assert.ok(keyAt(0.7).root.yaw < 0, 'hromada leží vpravo (−x)');
     // cyklus se uzavře: konec navazuje na začátek
     const first = characterPose(dig(0), true, tuning),
       last = characterPose(dig(DIG_CYCLE - 1e-6), true, tuning);
@@ -233,4 +233,32 @@ test('pózy s lopatou se dají spočítat po částech', () => {
   const keys = tuning.shovel.kopani;
   close(digFrame(keys, -DIG_CYCLE * 0.8), digFrame(keys, DIG_CYCLE * 0.2), 'záporný čas');
   close(digFrame(keys, DIG_CYCLE * 3.5), digFrame(keys, DIG_CYCLE * 0.5), 'další cyklus');
+});
+
+test('činnost dělníka daná zvenku a leknutí s lopatou v rukou', () => {
+  const [, kostra] = DELNICI[1],
+    tuning = poseTuning(kostra);
+  assert.deepEqual(chosenActivity({ cinnost: 'bok', cinnostVaha: 0.4 }), {
+    telefon: 0,
+    bok: 0.4,
+    preslap: 0,
+    rozhled: 0,
+  });
+  assert.deepEqual(chosenActivity({ cinnost: 'tanec' }), { telefon: 0, bok: 0, preslap: 0, rozhled: 0 });
+  assert.equal(chosenActivity({ cinnost: 'rozhled', cinnostVaha: NaN }).rozhled, 0);
+  // ruce v bok hned (bez čekání na činnost chodce), bez s.cinnost jako dřív
+  const still = { ...STAND, waiting: true, idle: 0.2 };
+  const akimbo = characterPose({ ...still, cinnost: 'bok' }, true, tuning);
+  assert.notDeepEqual(akimbo.joints['paze-1'], characterPose(still, true, tuning).joints['paze-1']);
+  assert.deepEqual(
+    characterPose({ ...still, cinnost: 'bok', cinnostVaha: 0 }, true, tuning),
+    characterPose(still, true, tuning),
+  );
+  // leknutí z klaksonu při kopání pohne pažemi a lopata jde s dlaněmi
+  const calm = characterPose(dig(1), true, tuning),
+    startled = characterPose({ ...dig(1), startleTime: 0.12 }, true, tuning);
+  assert.ok(startled.joints['predlokti-1'][0] < calm.joints['predlokti-1'][0] - 0.1);
+  const shovel = shovelPlacement(kostra, startled, tuning),
+    { right, left } = palms(kostra, startled, tuning);
+  assert.ok(fromShaft(right, shovel) < 0.03 && fromShaft(left, shovel) < 0.03);
 });

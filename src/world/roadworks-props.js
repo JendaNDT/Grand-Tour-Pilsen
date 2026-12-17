@@ -449,8 +449,7 @@ function buildLight(far) {
 
 function buildShovel(far) {
   const buf = new SolidBuf();
-  const shaftTop = -0.13,
-    shaftEnd = LOPATA.horni - LOPATA.delka;
+  const shaftEnd = LOPATA.horni - LOPATA.delka;
   const bladeTop = shaftEnd - 0.07,
     bladeMid = bladeTop - 0.6 * LOPATA.list,
     tip = LOPATA.spicka;
@@ -475,10 +474,10 @@ function buildShovel(far) {
     }
     return buf;
   }
-  // Rukojeť do tvaru D: příčka pro dlaň a dvě boční vzpěry k násadě.
-  strut(buf, [-0.055, 0, 0], [0.055, 0, 0], 0.014, 0.014, 4, COLORS.rukojet, Math.PI / 4);
-  for (const x of [-0.055, 0.055]) strut(buf, [x, 0, 0], [x * 0.2, shaftTop, 0], 0.01, 0.01, 4, COLORS.rukojet);
-  strut(buf, [0, shaftTop, 0], [0, shaftEnd + 0.02, 0], 0.017, 0.017, 6, COLORS.drevo);
+  // Příčná rukojeť pro dlaň (E146, krok 6: tvar D měl 18 trojúhelníků navíc a tři lopaty v rukou dělníků
+  // by s nimi u místa v ultra překročily rozpočet 5 000 trojúhelníků).
+  strut(buf, [-0.055, 0, 0], [0.055, 0, 0], 0.014, 0.014, 3, COLORS.rukojet, Math.PI);
+  strut(buf, [0, 0, 0], [0, shaftEnd + 0.02, 0], 0.017, 0.017, 6, COLORS.drevo);
   strut(buf, [0, shaftEnd + 0.03, 0], [0, bladeTop - 0.02, 0], 0.022, 0.03, 4, COLORS.ocel, Math.PI / 4);
   // List prohnutý do lopatky: střed je o kousek dál od vyduté strany.
   const grid = [

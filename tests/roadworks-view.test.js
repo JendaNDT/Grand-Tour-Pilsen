@@ -150,13 +150,15 @@ test('E146 – u místa nejvýš 6 nebo 4 volání a 5 000 trojúhelníků, mimo
     const passes = 1 + (view.mesh.castShadow ? PROFILES[quality].shadowCascades : 0);
     const triangles = view.stats.triangles * passes + view.stats.faces * TABULE.stitTrojuhelniku;
     assert.ok(triangles <= 5000, `${quality}: ${triangles} trojúhelníků`);
-    // Rozložení velkého místa u silnice: výkop, hlína, 6 zábran, 6 kuželů, tabule a 2 světla.
+    // Rozložení velkého místa u silnice: výkop, hlína, 6 zábran, 6 kuželů, tabule a 2 světla. Od kroku 6
+    // má síť i místa pro lopaty tří dělníků (v rozpočtu i ve chvíli, kdy je všichni drží v rukou).
     const expected =
       ['vykop', 'hlina', 'tabule'].reduce((sum, kind) => sum + roadworksPropTriangles(kind), 0) -
       TABULE.stitTrojuhelniku +
       6 * roadworksPropTriangles('zabrana') +
       6 * roadworksPropTriangles('kuzel') +
-      2 * roadworksPropTriangles('svetlo');
+      2 * roadworksPropTriangles('svetlo') +
+      3 * roadworksPropTriangles('lopata');
     assert.equal(view.stats.triangles, expected);
     assert.equal(view.stats.faces, 1);
     // Ve 110 m zjednodušená podoba (nízká předvolba už nekreslí ani s rezervou 5 m).
@@ -325,5 +327,55 @@ test('E146 – posunutý díl se kreslí podle tělesa, světlo jde se zábranou
   view.update(near, 'high', new Set([index]));
   assert.deepEqual(Array.from(position()), Array.from(rest));
   assert.ok(face.position.distanceTo(faceRest) < 1e-6);
+  view.dispose();
+});
+
+test('E146 – lopaty dělníků: v síti místa, bez lopaty stažené do bodu, zápis bez nového skládání', async (t) => {
+  const { world, layouts } = await setup(t);
+  const index = layouts.findIndex((layout) => layout.site.id === 'lochotin');
+  const view = new RoadworksView(new THREE.Scene(), world, layouts, { params: params(''), quality: 'high' });
+  const { x, z } = layouts[index].site;
+  const y = world.heightAt(x, z);
+  view.update({ x: x + 12, y: y + 1.7, z }, 'high');
+  const entry = view.active.find((e) => e.index === index);
+  const per = roadworksPropTriangles('lopata') * 3;
+  assert.equal(entry.shovelCount, 3 * per);
+  const position = view.mesh.geometry.getAttribute('position');
+  const vertex = (v) => [0, 1, 2].map((k) => position.array[v * 3 + k]);
+  // bez lopaty: všechny vrcholy v jednom bodě (střed místa), nic se nekreslí
+  for (let v = entry.shovelStart; v < entry.shovelStart + entry.shovelCount; v++)
+    assert.deepEqual(vertex(v), vertex(entry.shovelStart));
+  const rebuilds = view.stats.rebuilds;
+  const matrix = new THREE.Matrix4().makeTranslation(x + 1, y + 1.2, z);
+  view.setShovel(index, 1, matrix);
+  view.setShovel(index, 7, matrix); // neexistující dělník se ignoruje
+  assert.equal(view.update({ x: x + 12, y: y + 1.7, z }, 'high'), true);
+  assert.equal(view.stats.rebuilds, rebuilds, 'síť se znovu neskládá');
+  assert.equal(view.stats.shovelWrites, 1);
+  // rukojeť (počátek lopaty) v matici, list 1,456 m pod ní
+  const second = Array.from({ length: per }, (_, k) => vertex(entry.shovelStart + per + k));
+  const ys = second.map((p) => p[1]);
+  assert.ok(Math.max(...ys) <= y + 1.2 + 0.0141 && Math.min(...ys) >= y + 1.2 - 1.4561);
+  assert.ok(second.every((p) => Math.abs(p[0] - x - 1) < 0.2 && Math.abs(p[2] - z) < 0.2));
+  // stejná matice znovu nic nepřepíše; po přestavbě sítě lopata zůstane
+  view.setShovel(index, 1, matrix);
+  assert.equal(view.update({ x: x + 12, y: y + 1.7, z }, 'high'), false);
+  view.update({ x: x + 100, y: y + 1.7, z }, 'high');
+  view.update({ x: x + 12, y: y + 1.7, z }, 'high');
+  const again = view.active.find((e) => e.index === index);
+  assert.deepEqual(
+    Array.from({ length: per }, (_, k) =>
+      [0, 1, 2].map((c) => view.mesh.geometry.getAttribute('position').array[(again.shovelStart + per + k) * 3 + c]),
+    ),
+    second,
+  );
+  view.setShovel(index, 1, null);
+  view.update({ x: x + 12, y: y + 1.7, z }, 'high');
+  const pos = view.mesh.geometry.getAttribute('position').array;
+  for (let v = again.shovelStart + per; v < again.shovelStart + 2 * per; v++)
+    assert.deepEqual(
+      [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]],
+      [pos[again.shovelStart * 3], pos[again.shovelStart * 3 + 1], pos[again.shovelStart * 3 + 2]],
+    );
   view.dispose();
 });

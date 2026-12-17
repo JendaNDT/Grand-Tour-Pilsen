@@ -159,6 +159,8 @@ export function writePiece(world, item, buf, p, n, at, pose = null) {
   }
 }
 
+// Lopata se zapisuje vždy podle matice (writePiece s pose), vlastní poloha dílu se nepoužije.
+const SHOVEL_ITEM = Object.freeze({ x: 0, y: 0, z: 0, yaw: 0, conform: false });
 const poseMatrix = new THREE.Matrix4(),
   faceScale = new THREE.Vector3(),
   restPosition = new THREE.Vector3(),
@@ -247,8 +249,12 @@ export class RoadworksView {
     this.mesh.matrixAutoUpdate = false;
     scene.add(this.mesh);
     this.faces = layouts.map(() => null);
+    // Lopaty dělníků (E146, krok 6): na každém místě v dosahu jedno místo v síti na dělníka. Matice
+    // lopaty ve světě, nebo null (lopata není vidět: vrcholy se stáhnou do bodu).
+    this.shovels = layouts.map((layout) => layout.crew.map(() => null));
+    this.shovelsDirty = new Set();
     this.active = [];
-    this.stats = { sites: 0, triangles: 0, faces: 0, rebuilds: 0, refreshes: 0 };
+    this.stats = { sites: 0, triangles: 0, faces: 0, rebuilds: 0, refreshes: 0, shovelWrites: 0 };
     this.applyQuality(quality);
   }
 
@@ -278,13 +284,73 @@ export class RoadworksView {
     if (changed) this.rebuild();
     else if (moved?.size) changed = this.refresh(moved);
     moved?.clear();
+    if (changed) this.shovelsDirty.clear();
+    else changed = this.flushShovels();
     return changed;
   }
 
+  /**
+   * Lopata dělníka slot na místě index: matice ve světě (THREE.Matrix4, zkopíruje se), nebo null.
+   * Síť se přepíše až ve flushShovels().
+   */
+  setShovel(index, slot, matrix) {
+    const current = this.shovels[index]?.[slot];
+    if (current === undefined) return;
+    if (!matrix) {
+      if (current === null) return;
+      this.shovels[index][slot] = null;
+    } else if (current) {
+      if (current.equals(matrix)) return;
+      current.copy(matrix);
+    } else this.shovels[index][slot] = matrix.clone();
+    this.shovelsDirty.add(index);
+  }
+
+  /** Zapíše lopaty místa do sítě (bez lopaty stažené do středu místa, takže se nic nekreslí). */
+  writeShovels({ index, shovelStart }, p, n) {
+    const buf = roadworksPropBuffer('lopata', this.detail[index] === 'far'),
+      count = buf.p.length / 3;
+    const [cx, cy, cz] = this.centers[index];
+    this.shovels[index].forEach((matrix, slot) => {
+      const at = shovelStart + slot * count;
+      if (matrix) writePiece(this.world, SHOVEL_ITEM, buf, p, n, at, matrix);
+      else
+        for (let v = at; v < at + count; v++) {
+          p[v * 3] = cx;
+          p[v * 3 + 1] = cy;
+          p[v * 3 + 2] = cz;
+        }
+    });
+  }
+
+  /** Přepíše v síti lopaty míst, které se od minula změnily. Vrací true, když se síť změnila. */
+  flushShovels() {
+    if (!this.shovelsDirty.size) return false;
+    const geometry = this.mesh.geometry,
+      position = geometry.getAttribute('position'),
+      normal = geometry.getAttribute('normal');
+    let any = false;
+    for (const entry of this.active) {
+      if (!this.shovelsDirty.has(entry.index)) continue;
+      this.writeShovels(entry, position.array, normal.array);
+      const count = entry.shovelCount * 3;
+      position.addUpdateRange(entry.shovelStart * 3, count);
+      normal.addUpdateRange(entry.shovelStart * 3, count);
+      any = true;
+    }
+    this.shovelsDirty.clear();
+    if (!any) return false;
+    position.needsUpdate = normal.needsUpdate = true;
+    this.stats.shovelWrites++;
+    return true;
+  }
+
   /** Zapíše vrcholy místa do společné sítě od vrcholu `start`, posunuté díly podle jejich těles. */
-  writeSite({ index, geometry, start }, p, n) {
+  writeSite(entry, p, n) {
+    const { index, geometry, start } = entry;
     p.set(geometry.p, start * 3);
     n.set(geometry.n, start * 3);
+    if (entry.shovelCount) this.writeShovels(entry, p, n);
     const layout = this.layouts[index],
       placements = this.placements[index],
       far = this.detail[index] === 'far';
@@ -328,8 +394,17 @@ export class RoadworksView {
     for (let i = 0; i < this.layouts.length; i++)
       if (this.detail[i]) {
         const geometry = this.geometryFor(i, this.detail[i]);
-        this.active.push({ index: i, geometry, start: vertices });
-        vertices += geometry.g.length;
+        const shovel = roadworksPropBuffer('lopata', this.detail[i] === 'far');
+        const per = shovel.p.length / 3,
+          shovelCount = per * this.shovels[i].length;
+        this.active.push({
+          index: i,
+          geometry,
+          start: vertices,
+          shovelStart: vertices + geometry.g.length,
+          shovelCount,
+        });
+        vertices += geometry.g.length + shovelCount;
       }
     this.mesh.geometry.dispose();
     const geometry = new THREE.BufferGeometry();
@@ -342,6 +417,9 @@ export class RoadworksView {
         this.writeSite(entry, p, n);
         c.set(entry.geometry.c, entry.start * 3);
         g.set(entry.geometry.g, entry.start);
+        const shovel = roadworksPropBuffer('lopata', this.detail[entry.index] === 'far');
+        for (let at = entry.shovelStart; at < entry.shovelStart + entry.shovelCount; at += shovel.p.length / 3)
+          c.set(shovel.c, at * 3);
       }
       geometry.setAttribute('position', new THREE.BufferAttribute(p, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(n, 3));

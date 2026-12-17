@@ -25,7 +25,8 @@ export function renderGame(game) {
     if (game.postfx.sunBeams) game.postfx.sunBeams.enabled = game.sunBeamsEnabled;
     if (game.postfx.contactShadows) game.postfx.contactShadows.enabled = game.atmosphereFxEnabled;
   }
-  // Pracovní místa (E146): díly v dosahu kamery podle předvolby.
+  // Pracovní místa (E146): díly v dosahu kamery podle předvolby a lopaty dělníků na dohled.
+  game.peds?.crew?.placeShovels(game.roadworksView, game.camera);
   game.roadworksView?.update(cam, QUALITY.name, game.roadworksBodies?.changed);
   game.env.clouds?.render(game.camera);
   game.env.updateSkyLight();

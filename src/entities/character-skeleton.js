@@ -453,11 +453,11 @@ export const DIG_CYCLE = 3.2;
 
 /**
  * Klíčové pózy kopání (u = podíl cyklu, mezi nimi se úhly plynule prolínají) a opírání. Pánev: předklon
- * x, natočení yaw (k hromadě vlevo, tedy k +x) a náklon z; drep = pokrčení kyčlí a koleno = ohnutí
- * kolen (nohy pánev vyrovnají, aby chodidla zůstala na zemi); hrudnik a hlava jsou úhly kloubů;
- * rukojet = kam patří pravá dlaň [x, y, z] (souřadnice postavy); smer = násada [odklon od svislice
- * dopředu, natočení k +x] (rad); list = směr, kam hledí vydutá strana listu; zem = špička listu
- * má být na zemi (y = 0).
+ * x, natočení yaw (k hromadě vpravo, tedy k −x: kopáč stojí za výkopem čelem k vozovce a hromada leží
+ * vpravo od něj) a náklon z; drep = pokrčení kyčlí a koleno = ohnutí kolen (nohy pánev vyrovnají,
+ * aby chodidla zůstala na zemi); hrudnik a hlava jsou úhly kloubů; rukojet = kam patří pravá dlaň
+ * [x, y, z] (souřadnice postavy); smer = násada [odklon od svislice dopředu, natočení k +x] (rad);
+ * list = směr, kam hledí vydutá strana listu; zem = špička listu má být na zemi (y = 0).
  */
 export const DIG_KEYS = freeze([
   // 1. nápřah: list zvednutý nad místem zabodnutí
@@ -514,37 +514,37 @@ export const DIG_KEYS = freeze([
   // 4. zvednutí: lopata skoro vodorovně s hlínou
   {
     u: 0.5,
-    root: { x: 0.12, yaw: 0.15, z: 0 },
+    root: { x: 0.12, yaw: -0.15, z: 0 },
     drep: 0.25,
     koleno: 0.45,
-    hrudnik: [-0.05, 0.1, 0],
-    hlava: [0.05, 0.1, 0],
-    rukojet: [-0.02, 1.0, 0.22],
-    smer: [1.3, 0.3],
+    hrudnik: [-0.05, -0.1, 0],
+    hlava: [0.05, -0.1, 0],
+    rukojet: [0.02, 1.0, 0.22],
+    smer: [1.3, -0.3],
     list: [0, 1, 0],
   },
-  // 5. otočení trupu o 60° k hromadě a odhoz
+  // 5. otočení trupu o 60° k hromadě (vpravo, k −x) a odhoz
   {
     u: 0.7,
-    root: { x: 0.15, yaw: 0.6, z: 0 },
+    root: { x: 0.15, yaw: -0.6, z: 0 },
     drep: 0.15,
     koleno: 0.3,
-    hrudnik: [0.02, 0.43, 0],
-    hlava: [0.1, 0.25, 0],
-    rukojet: [0.12, 1.05, 0.18],
-    smer: [1.2, 1.15],
-    list: [0.6, 0.2, 0.3],
+    hrudnik: [0.02, -0.43, 0],
+    hlava: [0.1, -0.25, 0],
+    rukojet: [-0.12, 1.05, 0.18],
+    smer: [1.2, -1.15],
+    list: [-0.6, 0.2, 0.3],
   },
   // 6. návrat k místu zabodnutí
   {
     u: 0.86,
-    root: { x: 0.25, yaw: 0.2, z: 0 },
+    root: { x: 0.25, yaw: -0.2, z: 0 },
     drep: 0.12,
     koleno: 0.25,
-    hrudnik: [0.08, 0.12, 0],
-    hlava: [0.12, 0.05, 0],
-    rukojet: [0.04, 1.12, 0.26],
-    smer: [0.6, 0.35],
+    hrudnik: [0.08, -0.12, 0],
+    hlava: [0.12, -0.05, 0],
+    rukojet: [0.0, 1.12, 0.26],
+    smer: [0.6, -0.1],
     list: [0, 0.5, -1],
   },
 ]);

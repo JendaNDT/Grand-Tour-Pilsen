@@ -98,6 +98,16 @@ export function idleActivity(idle, seed, hasPhone) {
   return weights;
 }
 
+/**
+ * Činnost čekající postavy daná zvenku (E146, dělníci): s.cinnost = 'rozhled' nebo 'bok' s vahou
+ * s.cinnostVaha (0–1, bez ní 1). Vrací váhy jako idleActivity().
+ */
+export function chosenActivity(s) {
+  const weights = { telefon: 0, bok: 0, preslap: 0, rozhled: 0 };
+  if (s.cinnost in weights) weights[s.cinnost] = clamp(s.cinnostVaha ?? 1, 0, 1) || 0;
+  return weights;
+}
+
 /** Váha reakce v čase t (s) od jejího začátku: náběh za rise, drží do hold, odezní do end. */
 export function reactionWeight(t, rise, hold, end) {
   if (!(t >= 0) || t >= end) return 0;
@@ -248,6 +258,16 @@ function shovelPose(pose, s, tuning) {
   const frame = dig > 0 ? digFrame(kopani, s.digTime ?? s.time) : null;
   if (dig > 0) apply(frame, dig);
   if (lean > 0) apply(opirani, lean);
+  // leknutí z klaksonu je vidět i s lopatou v rukou (lopata jde s dlaněmi)
+  const flinch = reactionWeight(s.startleTime, 0.06, 0.16, STARTLE_KEEP) * Math.max(dig, lean);
+  if (flinch > 0) {
+    for (const side of [1, -1]) {
+      pose.joints['paze' + side][0] -= 0.2 * flinch;
+      pose.joints['predlokti' + side][0] -= 0.3 * flinch;
+    }
+    pose.joints.hlava[0] -= 0.12 * flinch;
+    pose.root.y -= 0.035 * flinch;
+  }
   pose.lopata = lean > dig ? { opirani: true, list: [...opirani.list] } : { opirani: false, list: frame.list };
 }
 
@@ -358,7 +378,7 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
   root.z += 0.025 * shift;
   add('hrudnik', 0, 0, -0.02 * shift);
   // činnost čekajícího chodce (E137) nahradí volné rozhlížení
-  const activity = extras && s.waiting ? idleActivity(s.idle, seed, s.phone) : null,
+  const activity = extras && s.waiting ? (s.cinnost ? chosenActivity(s) : idleActivity(s.idle, seed, s.phone)) : null,
     busy = activity ? Math.max(activity.telefon, activity.bok, activity.preslap, activity.rozhled) : 0;
   const look = ((s.idle ?? 0) > 2.5 ? smooth(2.5, 4, s.idle) : 0) * (1 - busy);
   add('hlava', 0.05 * drift(time * 0.4, seed + 5) * look * still, 0.5 * drift(time * 0.3, seed + 1) * look * still);
