@@ -10,7 +10,7 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 1. Místa | hotovo |
 | 2. Vybavení | hotovo |
 | 3. Vykreslení | hotovo |
-| 4. Fyzika a snímky pro autora (pak čekat) | fyzika hotová, snímky z Macu zbývají |
+| 4. Fyzika a snímky pro autora (pak čekat) | hotovo, čeká se na schválení autora |
 | 5.–10. | po schválení |
 
 ## Krok 1: místa
@@ -84,6 +84,11 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 - Testy `tests/physics-roadworks.test.js` (7) a nový test v `roadworks-view.test.js`. Naměřeno v Jolt:
   auto 1,3 t ve 30 km/h zpomalí o 0,10 km/h u kužele, 0,64 u zábrany, 0,25 u tabule; rozházené díly
   velkého místa se uklidní za 3,3 s.
+
+- Náhledy `docs/E146/nahledy-*.jpg` (8 × 1 280 × 720 px, 75–167 kB) z Macu autora (Apple M4, WebGPU,
+  sestavení 87320b0, vysoká předvolba, 10. 6. 2026): Lochotín, Klatovská a trať na Slovany ve dne,
+  Lochotín ve 22:00; vždy chodec (zezadu šikmo, aby byl vidět výkop) a auto (z vozovky před tabulí).
+  Hra bez chyb. Na Lochotíně je u kamery sloup lampy, místo u tratě na Slovany je na dlážděném pásu.
 
 ## Poslední testy
 
