@@ -3,6 +3,7 @@ import { recordFrameAllocations } from './frame-allocations.mjs';
 import { CABIN_SERVICES, PILOT_TRIP } from '../src/game/tram-cabin.js';
 import { frameBudgets } from '../src/game/frame-budget.js';
 import { crowdPolice } from '../src/game/police-patrols.js';
+import { ROADWORKS_SITES, roadworksLayout } from '../src/game/roadworks-sites.js';
 import { chromium } from '@playwright/test';
 import { webgpuFlags } from '../tests/e2e/browser-flags.js';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -31,6 +32,14 @@ const crowd = args.includes('--dav');
 // --profese (s --dav, E145): v davu stojí čtyři policisté místo chodců ve stejných vzdálenostech
 // (crowdPolice). S ?profese=0 nebo bez modelu profesí zůstane dav E144, výsledek to uvede (police: 0).
 const professionCrowd = args.includes('--profese');
+// --prace (E146): hrdina pěšky u největšího místa se třemi dělníky, kamera za ním hledí na místo. Dělníci
+// přijdou dřív, než se hrdina přiblíží (vznikají mimo záběr). S ?prace=0 stejné místo a čas bez míst.
+const roadworks = args.includes('--prace');
+const ROADWORKS_SITE = (() => {
+  const big = ROADWORKS_SITES.map((site) => roadworksLayout(site, null)).filter((l) => l.crew.length === 3);
+  const { site, frame } = big.reduce((a, b) => (b.pieces.length > a.pieces.length ? b : a));
+  return { id: site.id, x: site.x, z: site.z, ...frame };
+})();
 // stejný počet jako QUALITY.peds v src/game/graphics-quality.js
 const CROWD = { ultra: 32, high: 32, medium: 20, low: 10 };
 const cameraCases = {
@@ -43,9 +52,10 @@ if (cameraScenario !== undefined && !Object.hasOwn(cameraCases, cameraScenario))
   throw new Error('Zadej --camera=foot-behind, foot-overhead, car-behind nebo car-overhead.');
 if (crowd && cameraScenario !== 'foot-behind') throw new Error('Dav měř s --camera=foot-behind.');
 if (professionCrowd && !crowd) throw new Error('Policisty v davu měř s --dav.');
+if (roadworks && (cameraScenario || crowd)) throw new Error('Pracovní místo měř samostatně.');
 if (cameraScenario && (pizza || pool || cabin || rush || release || centerFlight || args.includes('--pilot')))
   throw new Error('Pohled kamery měř samostatně.');
-const work = Boolean(cameraScenario) || pizza || pool || cabin || rush || args.includes('--work');
+const work = Boolean(cameraScenario) || roadworks || pizza || pool || cabin || rush || args.includes('--work');
 const pilot = !cabin && !rush && (release || centerFlight || args.includes('--pilot'));
 if (allocations && !work) throw Error('Sledování paměti zapni u pracovního scénáře.');
 if (cabin && (rush || release)) throw new Error('Jízdu v MHD měř samostatně.');
@@ -71,25 +81,27 @@ const browser = await chromium.launch({
 const report = { browser: browser.version(), viewport: '1920 × 1080', pilot, centerFlight, coldStartMs: [] };
 const scenarios = cameraScenario
   ? [cameraCases[cameraScenario]]
-  : pizza
-    ? [{ name: 'pizza', mode: 'pizza', site: 'Prokopova' }]
-    : pool
-      ? [{ name: 'pool', mode: 'pool', site: 'U Papírny' }]
-      : cabin
-        ? [{ name: service.type, mode: 'cabin' }]
-        : rush
-          ? [{ name: 'rush', mode: 'traffic', site: 'Klatovská třída' }]
-          : release
-            ? [
-                { name: 'car', mode: 'car', site: 'Plzeň' },
-                { name: 'heli', mode: 'heli', site: 'Dobřív' },
-                { name: 'carEast', mode: 'car', site: 'Hrádek' },
-                { name: 'heliCenter', mode: 'heli', site: 'Plzeň' },
-              ]
-            : [
-                { name: 'car', mode: 'car' },
-                { name: 'heli', mode: 'heli', site: centerFlight ? 'Plzeň' : undefined },
-              ];
+  : roadworks
+    ? [{ name: 'prace', mode: 'roadworks', site: ROADWORKS_SITE.id }]
+    : pizza
+      ? [{ name: 'pizza', mode: 'pizza', site: 'Prokopova' }]
+      : pool
+        ? [{ name: 'pool', mode: 'pool', site: 'U Papírny' }]
+        : cabin
+          ? [{ name: service.type, mode: 'cabin' }]
+          : rush
+            ? [{ name: 'rush', mode: 'traffic', site: 'Klatovská třída' }]
+            : release
+              ? [
+                  { name: 'car', mode: 'car', site: 'Plzeň' },
+                  { name: 'heli', mode: 'heli', site: 'Dobřív' },
+                  { name: 'carEast', mode: 'car', site: 'Hrádek' },
+                  { name: 'heliCenter', mode: 'heli', site: 'Plzeň' },
+                ]
+              : [
+                  { name: 'car', mode: 'car' },
+                  { name: 'heli', mode: 'heli', site: centerFlight ? 'Plzeň' : undefined },
+                ];
 if (cabin) report.trip = cabinTrip;
 if (release || work) report.quality = url.searchParams.get('quality') ?? 'high';
 if (work) {
@@ -132,10 +144,57 @@ try {
       await page.getByRole('button', { name: 'Hrát', exact: true }).click();
       const allocationSample = allocations ? await recordFrameAllocations(page) : null;
       report[name] = await page.evaluate(
-        async ({ mode, pilot, site, work, pilotTrip, eightBall, opponent, cameraView, crowd, count, police }) => {
+        async ({
+          mode,
+          pilot,
+          site,
+          work,
+          pilotTrip,
+          eightBall,
+          opponent,
+          cameraView,
+          crowd,
+          count,
+          police,
+          place,
+        }) => {
           const game = window.__game,
             world = game.world;
-          if (mode === 'pizza') {
+          // Nejdelší krok těles a vykreslení pracovních míst (vznik těles a stavba sítě při přiblížení).
+          const roadworksTimes = { bodiesMs: 0, viewMs: 0 };
+          for (const [key, target, method] of [
+            ['bodiesMs', game.roadworksBodies, 'step'],
+            ['viewMs', game.roadworksView, 'update'],
+          ]) {
+            if (!target) continue;
+            const original = target[method].bind(target);
+            target[method] = (...callArgs) => {
+              const start = performance.now();
+              const result = original(...callArgs);
+              roadworksTimes[key] = Math.max(roadworksTimes[key], performance.now() - start);
+              return result;
+            };
+          }
+          let crewAt = null;
+          if (mode === 'roadworks') {
+            window.__freeze(true);
+            await game.professions.ready;
+            const { x, z, ox, oz, tx, tz } = place;
+            // Dělníci vzniknou mimo záběr: hrdina 60 m za místem hledí od něj. Stejně dlouho i s ?prace=0.
+            game.player.place(x + ox * 60, z + oz * 60);
+            game.player.yaw = game.camYaw = Math.atan2(ox, oz);
+            for (let i = 0; i < 75 * 60; i++) {
+              game.update(1 / 60);
+              if (crewAt === null && game.peds.crew?.crews.size) crewAt = i / 60;
+              // pózy s lopatou se po načtení profesí počítají v dalších úlohách
+              if (i % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+            if (game.roadworksLayouts.length && crewAt === null)
+              throw new Error('U místa ' + site + ' nejsou dělníci.');
+            // Hrdina stojí 12 m od místa podél silnice za výkopem, kamera za ním hledí na místo.
+            game.player.place(x + tx * 12 + ox * 2, z + tz * 12 + oz * 2);
+            game.player.yaw = game.camYaw = Math.atan2(-tx, -tz);
+          } else if (mode === 'pizza') {
             window.__freeze(true);
             const error = game.jobs.start('pizza');
             if (error) throw new Error(error);
@@ -278,7 +337,7 @@ try {
           const pedal = game.driver ? 0.38 : 0.27;
           window.__setInput(
             0,
-            mode === 'traffic' || mode === 'cabin' || mode === 'pool' || crowd
+            mode === 'traffic' || mode === 'cabin' || mode === 'pool' || mode === 'roadworks' || crowd
               ? 0
               : mode === 'car'
                 ? pilot
@@ -396,6 +455,17 @@ try {
                 geometryBytes: game.characterLod.geometryBytes(),
               },
             }),
+            ...(mode === 'roadworks' && {
+              roadworks: game.roadworksLayouts.length > 0,
+              crewAfterS: crewAt,
+              workers: game.peds.peds.filter((p) => p.worker).length,
+              workersVisible: game.peds.peds.filter((p) => p.worker && p.mesh.visible).length,
+              peds: game.peds.peds.length,
+              view: game.roadworksView && { ...game.roadworksView.stats, shadows: game.roadworksView.mesh.castShadow },
+              bodies: game.roadworksBodies?.bodies.size ?? 0,
+              longestBodiesStepMs: +roadworksTimes.bodiesMs.toFixed(2),
+              longestViewUpdateMs: +roadworksTimes.viewMs.toFixed(2),
+            }),
             ...(physicsTimes.length > 0 && {
               physicsSteps: physicsTimes.length,
               physicsP95Ms: physicsTimes[Math.ceil(physicsTimes.length * 0.95) - 1],
@@ -416,6 +486,7 @@ try {
           crowd,
           count: CROWD[report.quality ?? 'high'] ?? 32,
           police: professionCrowd ? crowdPolice(CROWD[report.quality ?? 'high'] ?? 32) : [],
+          place: ROADWORKS_SITE,
         },
       );
       if (allocationSample) report[name].memory = await allocationSample();
@@ -436,23 +507,25 @@ try {
             : 'data-raw/e60/jizda.json';
     const output =
       args.find((arg) => arg.startsWith('--output='))?.slice('--output='.length) ??
-      (crowd
-        ? `data-raw/${professionCrowd ? 'e145' : 'e144'}/dav-${report.quality}.json`
-        : cameraScenario
-          ? `data-raw/e115/${cameraScenario}.json`
-          : pizza
-            ? 'data-raw/e68/vykon.json'
-            : opponent
-              ? 'data-raw/e65/vykon.json'
-              : eightBall
-                ? 'data-raw/e64/vykon.json'
-                : pool
-                  ? 'data-raw/e63/vykon.json'
-                  : cabin
-                    ? cabinOutput
-                    : rush
-                      ? 'data-raw/e20/vykon-spicka.json'
-                      : 'data-raw/e13/measure-work.json');
+      (roadworks
+        ? `data-raw/e146/prace-${report.quality}${url.searchParams.get('prace') === '0' ? '-vypnuto' : ''}.json`
+        : crowd
+          ? `data-raw/${professionCrowd ? 'e145' : 'e144'}/dav-${report.quality}.json`
+          : cameraScenario
+            ? `data-raw/e115/${cameraScenario}.json`
+            : pizza
+              ? 'data-raw/e68/vykon.json'
+              : opponent
+                ? 'data-raw/e65/vykon.json'
+                : eightBall
+                  ? 'data-raw/e64/vykon.json'
+                  : pool
+                    ? 'data-raw/e63/vykon.json'
+                    : cabin
+                      ? cabinOutput
+                      : rush
+                        ? 'data-raw/e20/vykon-spicka.json'
+                        : 'data-raw/e13/measure-work.json');
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, json);
   }

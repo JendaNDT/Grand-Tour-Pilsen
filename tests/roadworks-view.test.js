@@ -207,8 +207,12 @@ test('E146 – předvolba za běhu přepne stíny i světla a síť se staví je
   assert.equal(view.stats.rebuilds, 1);
   view.update(camera, 'medium');
   assert.equal(view.mesh.castShadow, false);
+  assert.equal(view.lights, true);
+  view.update(camera, 'low');
+  assert.deepEqual([view.mesh.castShadow, view.lights], [false, false]);
   view.update(camera, 'ultra');
   assert.equal(view.mesh.castShadow, true);
+  assert.equal(view.lights, true);
   // Síť obsahuje atribut záře pro výstražná světla.
   assert.ok(view.mesh.geometry.getAttribute('roadworksGlow'));
   assert.ok(view.mesh.geometry.boundingSphere.radius > 0);

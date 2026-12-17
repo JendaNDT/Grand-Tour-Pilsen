@@ -15,7 +15,8 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 6. Dělníci | hotovo |
 | 7. Přepínače a náhrady | hotovo |
 | 8. Zkoušky v prohlížeči | hotovo |
-| 9.–10. | zbývá |
+| 9. Rozpočty a měření | připraveno, čeká na Mac |
+| 10. Uzavření | zbývá |
 
 ## Kroky 1–3 (podrobnosti v historii commitů a v protokolu)
 
@@ -29,25 +30,10 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 
 ## Krok 4: fyzika
 
-- `src/physics/roadworks-bodies.js` (`RoadworksBodies`): kužel 3 kg, zábrana 20 kg, tabule 8 kg jako
-  tělesa Jolt ve vrstvě trosek, vznikají při načtení dlaždice (`TileColliders`) a spí do nárazu. Každý
-  druh má jeden sdílený obal (kužel se zúžením, zábrana jako uzavírka, tabule s opěrou). Na místě je
-  nejvýš 13 těles (velké místo u silnice), u kolejí 8. Do rozpočtu trosek se nepočítají.
-- Posunutý díl: stav `moved`, poloha v evidenci, překážky pro chodce jdou s ním, ve 4:00 další den
-  se vrátí (`game.syncClock`). Výkop a hlína mají jen pevné překážky (výkop 3 kruhy, hlína 2), aby
-  hráč pěšky do výkopu nevešel; zezadu je místo otevřené pro dělníky.
-- Zvuk: kužel má materiál `plast`, bez jisker, nahrávka „dil“ (lehký dopad dílu) a nepočítá se jako
-  poškození majetku (bez hledanosti). Zábrana a tabule jako uzavírka: jiskry, kovový náraz, hledanost.
-- Vykreslení sleduje tělesa (`RoadworksView.update(..., moved)`): přepíše jen vrcholy míst s pohnutými
-  díly, světlo jde se svou zábranou, štít A15 s tabulí.
-- Testy `tests/physics-roadworks.test.js` (7) a nový test v `roadworks-view.test.js`. Naměřeno v Jolt:
-  auto 1,3 t ve 30 km/h zpomalí o 0,10 km/h u kužele, 0,64 u zábrany, 0,25 u tabule; rozházené díly
-  velkého místa se uklidní za 3,3 s.
-
-- Náhledy `docs/E146/nahledy-*.jpg` (8 × 1 280 × 720 px, 75–167 kB) z Macu autora (Apple M4, WebGPU,
-  sestavení 87320b0, vysoká předvolba, 10. 6. 2026): Lochotín, Klatovská a trať na Slovany ve dne,
-  Lochotín ve 22:00; vždy chodec (zezadu šikmo, aby byl vidět výkop) a auto (z vozovky před tabulí).
-  Hra bez chyb. Na Lochotíně je u kamery sloup lampy, místo u tratě na Slovany je na dlážděném pásu.
+- `src/physics/roadworks-bodies.js`: kužel 3 kg, zábrana 20 kg, tabule 8 kg (Jolt, vrstva trosek, vznik
+  s dlaždicí), stav `moved` s překážkami, návrat ve 4:00. Výkop a hlína jen pevné překážky. Kužel bez
+  jisker a hledanosti. Zpomalení 30 km/h: kužel 0,10, zábrana 0,64, tabule 0,25 km/h; uklidnění 3,3 s.
+- Náhledy `docs/E146/nahledy-*.jpg` (8 snímků, Mac, sestavení 87320b0) autor schválil.
 
 ## Krok 5: pózy s lopatou
 
@@ -119,7 +105,18 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
   proto běží na Macu autora (Apple M4, sestavení 79b9622 s opravenou zkouškou): **5 z 5 za 3,5 min.**
   První běh 3 ze 4: lopatu do sítě zapisuje až vykreslení, které zkouška nevolá; kontrola teď čte pózu.
 
+## Krok 9: rozpočty a měření
+
+- `tools/measure_map.mjs --prace`: hrdina 60 m za Lochotínem (největší místo se 3 dělníky) hledí od
+  místa 75 s herního času, pak stojí 12 m od místa a kamera hledí na místo; 10 s měření. Uvádí dělníky,
+  statistiku sítě a nejdelší krok těles a vykreslení míst. Výstup `data-raw/e146/prace-<předvolba>.json`,
+  s `?prace=0` `…-vypnuto.json`.
+- `RoadworksView.lights` (svítí výstražná světla?) a nová zkouška telefonu v nízké předvolbě
+  v `roadworks.spec.js`: dva dělníci u malého místa, bez světel a stínů, bez chyb v konzoli.
+
 ## Poslední testy
+
+- Krok 9: `npm test` 1 134/1 134, `lint`, `format:check`, `build` bez chyb.
 
 - Krok 8: `roadworks.spec.js` na Macu 5/5; `lint` a `format:check` bez chyb.
 

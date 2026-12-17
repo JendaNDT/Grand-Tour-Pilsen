@@ -40,39 +40,45 @@ async function start(page, query) {
   });
 }
 
-/** Hráč 60 m od místa na Lochotíně na straně od vozovky, kamera hledí od místa; běh hry po sekundách. */
-async function crewRun(page, seconds) {
-  return page.evaluate(async (seconds) => {
-    const g = window.__game;
-    const professions = await g.professions.ready;
-    const layout = g.roadworksLayouts.find((l) => l.site.id === 'lochotin');
-    const { ox, oz } = layout.frame;
-    g.player.place(layout.site.x + ox * 60, layout.site.z + oz * 60);
-    g.player.yaw = Math.atan2(ox, oz);
-    g.camYaw = g.player.yaw;
-    const log = { professions, first: null, max: 0, crews: 0, end: null };
-    for (let k = 0; k < seconds * 60; k++) {
-      g.update(1 / 60);
-      // pózy s lopatou se po načtení profesí počítají po kouscích v dalších úlohách
-      if (k % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * Hráč 60 m od místa (výchozí Lochotín, 'male' = první místo pro dva) na straně od vozovky, kamera hledí
+ * od místa; běh hry po sekundách.
+ */
+async function crewRun(page, seconds, site = 'lochotin') {
+  return page.evaluate(
+    async ([seconds, site]) => {
+      const g = window.__game;
+      const professions = await g.professions.ready;
+      const layout = g.roadworksLayouts.find((l) => (site === 'male' ? l.crew.length === 2 : l.site.id === site));
+      const { ox, oz } = layout.frame;
+      g.player.place(layout.site.x + ox * 60, layout.site.z + oz * 60);
+      g.player.yaw = Math.atan2(ox, oz);
+      g.camYaw = g.player.yaw;
+      const log = { professions, site: layout.site.id, first: null, max: 0, crews: 0, end: null };
+      for (let k = 0; k < seconds * 60; k++) {
+        g.update(1 / 60);
+        // pózy s lopatou se po načtení profesí počítají po kouscích v dalších úlohách
+        if (k % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+        const workers = g.peds.peds.filter((p) => p.worker);
+        log.max = Math.max(log.max, workers.length);
+        log.crews = Math.max(log.crews, g.peds.crew?.crews.size ?? 0);
+        if (workers.length && log.first === null) log.first = k / 60;
+      }
       const workers = g.peds.peds.filter((p) => p.worker);
-      log.max = Math.max(log.max, workers.length);
-      log.crews = Math.max(log.crews, g.peds.crew?.crews.size ?? 0);
-      if (workers.length && log.first === null) log.first = k / 60;
-    }
-    const workers = g.peds.peds.filter((p) => p.worker);
-    log.end = {
-      hour: g.clock.hour,
-      workers: workers.length,
-      atLochotin: workers.filter((p) => p.worker.layout === layout).length,
-      digging: workers.filter((p) => p.digW > 0.5).length,
-      leaning: workers.filter((p) => p.leanW > 0.5).length,
-      // lopatu v ruce má póza (do sítě místa ji zapíše až vykreslení, které zkouška nevolá)
-      holding: workers.filter((p) => p.lastPose?.lopata).length,
-      roles: [...new Set(workers.map((p) => p.mesh.userData.geo.role))],
-    };
-    return log;
-  }, seconds);
+      log.end = {
+        hour: g.clock.hour,
+        workers: workers.length,
+        atSite: workers.filter((p) => p.worker.layout === layout).length,
+        digging: workers.filter((p) => p.digW > 0.5).length,
+        leaning: workers.filter((p) => p.leanW > 0.5).length,
+        // lopatu v ruce má póza (do sítě místa ji zapíše až vykreslení, které zkouška nevolá)
+        holding: workers.filter((p) => p.lastPose?.lopata).length,
+        roles: [...new Set(workers.map((p) => p.mesh.userData.geo.role))],
+      };
+      return log;
+    },
+    [seconds, site],
+  );
 }
 
 test('E146 – dělníci pracují ve všední den v 9:00', async ({ page }) => {
@@ -81,7 +87,7 @@ test('E146 – dělníci pracují ve všední den v 9:00', async ({ page }) => {
   const weekday = await crewRun(page, 90);
   expect(weekday.professions, 'model profesí se načetl').toBe(true);
   expect(weekday.first, JSON.stringify(weekday)).not.toBeNull();
-  expect(weekday.end).toMatchObject({ atLochotin: 3, digging: 1, roles: ['delnik'] });
+  expect(weekday.end).toMatchObject({ atSite: 3, digging: 1, roles: ['delnik'] });
   expect(weekday.end.leaning).toBeLessThanOrEqual(1);
   expect(weekday.end.holding).toBeGreaterThanOrEqual(1);
   expect(weekday.max).toBeLessThanOrEqual(6);
@@ -93,6 +99,46 @@ test('E146 – v sobotu v 9:00 dělníci nejsou', async ({ page }) => {
   const saturday = await crewRun(page, 60);
   expect(saturday.professions).toBe(true);
   expect(saturday).toMatchObject({ first: null, max: 0, crews: 0 });
+});
+
+test.describe('telefon', () => {
+  test.use({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+
+  test('E146 – telefon v nízké předvolbě: dva dělníci u malého místa, bez světel a stínů, bez chyb', async ({
+    page,
+  }) => {
+    test.setTimeout(testTimeout(180_000));
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    await start(page, `quality=low&date=${WEDNESDAY}&hour=9`);
+    const crew = await crewRun(page, 90, 'male');
+    // kamera k místu: vykreslí se vybavení i dělníci
+    const view = await page.evaluate((site) => {
+      const g = window.__game;
+      const layout = g.roadworksLayouts.find((l) => l.site.id === site);
+      const { x, z } = layout.site;
+      const { tx, tz, ox, oz } = layout.frame;
+      g.player.place(x + tx * 12 + ox * 2, z + tz * 12 + oz * 2);
+      g.player.yaw = g.camYaw = Math.atan2(-tx, -tz);
+      window.__step(1 / 60, 60);
+      const rv = g.roadworksView;
+      return {
+        lights: rv.lights,
+        shadows: rv.mesh.castShadow,
+        sites: rv.stats.sites,
+        visible: rv.mesh.visible,
+        workers: g.peds.peds.filter((p) => p.worker && p.mesh.visible).length,
+      };
+    }, crew.site);
+    expect(crew.professions).toBe(true);
+    expect(crew.end, JSON.stringify(crew)).toMatchObject({ atSite: 2, digging: 1 });
+    expect(crew.max).toBeLessThanOrEqual(2);
+    expect(view).toMatchObject({ lights: false, shadows: false, visible: true });
+    expect(view.sites).toBeGreaterThanOrEqual(1);
+    expect(view.workers).toBe(2);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('E146 – kužel rozhozený autem zůstane do 4:00 dalšího dne, pak se vrátí', async ({ page }) => {

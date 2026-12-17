@@ -261,7 +261,8 @@ export class RoadworksView {
   applyQuality(name) {
     this.quality = name;
     this.mesh.castShadow = roadworksShadows(name);
-    lightsOn.value = roadworksLightsOn(name, this.params) ? 1 : 0;
+    this.lights = roadworksLightsOn(name, this.params);
+    lightsOn.value = this.lights ? 1 : 0;
   }
 
   /**
