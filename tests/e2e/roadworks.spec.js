@@ -67,24 +67,28 @@ async function crewRun(page, seconds) {
       atLochotin: workers.filter((p) => p.worker.layout === layout).length,
       digging: workers.filter((p) => p.digW > 0.5).length,
       leaning: workers.filter((p) => p.leanW > 0.5).length,
-      shovels: workers.filter((p) => p.shovel.state === 'ruka').length,
+      // lopatu v ruce má póza (do sítě místa ji zapíše až vykreslení, které zkouška nevolá)
+      holding: workers.filter((p) => p.lastPose?.lopata).length,
       roles: [...new Set(workers.map((p) => p.mesh.userData.geo.role))],
     };
     return log;
   }, seconds);
 }
 
-test('E146 – dělníci pracují ve všední den v 9:00, v sobotu nejsou', async ({ page }) => {
-  test.setTimeout(testTimeout(240_000));
+test('E146 – dělníci pracují ve všední den v 9:00', async ({ page }) => {
+  test.setTimeout(testTimeout(180_000));
   await start(page, `quality=high&date=${WEDNESDAY}&hour=9`);
   const weekday = await crewRun(page, 90);
   expect(weekday.professions, 'model profesí se načetl').toBe(true);
   expect(weekday.first, JSON.stringify(weekday)).not.toBeNull();
   expect(weekday.end).toMatchObject({ atLochotin: 3, digging: 1, roles: ['delnik'] });
   expect(weekday.end.leaning).toBeLessThanOrEqual(1);
-  expect(weekday.end.shovels).toBeGreaterThanOrEqual(1);
+  expect(weekday.end.holding).toBeGreaterThanOrEqual(1);
   expect(weekday.max).toBeLessThanOrEqual(6);
+});
 
+test('E146 – v sobotu v 9:00 dělníci nejsou', async ({ page }) => {
+  test.setTimeout(testTimeout(150_000));
   await start(page, `quality=high&date=${SATURDAY}&hour=9`);
   const saturday = await crewRun(page, 60);
   expect(saturday.professions).toBe(true);

@@ -14,7 +14,7 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 5. Pózy s lopatou | hotovo |
 | 6. Dělníci | hotovo |
 | 7. Přepínače a náhrady | hotovo |
-| 8. Zkoušky v prohlížeči | napsáno, čeká na běh na Macu |
+| 8. Zkoušky v prohlížeči | hotovo |
 | 9.–10. | zbývá |
 
 ## Kroky 1–3 (podrobnosti v historii commitů a v protokolu)
@@ -110,14 +110,18 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 
 ## Krok 8: zkoušky v prohlížeči
 
-- `tests/e2e/roadworks.spec.js` (4): dělníci na Lochotíně ve středu v 9:00 (celá skupina, jeden kope,
-  nejvýš jeden se opírá) a v sobotu žádní; kužel rozhozený autem zůstane do 3:59 dalšího dne a ve 4:00
+- `tests/e2e/roadworks.spec.js` (5): dělníci na Lochotíně ve středu v 9:00 (celá skupina, jeden kope,
+  nejvýš jeden se opírá, lopatu drží) a v sobotu žádní (samostatná zkouška, jinak menu po uložené hře
+  nabízí „Pokračovat“); kužel rozhozený autem zůstane do 3:59 dalšího dne a ve 4:00
   je zpět; chodec projde po chodníku kolem místa bez vstupu do překážek vybavení; hráč pěšky nevejde
   do výkopu ani za zábrany ze čtyř stran.
 - Cloudové Chromium hru nespustí („A valid external Instance reference no longer exists“), zkoušky
-  proto běží na Macu autora.
+  proto běží na Macu autora (Apple M4, sestavení 79b9622 s opravenou zkouškou): **5 z 5 za 3,5 min.**
+  První běh 3 ze 4: lopatu do sítě zapisuje až vykreslení, které zkouška nevolá; kontrola teď čte pózu.
 
 ## Poslední testy
+
+- Krok 8: `roadworks.spec.js` na Macu 5/5; `lint` a `format:check` bez chyb.
 
 - Krok 7: `node --test tests/roadworks-switches.test.js` 5/5. `npm test` 1 134/1 134, `lint`,
   `format:check` a `build` bez chyb.
