@@ -13,7 +13,8 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
 | 4. Fyzika a snímky pro autora (pak čekat) | hotovo, schváleno |
 | 5. Pózy s lopatou | hotovo |
 | 6. Dělníci | hotovo |
-| 7.–10. | zbývá |
+| 7. Přepínače a náhrady | hotovo |
+| 8.–10. | zbývá |
 
 ## Kroky 1–3 (podrobnosti v historii commitů a v protokolu)
 
@@ -92,7 +93,24 @@ Zadání: [E146](E146.md). Větev: `claude/stoic-carson-cveem2` (od sloučení E
   97f3291, vysoká předvolba, středa 10:00, Lochotín, činnosti nastavené skriptem). Bez chyb v konzoli,
   pózy s lopatou už byly spočítané po načtení profesí. Ruce při opírání jsou skoro u brady.
 
+## Krok 7: přepínače a náhrady
+
+- Přepínače vznikly už v krocích 1–6 (`roadworksMode`, `?svetla-prace=0`, dělníci jen s profesemi).
+  Zapnutí míst při startu je teď v `src/game/roadworks-setup.js` (`initRoadworks`), aby šlo ověřit
+  v Node; start hry ho volá po tělesech lamp a dopravního vybavení (dřív se síť vybavení přidávala do
+  scény před nimi, tělesa vznikala na stejném místě jako teď).
+- Testy `tests/roadworks-switches.test.js` (5): `?prace=0` nepřidá do scény nic, žádnou díru v trávě,
+  překážku chodců ani těleso; výchozí hra, `?profese=0` i `?prace=vzdy` mají vybavení všech 12 míst;
+  s `?prace=0` chodí chodci a policisté po minutě u Lochotína na stejných místech jako ve hře bez
+  pracovních míst (stejné semínko); chyba stažení profesí skončí bez chyby v konzoli a bez dělníků;
+  pracovní místa nic neukládají a uložení ve tvaru E145 se načte.
+- Stejná volání a trojúhelníky s `?prace=0` jako E145 ověří v prohlížeči kroky 8 a 9 (`budget.spec.js`,
+  otisk simulace).
+
 ## Poslední testy
+
+- Krok 7: `node --test tests/roadworks-switches.test.js` 5/5. `npm test` 1 134/1 134, `lint`,
+  `format:check` a `build` bez chyb.
 
 - Krok 6: `npm test` 1 129/1 129 (jednou neprošel známý časový test `character-lod`, samostatně
   i v dalším běhu prošel), `lint`, `format:check` a `build` bez chyb.

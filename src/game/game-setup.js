@@ -17,7 +17,6 @@ import { Falls } from './falls.js';
 import { TransitBodies } from '../physics/transit-bodies.js';
 import { TrafficBodies } from '../physics/traffic-bodies.js';
 import { TileColliders } from '../physics/colliders.js';
-import { RoadworksBodies, roadworksFixtures } from '../physics/roadworks-bodies.js';
 import { CollisionView } from '../physics/debug.js';
 import * as THREE from 'three/webgpu';
 import { QUALITY, RC, DEBUG, PARAMS, QUALITY_OVERRIDE, SAVED_GRAPHICS, DRIVABLE_MAX } from '../config.js';
@@ -59,8 +58,7 @@ import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
 import { clamp } from '../util/math.js';
 import { ArrestScene } from './arrest-scene.js';
-import { ROADWORKS_SITES, roadworksLayout, roadworksMode } from './roadworks-sites.js';
-import { RoadworksView, roadworksGrassHoles } from '../world/roadworks-view.js';
+import { initRoadworks } from './roadworks-setup.js';
 
 const _road = {};
 
@@ -158,24 +156,10 @@ export function initWorld(game, data, renderer, physics) {
     data.orthophotoSources,
     data.soundPlaces,
   );
-  // Pracovní místa (E146): rozložení všech míst, místa bez trávy a vykreslení vybavení. ?prace=0 je vypne.
-  game.roadworksMode = roadworksMode((name) => PARAMS.get(name));
-  game.roadworksLayouts =
-    game.roadworksMode === 'vypnuto' ? [] : ROADWORKS_SITES.map((site) => roadworksLayout(site, game.world));
-  if (game.roadworksLayouts.length) {
-    game.world.grassHoles = roadworksGrassHoles(game.roadworksLayouts);
-    game.roadworksView = new RoadworksView(game.scene, game.world, game.roadworksLayouts, {
-      params: PARAMS,
-      quality: QUALITY.name,
-    });
-  } else game.roadworksView = null;
   game.lampBodies = new LampBodies(physics, game.world.breakables, game.scene);
   game.trafficFurniture = new TrafficFurnitureBodies(physics, game.world, game.scene);
-  // Kužely, zábrany a tabule pracovních míst jsou tělesa jako dočasné uzavírky (E146).
-  if (game.roadworksView) {
-    const { fixtures, obstacles } = roadworksFixtures(game.world, game.roadworksLayouts, game.roadworksView.placements);
-    game.roadworksBodies = new RoadworksBodies(physics, game.world, fixtures, obstacles);
-  } else game.roadworksBodies = null;
+  // Pracovní místa (E146): rozložení, vybavení, díry v trávě a tělesa. ?prace=0 je vypne.
+  initRoadworks(game, physics, PARAMS, QUALITY.name);
   game.colliders = new TileColliders(
     physics,
     game.world,
