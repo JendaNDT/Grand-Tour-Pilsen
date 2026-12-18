@@ -272,6 +272,44 @@ function shovelPose(pose, s, tuning) {
 }
 
 /**
+ * Doručování pošty (E147, pošťák): fáze t (0–1) doručování dá váhy dvou póz ruky. Do brašny sáhne
+ * v první pětině, chvíli v ní hledá, pak ruku natáhne s dopisem, podrží a vrátí. Každá dvojice čísel
+ * je náběh a odeznění (začátek, plná váha, konec plné váhy, konec).
+ */
+export const DELIVERY_STEPS = Object.freeze({ brasna: [0, 0.2, 0.38, 0.5], podani: [0.38, 0.56, 0.8, 1] });
+
+/** Váhy póz doručování { brasna, podani } (0–1) ve fázi t. */
+export function deliveryWeights(t) {
+  const weight = ([a, b, c, d]) => (!(t > a && t < d) ? 0 : t < b ? smooth(a, b, t) : t <= c ? 1 : 1 - smooth(c, d, t));
+  return { brasna: weight(DELIVERY_STEPS.brasna), podani: weight(DELIVERY_STEPS.podani) };
+}
+
+/**
+ * Póza doručování (E147): s.dorucovani = { fit, t, w } – fit = úhly paže z deliveryFit()
+ * (character-skeleton.js), t = fáze 0–1, w = váha celé pózy (plynulý náběh a konec po přerušení).
+ * Paže strany fit.strana sáhne do brašny a pak podá dopis skoro nataženou rukou; mezi tím ji odkloní
+ * od boku, aby ruka neprošla stehnem. Hlava se dívá k brašně a pak na ruku s dopisem.
+ */
+function deliveryPose(pose, s) {
+  const d = s.dorucovani;
+  if (!d?.fit || !Number.isFinite(d.t)) return;
+  const w = clamp(d.w ?? 1, 0, 1),
+    { brasna, podani } = deliveryWeights(clamp(d.t, 0, 1));
+  if (!(w * (brasna + podani) > 0)) return;
+  const J = pose.joints,
+    side = d.fit.strana;
+  const arm = ({ paze, predlokti }, weight) => {
+    blendJoint(J, 'paze' + side, [paze[0], paze[1], paze[2] + side * ARM_REST.odklon], weight);
+    blendJoint(J, 'predlokti' + side, [predlokti + ARM_REST.loket, 0, 0], weight);
+  };
+  arm(d.fit.brasna, w * brasna);
+  arm(d.fit.podani, w * podani);
+  J['paze' + side][2] += side * 0.4 * w * Math.min(brasna, podani);
+  J.hlava[0] += w * (0.35 * brasna + 0.12 * podani);
+  J.hlava[1] += side * 0.45 * w * brasna;
+}
+
+/**
  * Pohyby čekajícího chodce: telefon, ruce v bok, přešlapování a rozhlížení. tuning = čísla póz podle
  * kostry (poseTuning): paže a natočení telefonu v ruce a úhly rukou v bok.
  */
@@ -341,7 +379,8 @@ function drift(t, seed) {
  * s.seed: odlišení postav, s.calm: 1 = chodec (menší rozmach, bez rozhlížení při chůzi).
  * Od E137: s.waiting = chodec čeká (činnosti v klidu), s.phone = chodec má telefon, gesta a reakce
  * viz gesturePose(), rozběh, zastavení a otočka hráče viz playerMoves(). Od E145: s.stuj a s.ruceNahoru
- * (váhy 0–1) viz arrestPose(). Od E146: s.kopani, s.opirani a s.digTime viz shovelPose().
+ * (váhy 0–1) viz arrestPose(). Od E146: s.kopani, s.opirani a s.digTime viz shovelPose(). Od E147:
+ * s.dorucovani viz deliveryPose().
  * extras = false vrátí pohyby z E136 (?animace=puvodni). tuning = čísla póz podle kostry postavy
  * (poseTuning z entities/character-skeleton.js), výchozí jsou dnešní postavy.
  * Vrací { joints: { jméno: [x, y, z] }, root: { y, x, z, yaw }, phone: { scale, rotation }, lopata } – root je
@@ -427,6 +466,7 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
   if (extras) gesturePose(pose, s, add);
   arrestPose(pose, s, tuning);
   shovelPose(pose, s, tuning);
+  deliveryPose(pose, s);
 
   // ---- ve vzduchu: při stoupání pokrčené nohy, při pádu natažené a ruce do stran
   if (s.grounded === false) {

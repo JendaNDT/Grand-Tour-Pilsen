@@ -11,6 +11,7 @@ import { WalkingCharacter } from '../physics/character.js';
 import { makePedMesh, makeProfessionMesh, poseCharacter, professionsActive, releaseCharacterMesh } from './models.js';
 import { PoliceWalkers } from './police-walkers.js';
 import { RoadworksCrew } from './roadworks-crew.js';
+import { PostWalker } from './post-walker.js';
 import {
   DODGE_TIME,
   LANDING_TIME,
@@ -428,6 +429,7 @@ export class PedManager {
     this.peds[i].removed = true;
     if (this.peds[i].police) this.police?.forget(this.peds[i]);
     if (this.peds[i].worker) this.crew?.forget(this.peds[i]);
+    if (this.peds[i].postman) this.post?.forget(this.peds[i]);
     this.game.falls.finish(this.peds[i]);
     this.world.traffic.leaveCrossing(this.peds[i]);
     releaseCharacterMesh(this.peds[i].mesh);
@@ -567,9 +569,23 @@ export class PedManager {
       // policisté (E145) jsou chodci: místa pro ty, kteří ještě nepřišli, zůstanou volná
       let reserved = 0;
       if (professionsActive()) reserved = (this.police ??= new PoliceWalkers(this)).tick(player, cam, streetTarget);
-      // dělníci na pracovních místech (E146) také: s policisty nejvýš polovina chodců
+      // dělníci na pracovních místech (E146) také: s policisty a pošťákem nejvýš polovina chodců
       if (professionsActive() && this.game.roadworksLayouts?.length)
-        reserved += (this.crew ??= new RoadworksCrew(this)).tick(player, cam, streetTarget, this.police.wanted);
+        reserved += (this.crew ??= new RoadworksCrew(this)).tick(
+          player,
+          cam,
+          streetTarget,
+          this.police.wanted + (this.post?.walker ? 1 : 0),
+        );
+      // pošťák (E147) jen ze zbytku poloviny chodců po policistech a dělnících
+      if (professionsActive())
+        reserved += (this.post ??= new PostWalker(this)).tick(
+          player,
+          cam,
+          streetTarget,
+          this.police.wanted,
+          this.crew?.wanted ?? 0,
+        );
       if (this.peds.length + reserved < streetTarget) this.spawn(player.x, player.z, cam);
       if (this.peds.length + reserved > localLimit && cam) {
         const offscreen = this.peds.findIndex(
@@ -578,6 +594,7 @@ export class PedManager {
             p.stationWaypoint === undefined &&
             !p.police &&
             !p.worker &&
+            !p.postman &&
             (p.x - player.x) ** 2 + (p.z - player.z) ** 2 > 85 ** 2 &&
             (cam.frustum
               ? !visibleFromOverhead(cam, p.x, p.y + 1, p.z, 1)
@@ -594,6 +611,7 @@ export class PedManager {
         continue;
       }
       let moving = 0;
+      if (p.postman) this.post.watch(p, dt);
       if (this.game.falls.active.has(p)) continue;
       const surface = w.walkY(p.x, p.z, p.y);
       if (p.y - surface > 5 && this.game.falls.enabled && d2 <= 80 ** 2) {
@@ -668,7 +686,7 @@ export class PedManager {
         }
         moving = sp;
         if (p.timer <= 0) {
-          if (p.edge < 0 && p.stationWaypoint === undefined && !p.post && !p.arrest && !p.worker) {
+          if (p.edge < 0 && p.stationWaypoint === undefined && !p.post && !p.arrest && !p.worker && !p.postman) {
             this.remove(i);
             continue;
           }
@@ -682,6 +700,12 @@ export class PedManager {
         }
       } else if (p.worker) {
         moving = this.crew.step(p, dt);
+        if (moving < 0) {
+          this.remove(i);
+          continue;
+        }
+      } else if (p.postman) {
+        moving = this.post.step(p, dt);
         if (moving < 0) {
           this.remove(i);
           continue;
@@ -773,6 +797,7 @@ export class PedManager {
             ? lookYaw
             : pose.lookYaw + wrapAngle(lookYaw - pose.lookYaw) * Math.min(1, dt * 8);
         if (p.worker) this.crew.pose(p, pose);
+        if (p.postman) this.post.pose(p, pose);
         const result = poseCharacter(p.mesh, pose);
         if (p.worker) p.lastPose = result;
       }

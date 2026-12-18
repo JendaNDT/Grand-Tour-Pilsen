@@ -52,6 +52,17 @@
    Chromium, WebGPU), sestavení 990c250, vysoká předvolba, 9. 11. 2026, jasno, skript
    `mereni/e147-snimky.mjs`; přeneseny dočasnou větví `docasne/e147-nahledy` (smazána).
 
+6. **Pošťák.** Pravidla v `src/game/post-round.js`: všední dny 8:00–12:00 (`?postak=vzdy` kdykoli,
+   `?postak=0` nikdy), nejvýš jeden, s policisty a dělníky nejvýš polovina chodců, pauza 2 min po
+   zmizení, podoba `(den·7) mod 24`, ne blíž než 150 m od náměstí (`SQUARE_CENTER`), zastavení po
+   30–60 m u domu do 6 m kolmo od chodníku (`houseBeside`, `world.buildingAt`), doručování 4–6 s.
+   `src/entities/post-walker.js` (PedManager): vzniká a mizí jako chodec 30–170 m mimo dohled, jde
+   ulicemi obytná až hlavní, které nevedou k náměstí, dojde ke zdi, otočí se, doručí a vrátí se na
+   chodník; uskočení, pád, klakson a mávání doručování přeruší a jde dál. Síť a úhly se připraví po
+   kouscích (asi 3 + 5 ms). Póza `dorucovani` (`deliveryFit` v `character-skeleton.js`, IK paže
+   k brašně z geometrie kusu `bagBox` a k bodu podání, `deliveryPose` v `character-pose.js`).
+   Dělníci počítají s přítomným pošťákem (`RoadworksCrew.wanted`).
+
 ## Odchylky (do protokolu)
 
 - Tatra: čelní sklo bylo nálepkou přes plné čelo, proto je v plné úrovni čelo vyříznuté. Vnějšek
@@ -77,32 +88,24 @@
   dveře), nově paprsek oknem prochází otvorem a zasáhne sedačku řidiče; bez řidičů okno zakrývá stěna.
   Test bez řidičů povoluje v interiéru díl `kabina` (celá stěna, dřív v dílu interiér).
 
+- Pošťák sahá do brašny levou rukou: brašna (E145, schválená) visí na levém boku natočená k zádům
+  (střed schránky 16–18 cm za osou těla), pravá ruka by musela za záda na druhý bok. Dopis jako model
+  není, podání ukazuje natažená ruka 5 cm před zdí ve výšce 1,06–1,25 m.
+- Kde dům u chodníku není, pošťák jde dál a další dům hledá až za 30–60 m.
+
 ## Zbývá
 
-6. Pošťák. 7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
+7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
-## Poslední testy (kroky 1–4)
+## Poslední testy
 
-- `npm run test:python` s `BLENDER_PYTHON` (bpy 5.3.0): `tests/test_mhd.py` 21/21, z toho 7 nových
-  (`DriverCabTest`): sklo kabiny na místě skla z E146, vnějšek a lehká úroveň beze změny, nejvýš
-  300 trojúhelníků na kabinu, stanoviště uvnitř karoserie a nad podlahou kabiny, body řidiče
-  v dosahu, sklo okna ve stěně kabiny, přepážka za sedačkou; opakovatelné sestavení bajt po bajtu.
-- Celé `npm run test:python`: 394 testů, OK, 16 přeskočeno.
-- Krok 2: `npm test` 1 143/1 143 (nové: počty E146 bez řidičů, přírůstek s řidiči, volání kreslení,
-  pohled čelním sklem na stanoviště, okno ve stěně kabiny, přepínače, popraskání skla kabiny),
-  `npm run lint`, `npm run format:check` a `npm run build` bez chyb. Prohlížečové testy na konci etapy.
-- Krok 3: `npm test` 1 149/1 149 (nový `transit-driver-pose.test.js`: meze kloubů a bez NaN, pánev
-  na sedáku ± 2 cm, chodidla na podlaze, úhel v koleni, dlaně do 3 cm, lokty dole, nic pod podlahou
-  ani nad stropem, kolena pod pultem, hlava ke dveřím 25–40°), `npm run test:python` 394 OK
-  (16 přeskočeno), lint, format:check a build bez chyb.
-- Krok 4: `npm test` 1 159/1 159 (nový `transit-drivers.test.js`, 10 testů: stejný spoj stejná
-  postava, úrovně podle vzdálenosti, stropy podle předvolby a nejbližší první, svezení v nízké
-  předvolbě, směna bez řidiče, řidič jen v prvním článku čelem vpřed na sedačce, ohlédnutí a návrat,
-  bez profesí a s `?ridici=0` nikdo, zásoba postav, předehřátí, přepážka v autobusu a trolejbusu),
-  lint, format:check a build bez chyb.
-- Oprava okna ve stěně kabiny (krok 5): `tests/test_mhd.py` 22/22 (nový test: stěna celá bez řidičů,
-  s otvorem velikosti okna s řidiči), celé `npm run test:python` 395 OK (16 přeskočeno), `npm test`
-  1 159/1 159, lint, format:check a build bez chyb.
-- Opěradlo (krok 5): `tests/test_mhd.py` 23/23, celé `npm run test:python` 396 OK (16 přeskočeno),
-  `npm test` 1 158/1 159 (časový test `arrest-scene` 63,8 ms nad 50 ms při souběhu; samostatně 3× 15/15),
-  lint, format:check a build bez chyb.
+- Kroky 1–5: `tests/test_mhd.py` 23/23 (sklo kabiny, stanoviště, stěna s oknem, opěradlo), celé
+  `npm run test:python` 396 OK (16 přeskočeno); nové Node testy `transit-model` (počty E146 bez řidičů,
+  přírůstky, okno), `transit-driver-pose` a `transit-drivers` (10). Časový test `arrest-scene` jednou
+  63,8 ms při souběhu (samostatně 3× v pořádku).
+- Krok 6: `npm test` 1 172/1 172 (nový `post-round.test.js`, 13 testů: doba a dny, strop a součet
+  s policisty a dělníky, plný strop, pauza 2 min, podoba podle dne, 150 m od náměstí, dům do 6 m,
+  póza u 12 typů těla: dlaň v brašně ± 5 cm, podání 1,0–1,3 m, loket do 35°, meze kloubů a bez NaN;
+  simulace na mapě: doručení čelem k domu, sobota, 13:00, 7:30, `?postak=0`, `?postak=vzdy`, konec
+  ve 12:00, bez profesí, nízká předvolba, auto a klakson přeruší a jde dál), lint, format:check a
+  build bez chyb.

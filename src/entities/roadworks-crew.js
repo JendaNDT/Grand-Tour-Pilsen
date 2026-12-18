@@ -90,6 +90,8 @@ export class RoadworksCrew {
     this.frustum = new THREE.Frustum();
     this.projection = new THREE.Matrix4();
     this.sphere = new THREE.Sphere(new THREE.Vector3(), 2);
+    /** Kolik dělníků je na místech nebo na cestě k nim (pro součet s pošťákem, E147). */
+    this.wanted = 0;
   }
 
   get layouts() {
@@ -105,13 +107,13 @@ export class RoadworksCrew {
 
   /**
    * Jednou za takt správy chodců: odchody a příchody celých skupin. streetTarget je počet chodců, který
-   * správa chce, police počet policistů, které chce hra. Vrací počet míst, která běžní chodci nechají
+   * správa chce, police počet policistů, které chce hra (s pošťákem mezi chodci o jednoho víc, E147). Vrací počet míst, která běžní chodci nechají
    * volná pro dělníky, kteří ještě nepřišli.
    */
   tick(player, cam, streetTarget, police = 0) {
     const layouts = this.layouts,
       { clock, roadworksMode } = this.m.game;
-    if (!layouts.length) return 0;
+    if (!layouts.length) return (this.wanted = 0);
     const quota = workHours(clock.day, clock.hour, roadworksMode) ? crewQuota(streetTarget, police, QUALITY.name) : 0;
     const keep = new Set(crewSites(player.x, player.z, layouts, quota, CREW_KEEP));
     for (const crew of [...this.crews.values()])
@@ -126,6 +128,7 @@ export class RoadworksCrew {
         reserved -= size;
       }
     }
+    this.wanted = this.count + Math.max(0, reserved);
     return Math.max(0, reserved);
   }
 

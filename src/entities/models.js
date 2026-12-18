@@ -4,7 +4,7 @@ import { materialColor, mix, positionLocal, step, vertexColor } from 'three/tsl'
 import { env, getPoolMaterial, makeBatchedSurfaceMaterial, makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { parts as PARTS_E137 } from '../physics/ragdoll.js';
-import { KOSTRA_E137, boneJoints, poseTuning, ragdollParts } from './character-skeleton.js';
+import { KOSTRA_E137, boneJoints, deliveryFit, poseTuning, ragdollParts } from './character-skeleton.js';
 import {
   CHARACTER_SHADING,
   HAIR_STYLES,
@@ -30,6 +30,7 @@ import {
   mhPalette,
   mhPhonePivot,
   mhSkeleton,
+  placePiece,
   podobaChodce,
   podobaHrdiny,
   podobaPostaka,
@@ -53,6 +54,7 @@ import {
 import {
   PROFESSIONS,
   PROFESSION_ROLES,
+  bagBox,
   composeProfession,
   professionMode,
   professionModelProblem,
@@ -1431,10 +1433,44 @@ export function professionTuning(id) {
   return poseTuning(professionSkeleton(professionModel, id));
 }
 
-/** Síť pošťáka varianty 0–23 (E145, ve hře od E147, zatím jen ukázka). Bez modelu profesí null. */
+/** Síť pošťáka varianty 0–23 (E145, mezi chodci od E147). Bez modelu profesí null. */
 export function makePostaMesh(variant) {
   if (!postaModel) return null;
   return makeCharacterMesh(postaShape(((variant % 24) + 24) % 24));
+}
+
+// Doručování pošťáka (E147): úhly paže podle kostry a brašny typu těla, pro každý model a typ jednou.
+const postFits = new WeakMap();
+
+/** Úhly paže pošťáka varianty pro doručování (deliveryFit z jeho kostry a brašny). Bez profesí null. */
+export function postDeliveryFit(variant) {
+  if (!postaModel) return null;
+  const podoba = podobaPostaka(variant);
+  let fits = postFits.get(postaModel);
+  if (!fits) postFits.set(postaModel, (fits = new Map()));
+  if (!fits.has(podoba.typ)) {
+    const bag = bagBox(placePiece(postaModel, podoba.typ, `kus-${podoba.doplnek}-L0`).position);
+    fits.set(podoba.typ, deliveryFit(mhSkeleton(characterModelMh, podoba.typ), bag));
+  }
+  return fits.get(podoba.typ);
+}
+
+/**
+ * Připraví pošťáka varianty po kouscích (při každém volání nejvýš jeden: síť, pak úhly doručování), aby
+ * jeho vznik nezdržel snímek. Vrací true, když je připravený; bez modelu profesí false.
+ */
+export function preparePostman(variant) {
+  if (!postaModel) return false;
+  const v = ((variant % 24) + 24) % 24;
+  if (!pedGeoCache.has('posta:' + v)) {
+    postaShape(v);
+    return false;
+  }
+  if (!postFits.get(postaModel)?.has(podobaPostaka(v).typ)) {
+    postDeliveryFit(v);
+    return false;
+  }
+  return true;
 }
 
 function makeCharacterMesh(geo) {

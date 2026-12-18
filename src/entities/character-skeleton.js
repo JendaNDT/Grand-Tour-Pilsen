@@ -441,6 +441,63 @@ function arrestFit(kostra) {
   return freeze({ ruceNahoru: handsUpFit(kostra), stuj: stopFit(kostra) });
 }
 
+// ---- doručování (E147): pošťák sáhne do brašny a podá dopis
+
+/**
+ * Doručování: dlaň sáhne do schránky brašny hloubka = 4 cm pod horní hranu, o posun poloviční délky
+ * schránky k její přední části, a pak podá dopis do výšky vyska temene (aspoň 1,0 m a nejvýš 1,3 m)
+ * skoro nataženou paží: dlaň je od ramene natazeni délky paže (rameno až dlaň v klidu), k ose těla
+ * o dovnitr šířky ramen. Brašna visí na boku strany 1 (levém) natočená k zádům, proto do ní sahá ruka
+ * strany STRANA (levá); pravá by musela za záda na druhý bok.
+ */
+export const DELIVERY = Object.freeze({
+  strana: 1,
+  hloubka: 0.04,
+  posun: 0.6,
+  vyska: 0.66,
+  rozsah: [1.0, 1.3],
+  natazeni: 0.96,
+  dovnitr: 0.3,
+});
+// Výchozí úhly (přírůstky k póze v klidu): ruka dozadu k boku s pokrčeným loktem, podání předpažením.
+const BAG_REF = [0.45, 0.1, -0.05, -0.7],
+  HAND_OUT_REF = [-1.1, -0.1, -0.15, -0.3];
+
+/** Cíle dlaně při doručování v souřadnicích postavy: brasna = v brašně (bag = bagBox()), podani = dopis. */
+export function deliveryTargets(kostra, bag) {
+  const side = DELIVERY.strana,
+    shoulder = kostra.body['rameno' + side];
+  const brasna = [0, 1, 2].map((k) => bag.stred[k] + DELIVERY.posun * bag.delka * bag.podel[k]);
+  brasna[1] = bag.horni - DELIVERY.hloubka;
+  const y = Math.min(DELIVERY.rozsah[1], Math.max(DELIVERY.rozsah[0], DELIVERY.vyska * kostra.body.temeno[1]));
+  const x = shoulder[0] * (1 - DELIVERY.dovnitr),
+    reach = DELIVERY.natazeni * distance(shoulder, palmPoint(kostra, side));
+  const ahead = Math.sqrt(Math.max(0, reach ** 2 - (y - shoulder[1]) ** 2 - (x - shoulder[0]) ** 2));
+  return { brasna, podani: [x, y, shoulder[2] + ahead] };
+}
+
+/**
+ * Úhly paže strany DELIVERY.strana pro doručování (přírůstky k póze v klidu jako u gesta „stůj“):
+ * { strana, brasna: { paze, predlokti }, podani: { paze, predlokti }, cile: deliveryTargets() }.
+ */
+export function deliveryFit(kostra, bag) {
+  const side = DELIVERY.strana,
+    cile = deliveryTargets(kostra, bag),
+    palm = palmPoint(kostra, side);
+  const fit = (target, ref) => {
+    const theta = reachArm(
+      kostra,
+      side,
+      palm,
+      () => target,
+      (t) => armPose({}, side, t),
+      ref,
+    );
+    return { paze: theta.slice(0, 3), predlokti: theta[3] };
+  };
+  return freeze({ strana: side, brasna: fit(cile.brasna, BAG_REF), podani: fit(cile.podani, HAND_OUT_REF), cile });
+}
+
 // ---- lopata (E146): kopání a opírání o lopatu
 
 /**

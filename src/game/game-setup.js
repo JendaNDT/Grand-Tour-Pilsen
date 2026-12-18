@@ -59,6 +59,7 @@ import { safeSavePosition } from './save-snapshot.js';
 import { clamp } from '../util/math.js';
 import { ArrestScene } from './arrest-scene.js';
 import { initRoadworks } from './roadworks-setup.js';
+import { postMode } from './post-round.js';
 
 const _road = {};
 
@@ -160,6 +161,8 @@ export function initWorld(game, data, renderer, physics) {
   game.trafficFurniture = new TrafficFurnitureBodies(physics, game.world, game.scene);
   // Pracovní místa (E146): rozložení, vybavení, díry v trávě a tělesa. ?prace=0 je vypne.
   initRoadworks(game, physics, PARAMS, QUALITY.name);
+  // pošťák mezi chodci (E147): ?postak=0 vypne, ?postak=vzdy ukáže kdykoli
+  game.postMode = postMode((name) => PARAMS.get(name));
   game.colliders = new TileColliders(
     physics,
     game.world,

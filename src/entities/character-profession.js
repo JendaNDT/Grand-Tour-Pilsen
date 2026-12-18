@@ -306,6 +306,41 @@ export function composeProfession(model, id, level) {
  * Model postav MakeHuman doplněný o brašnu pošťáka z modelu profesí (sítě kus-brasna-… a záznamy kusů),
  * aby composeMh složil pošťáka (podobaPostaka) jako chodce. Původní model se nemění.
  */
+/** Schránka brašny je prvních BAG_BOX vrcholů kusu brašny (4 prstence po 8 a středy dna a víka). */
+export const BAG_BOX = 34;
+
+/**
+ * Schránka brašny pošťáka (E147, doručování) z poloh vrcholů složeného kusu (placePiece, x y z za sebou)
+ * v souřadnicích postavy: stred, horni (výška horní hrany), podel (vodorovná osa délky schránky, míří
+ * dopředu), ven (vodorovná normála vnější stěny), delka a hloubka (poloviční rozměry).
+ */
+export function bagBox(position) {
+  const stred = [0, 0, 0];
+  for (let i = 0; i < BAG_BOX; i++) for (let k = 0; k < 3; k++) stred[k] += position[3 * i + k] / BAG_BOX;
+  let horni = -Infinity,
+    podel = [0, 0, 1],
+    delka = 0;
+  for (let i = 0; i < BAG_BOX; i++) {
+    const dx = position[3 * i] - stred[0],
+      dz = position[3 * i + 2] - stred[2];
+    horni = Math.max(horni, position[3 * i + 1]);
+    if (Math.hypot(dx, dz) > delka) {
+      delka = Math.hypot(dx, dz);
+      podel = dz >= 0 ? [dx / delka, 0, dz / delka] : [-dx / delka, 0, -dz / delka];
+    }
+  }
+  // vnější stěna leží od středu trupu (x = 0) dál
+  let ven = [podel[2], 0, -podel[0]];
+  if (ven[0] * stred[0] + ven[2] * stred[2] < 0) ven = ven.map((v) => -v);
+  let hloubka = 0;
+  for (let i = 0; i < BAG_BOX; i++)
+    hloubka = Math.max(
+      hloubka,
+      Math.abs((position[3 * i] - stred[0]) * ven[0] + (position[3 * i + 2] - stred[2]) * ven[2]),
+    );
+  return { stred, horni, podel, ven, delka, hloubka };
+}
+
 export function withPostBags(mhModel, model) {
   const meshes = new Map(mhModel.meshes);
   const kusy = { ...mhModel.extras.kusy };
