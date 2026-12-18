@@ -445,6 +445,8 @@ try {
               driverProbe = {
                 drivers: meshes.length,
                 levels: { ...game.transit.drivers.stats },
+                // úrovně chodců a hrdiny: řidič L0 sdílí s nimi místa L0 (L0_CACHE_LIMIT)
+                characters: game.characterLod && { ...game.characterLod.stats.levels },
                 glass: glass.length,
                 frame: { calls: previous.calls, triangles: previous.triangles },
               };
