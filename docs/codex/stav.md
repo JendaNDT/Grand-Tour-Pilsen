@@ -9,8 +9,7 @@
    změny (stejný počet trojúhelníků skla u všech vozů). Kabina má stěny, podlahu, strop, pult nebo
    palubní desku, sedačku, páku (tramvaje) nebo volant (autobus, trolejbus). Body pro řidiče (sedák,
    opěradlo, ruce, nohy, podlaha, strop, ovladač) jsou v `extras.stanoviste` uzlu `{vuz}-plna`;
-   hra je čte přes `transitCabs()` a poškozená data zahodí. `composeTransit` zatím kreslí sklo
-   kabiny neprůhledné v karoserii jako v E146 (průhlednost až v kroku 2).
+   hra je čte přes `transitCabs()` a poškozená data zahodí.
    `public/models/mhd.glb` 1 411 128 B (+46 240 B), převzato z `data-raw/kandidat/mhd-e147.glb`
    po porovnání s E146.
 
@@ -32,10 +31,10 @@
 
 4. **Řidiči ve vozech.** Pravidla v `src/game/transit-drivers.js`: postava podle čísla spoje
    (`ridic`/`ridicka`), strop 8/8/4/0 (ultra/vysoká/střední/nízká), L1 do 30 m, L2 do 75 m, jen
-   článek v plné úrovni, nejbližší první; ve voze, kterým hráč jede, vždy L0 (i v nízké), vůz řízený
-   na směně bez řidiče. `src/entities/transit-drivers.js` posadí postavu jako dítě prvního článku
-   (sedí, jede s vozem, bez stínu), posazení počítá nejvýš jedno za snímek a pamatuje si je,
-   `warmDriverFits` je spočítá po načtení profesí. Při otevřených dveřích se řidič ohlédne.
+   článek v plné úrovni, nejbližší první; ve voze, kterým hráč jede, L0 (v nízké L1, viz odchylky),
+   vůz řízený na směně bez řidiče. `src/entities/transit-drivers.js` posadí postavu jako dítě
+   prvního článku (sedí, jede s vozem, bez stínu), posazení počítá nejvýš jedno za snímek a pamatuje
+   si je, `warmDriverFits` je spočítá po načtení profesí. Při otevřených dveřích se řidič ohlédne.
    Bez profesí (i po chybě stahování) se řidiči i průhledné sklo vypnou. V autobusu a trolejbusu
    hráč dojde k přepážce, na místo řidiče ne (`canStand`, `DRIVER_PARTITION`).
 
@@ -64,6 +63,13 @@
    jako zapnutá hra; `?postak=vzdy` ukáže pošťáka v 7:30; `?profese=0` a chyba stahování vypnou řidiče,
    průhledné sklo i pošťáka bez chyby v konzoli; uložená hra E146 (v2) se načte a nový klíč nepřibude.
    Jednorázově ověřeno i proti stromu 5a67946: polohy chodců v 10:00 a 7:30 (Lochotín, 60 s) shodné.
+
+8. **Zkoušky v prohlížeči.** `tests/e2e/transit-drivers.spec.js` (9, každý vůz zvlášť) a
+   `post.spec.js` (4). Řidič ve všech čtyřech vozech: 5 a 20 m L1, 45 a 58 m L2, 100 m lehký model
+   bez řidiče, pánev v ose vozu čelem vpřed; zblízka 4 603–13 724 px řidiče (šum do 539), při svezení
+   L0, 2 180–11 166 px, oči hráče nejblíž 0,64 m od pánve, za přepážku autobusu a trolejbusu ne.
+   Pošťák (středa 10:00) se objeví za 0,3 s, zastaví 3,0–3,9 m od chodníku čelem ke zdi, ruka 0,10 m
+   za lícem zdi ve výšce 1,14–1,15 m; v sobotu a ve 13:00 nechodí. Snímek až po 20 vykresleních.
 
 ## Odchylky (do protokolu)
 
@@ -94,26 +100,20 @@
   (střed schránky 16–18 cm za osou těla), pravá ruka by musela za záda na druhý bok. Dopis jako model
   není, podání ukazuje natažená ruka 5 cm před zdí ve výšce 1,06–1,25 m.
 - Kde dům u chodníku není, pošťák jde dál a další dům hledá až za 30–60 m.
-
-## Rozpracováno
-
-8. **Zkoušky v prohlížeči** napsané (`transit-drivers.spec.js`, `post.spec.js`), čekají na běh na Macu.
+- Nízká předvolba nemá postavy L0 (E144, `L0_CACHE_LIMIT.low = 0`), řidič vozu, kterým hráč jede,
+  je tam L1. Zadání L0 v nízké nežádá; zkouška telefonu L1 očekává.
 
 ## Zbývá
 
-8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
+9. Rozpočty a měření. 10. Uzavření (konečný běh zkoušek v prohlížeči z pracovní kopie na Macu).
 
 ## Poslední testy
 
-- Kroky 1–5: `tests/test_mhd.py` 23/23 (sklo kabiny, stanoviště, stěna s oknem, opěradlo), celé
-  `npm run test:python` 396 OK (16 přeskočeno); nové Node testy `transit-model` (počty E146 bez řidičů,
-  přírůstky, okno), `transit-driver-pose` a `transit-drivers` (10). Časový test `arrest-scene` jednou
-  63,8 ms při souběhu (samostatně 3× v pořádku).
-- Krok 6: `npm test` 1 172/1 172 (nový `post-round.test.js`, 13 testů: doba a dny, strop a součet
-  s policisty a dělníky, plný strop, pauza 2 min, podoba podle dne, 150 m od náměstí, dům do 6 m,
-  póza u 12 typů těla: dlaň v brašně ± 5 cm, podání 1,0–1,3 m, loket do 35°, meze kloubů a bez NaN;
-  simulace na mapě: doručení čelem k domu, sobota, 13:00, 7:30, `?postak=0`, `?postak=vzdy`, konec
-  ve 12:00, bez profesí, nízká předvolba, auto a klakson přeruší a jde dál), lint, format:check a
-  build bez chyb.
+- Kroky 1–5: `tests/test_mhd.py` 23/23, `npm run test:python` 396 OK (16 přeskočeno), nové Node testy
+  `transit-model`, `transit-driver-pose`, `transit-drivers` (10). `arrest-scene` jednou 63,8 ms při souběhu.
+- Krok 6: `npm test` 1 172/1 172 (nový `post-round.test.js`, 13 testů), lint, format:check, build.
 - Krok 7: `npm test` 1 178/1 178, lint, format:check a build bez chyb. Simulace v testu předem
   spočítá pózy s lopatou (jinak se v prvním běhu procesu počítají až během hry a dělníci přijdou později).
+- Krok 8: na Macu (Apple M4, Chromium, WebGPU, sestavení 47d9107) 13/13 za 19,8 min; zkoušky běžely
+  jako kopie v `mereni/e147-k8-specs` (jen cesty importů). `npm test` 1 178/1 178, lint, format:check
+  a build bez chyb.

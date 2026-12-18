@@ -47,7 +47,7 @@ async function postRun(page, { seconds, follow = true }) {
         maxPeds: 0,
         firstSeen: null,
         stops: [],
-        facing: [],
+        facing: { n: 0, max: 0 },
         reach: null,
         delivered: 0,
         frames: 0,
@@ -85,8 +85,10 @@ async function postRun(page, { seconds, follow = true }) {
         }
         lastStop = stop;
         if (stop?.phase !== 'dorucuje') continue;
-        if (stop.time > 1)
-          log.facing.push(Math.abs(Math.atan2(Math.sin(p.yaw - stop.stand.yaw), Math.cos(p.yaw - stop.stand.yaw))));
+        if (stop.time > 1) {
+          const off = Math.abs(Math.atan2(Math.sin(p.yaw - stop.stand.yaw), Math.cos(p.yaw - stop.stand.yaw)));
+          log.facing = { n: log.facing.n + 1, max: Math.max(log.facing.max, off) };
+        }
         const t = p.postman.pose.t;
         if (!log.reach && t > 0.62 && t < 0.74 && p.pose?.dorucovani) {
           // zápěstí paže s dopisem (levá, DELIVERY.strana = 1) proti zdi domu a nad chodníkem
@@ -131,8 +133,8 @@ function expectDelivery(run, peds) {
     expect(stop.stand, 'stojí před domem ' + text).toBe(-1);
   }
   // čelem ke zdi a paže natažená ke zdi (dlaň 5 cm před zdí, zápěstí kousek za ní) ve výšce podání
-  expect(run.facing.length, text).toBeGreaterThan(10);
-  expect(Math.max(...run.facing), text).toBeLessThan(0.15);
+  expect(run.facing.n, text).toBeGreaterThan(10);
+  expect(run.facing.max, text).toBeLessThan(0.15);
   expect(run.reach, text).not.toBeNull();
   expect(run.reach.wall, text).toBeGreaterThan(0);
   expect(run.reach.wall, text).toBeLessThan(0.35);
