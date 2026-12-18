@@ -253,6 +253,8 @@ export function cellObstacles(manager, x0, z0, size = CELL, margin = OPEN_MARGIN
         segments.push(w.rpx[k], w.rpz[k], w.rpx[k + 1], w.rpz[k + 1], widths[road] / 2 + TRODDEN_EDGE);
       }
     }
+  // Výkopy a hromady hlíny pracovních míst (E146).
+  for (const hole of w.grassHoles ?? []) if (hits(...hole.box)) boxes.push(...hole.box);
   // Nádrže a vycházkové cesty Smetanových sadů.
   if (w.sady) {
     const park = (sadyCache ??= sadyObstacles(TRODDEN_EDGE));
@@ -292,6 +294,16 @@ export function cellObstacles(manager, x0, z0, size = CELL, margin = OPEN_MARGIN
   };
 }
 let sadyCache;
+
+/** Leží bod v obdélníku bez trávy (výkop, hromada hlíny)? Díra má střed, osu tx, tz a poloviny ha, ho. */
+export function inGrassHole(holes, x, z) {
+  for (const { x: hx, z: hz, tx, tz, ha, ho } of holes) {
+    const dx = x - hx,
+      dz = z - hz;
+    if (Math.abs(dx * tx + dz * tz) <= ha && Math.abs(dz * tx - dx * tz) <= ho) return true;
+  }
+  return false;
+}
 
 /** Zda celá buňka 16 m jde rychlou cestou: číslo travnaté plochy, nebo undefined. */
 export function openCellArea(manager, x0, z0, size = CELL) {
@@ -374,6 +386,7 @@ export function grassPatch(manager, cx, cz, bitmap, { fast = true, ring = GRASS_
           if (!cover) continue;
         }
         if (area === undefined || w.isWater(x, z) || w.buildingAt(x, z) >= 0) continue;
+        if (w.grassHoles && inGrassHole(w.grassHoles, x, z)) continue;
       }
       let green = 1,
         photo = null;

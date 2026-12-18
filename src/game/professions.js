@@ -2,7 +2,7 @@
 // ?profese=ukazka (všechny profese a pošťák s pošťačkou v řadě před hrdinou, jen ladění a kontrola autora).
 // S ?profese=0, ?postava=stylizovana|puvodni, ?modely=0 a bez modelu MakeHuman se nic nestahuje.
 import { loadProfessionModel } from '../data.js';
-import { PROFESSIONS, showcaseLayout } from '../entities/character-profession.js';
+import { PROFESSIONS, PROFESSION_ROLES, showcaseLayout } from '../entities/character-profession.js';
 import {
   addCharacterMesh,
   characterModelMhActive,
@@ -12,6 +12,7 @@ import {
   policeTunings,
   poseCharacter,
   professionModeActive,
+  professionTuning,
   removeCharacterMesh,
 } from '../entities/models.js';
 
@@ -32,6 +33,7 @@ export function startProfessions(game, { load = loadProfessionModel, mode = prof
     state.state = ok ? 'pripraveno' : 'chyba';
     if (ok && mode === 'ukazka') state.showcase = buildShowcase(game);
     if (ok) warmArrestPoses(game);
+    if (ok) warmShovelPoses(game);
     return ok;
   });
   return state.ready;
@@ -48,6 +50,22 @@ export function warmArrestPoses(game, defer = (next) => setTimeout(next, 0)) {
     if (i >= tunings.length) return;
     void tunings[i++].arrest;
     defer(next);
+  };
+  defer(next);
+  return tunings.length;
+}
+
+/**
+ * Pózy s lopatou dělníků (E146) se počítají po kouscích (jedna klíčová póza asi 7 ms) v dalších úlohách,
+ * jen když hra má pracovní místa. Dělníci přijdou až s hotovými pózami. Vrací počet dělníků.
+ */
+export function warmShovelPoses(game, defer = (next) => setTimeout(next, 0)) {
+  if (!game.roadworksLayouts?.length) return 0;
+  const tunings = PROFESSION_ROLES.delnik.map((id) => professionTuning(id)).filter(Boolean);
+  let i = 0;
+  const next = () => {
+    while (i < tunings.length && tunings[i].prepareShovel()) i++;
+    if (i < tunings.length) defer(next);
   };
   defer(next);
   return tunings.length;

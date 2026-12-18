@@ -441,6 +441,286 @@ function arrestFit(kostra) {
   return freeze({ ruceNahoru: handsUpFit(kostra), stuj: stopFit(kostra) });
 }
 
+// ---- lopata (E146): kopání a opírání o lopatu
+
+/**
+ * Lopata v póze: rukojeť drží pravá dlaň, levá dlaň leží na násadě leva = 0,45 m pod ní, špička listu
+ * je spicka = 1,456 m pod rukojetí. Stejná čísla jako LOPATA ve world/roadworks-props.js (hlídá test).
+ */
+export const SHOVEL = Object.freeze({ leva: 0.45, spicka: 1.456 });
+/** Délka cyklu kopání (s). */
+export const DIG_CYCLE = 3.2;
+
+/**
+ * Klíčové pózy kopání (u = podíl cyklu, mezi nimi se úhly plynule prolínají) a opírání. Pánev: předklon
+ * x, natočení yaw (k hromadě vpravo, tedy k −x: kopáč stojí za výkopem čelem k vozovce a hromada leží
+ * vpravo od něj) a náklon z; drep = pokrčení kyčlí a koleno = ohnutí kolen (nohy pánev vyrovnají,
+ * aby chodidla zůstala na zemi); hrudnik a hlava jsou úhly kloubů; rukojet = kam patří pravá dlaň
+ * [x, y, z] (souřadnice postavy); smer = násada [odklon od svislice dopředu, natočení k +x] (rad);
+ * list = směr, kam hledí vydutá strana listu; zem = špička listu má být na zemi (y = 0).
+ */
+export const DIG_KEYS = freeze([
+  // 1. nápřah: list zvednutý nad místem zabodnutí
+  {
+    u: 0,
+    root: { x: 0.32, yaw: 0, z: 0 },
+    drep: 0.15,
+    koleno: 0.3,
+    hrudnik: [0.12, 0, 0],
+    hlava: [0.15, 0, 0],
+    rukojet: [0.02, 1.27, 0.28],
+    smer: [0.62, 0.12],
+    list: [0, 0.3, -1],
+  },
+  // 2. zabodnutí listu šikmo do země před výkopem
+  {
+    u: 0.2,
+    root: { x: 0.36, yaw: 0, z: 0 },
+    drep: 0.2,
+    koleno: 0.38,
+    hrudnik: [0.14, 0, 0],
+    hlava: [0.2, 0, 0],
+    rukojet: [0.02, 1.13, 0.4],
+    smer: [0.5, 0.12],
+    list: [0, 0.3, -1],
+    zem: true,
+  },
+  // list zajíždí do země, rukojeť jde k tělu (mezipóza, aby list mezi 2 a 3 nezajel hluboko pod zem)
+  {
+    u: 0.27,
+    root: { x: 0.34, yaw: 0, z: 0 },
+    drep: 0.27,
+    koleno: 0.5,
+    hrudnik: [0.07, 0, 0],
+    hlava: [0.18, 0, 0],
+    rukojet: [0.02, 1.14, 0.32],
+    smer: [0.58, 0.12],
+    list: [0, 0.65, -0.6],
+    zem: true,
+  },
+  // 3. páčení: list v zemi, rukojeť dolů a k tělu, kolena pokrčená
+  {
+    u: 0.34,
+    root: { x: 0.32, yaw: 0, z: 0 },
+    drep: 0.35,
+    koleno: 0.65,
+    hrudnik: [0.0, 0, 0],
+    hlava: [0.15, 0, 0],
+    rukojet: [0.02, 1.15, 0.24],
+    smer: [0.66, 0.12],
+    list: [0, 1, -0.2],
+    zem: true,
+  },
+  // 4. zvednutí: lopata skoro vodorovně s hlínou
+  {
+    u: 0.5,
+    root: { x: 0.12, yaw: -0.15, z: 0 },
+    drep: 0.25,
+    koleno: 0.45,
+    hrudnik: [-0.05, -0.1, 0],
+    hlava: [0.05, -0.1, 0],
+    rukojet: [0.02, 1.0, 0.22],
+    smer: [1.3, -0.3],
+    list: [0, 1, 0],
+  },
+  // 5. otočení trupu o 60° k hromadě (vpravo, k −x) a odhoz
+  {
+    u: 0.7,
+    root: { x: 0.15, yaw: -0.6, z: 0 },
+    drep: 0.15,
+    koleno: 0.3,
+    hrudnik: [0.02, -0.43, 0],
+    hlava: [0.1, -0.25, 0],
+    rukojet: [-0.12, 1.05, 0.18],
+    smer: [1.2, -1.15],
+    list: [-0.6, 0.2, 0.3],
+  },
+  // 6. návrat k místu zabodnutí
+  {
+    u: 0.86,
+    root: { x: 0.25, yaw: -0.2, z: 0 },
+    drep: 0.12,
+    koleno: 0.25,
+    hrudnik: [0.08, -0.12, 0],
+    hlava: [0.12, -0.05, 0],
+    rukojet: [0.0, 1.12, 0.26],
+    smer: [0.6, -0.1],
+    list: [0, 0.5, -1],
+  },
+]);
+
+/**
+ * Opírání o lopatu: lopata svisle, špička listu na zemi před = 0,35 m před špičkami bot, rukojeť ve výšce
+ * hrudníku. Obě dlaně leží na rukojeti (levá těsně nad pravou), mírný předklon a váha na levé noze.
+ */
+export const LEAN_KEY = freeze({
+  root: { x: 0.12, yaw: 0, z: 0.05 },
+  drep: 0,
+  koleno: 0,
+  pokrcena: -1,
+  hrudnik: [0.06, 0, -0.03],
+  hlava: [0.05, 0, 0],
+  pred: 0.35,
+  spicka: 0.15,
+  list: [0, 0, -1],
+});
+
+/** Jednotkový směr násady (od rukojeti k listu) z [odklon od svislice, natočení k +x]. */
+export function shovelAxis([tilt, turn]) {
+  return [Math.sin(tilt) * Math.sin(turn), -Math.cos(tilt), Math.sin(tilt) * Math.cos(turn)];
+}
+
+/**
+ * Klouby a kořen klíčové pózy bez paží: pánev, trup, hlava a nohy (chodidla na zemi). Výška pánve
+ * root.y se dopočítá tak, aby nižší kotník zůstal ve výšce kotníku v klidu.
+ */
+function shovelBody(kostra, key) {
+  const { x, yaw, z } = key.root;
+  const joints = { hrudnik: [...key.hrudnik], hlava: [...key.hlava] };
+  for (const side of [1, -1]) {
+    const bent = key.pokrcena === side ? 0.12 : 0;
+    joints['stehno' + side] = [-x - (key.drep ?? 0) - bent, -yaw, -z];
+    joints['lytko' + side] = [(key.koleno ?? 0) + 2 * bent, 0, 0];
+  }
+  const root = { x, yaw, z, y: 0 };
+  const frames = boneFrames(kostra, { joints, root });
+  const ankle = (side) => pointOn(kostra, frames, PART_NAMES.indexOf('lytko' + side), kostra.body['kotnik' + side]);
+  const rest = Math.min(kostra.body.kotnik1[1], kostra.body['kotnik-1'][1]);
+  root.y = rest - Math.min(ankle(1)[1], ankle(-1)[1]);
+  return { joints, root };
+}
+
+// Výchozí úhly paží pro IK lopaty (přírůstky k póze v klidu): paže předpažené, lokty pokrčené.
+const SHOVEL_REF = { 1: [-0.9, -0.3, -0.3, -0.6], [-1]: [-0.7, 0.3, 0.3, -1.0] };
+
+/**
+ * Dlaň strany side v póze s pevným hrudníkem (frame) a pažemi podle θ (přírůstky k póze v klidu):
+ * stejný výpočet jako boneFrames() a pointOn() pro paži a předloktí, jen bez ostatních kostí.
+ */
+function palmFrom(kostra, chest, side, theta, palm) {
+  const b = kostra.body,
+    shoulder = b['rameno' + side],
+    elbow = b['loket' + side];
+  const arm = multiply(chest.rotation, eulerXYZ([theta[0], theta[1], theta[2] + side * ARM_REST.odklon]));
+  const forearm = multiply(arm, eulerXYZ([theta[3] + ARM_REST.loket, 0, 0]));
+  const s0 = apply(chest.rotation, sub(shoulder, b.pas)).map((v, k) => chest.origin[k] + v);
+  const e0 = apply(arm, sub(elbow, shoulder)).map((v, k) => s0[k] + v);
+  return apply(forearm, sub(palm, elbow)).map((v, k) => e0[k] + v);
+}
+
+/**
+ * IK jedné klíčové pózy: paže obou stran a poloha rukojeti se hledají společně, aby pravá dlaň držela
+ * rukojeť a levá násadu (u opírání obě rukojeť) a u kopání se špička listu dotkla země, má-li. Rukojeť
+ * se drží co nejblíž návrhu. Vrací { joints, root, rukojet, osa, list }.
+ */
+function shovelKeyFit(kostra, key, lean = false) {
+  const body = shovelBody(kostra, key);
+  const frames = boneFrames(kostra, body),
+    pelvis = frames[0].rotation,
+    pas = frames[PART_NAMES.indexOf('hrudnik')].origin;
+  // hrudník se smí předklonit o něco víc nebo míň než v návrhu (krátké paže sáhnou dál)
+  const chestAt = (lean) => ({
+    rotation: multiply(pelvis, eulerXYZ([key.hrudnik[0] + lean, key.hrudnik[1], key.hrudnik[2]])),
+    origin: pas,
+  });
+  const palms = { [-1]: palmPoint(kostra, -1), 1: palmPoint(kostra, 1) };
+  let axis, grip;
+  if (lean) {
+    // špička listu před špičkami bot, násada svisle, rukojeť nad ní
+    const toe = Math.max(kostra.body.kotnik1[2], kostra.body['kotnik-1'][2]) + key.spicka;
+    axis = [0, -1, 0];
+    grip = [0, SHOVEL.spicka, toe + key.pred];
+  } else {
+    axis = shovelAxis(key.smer);
+    grip = [...key.rukojet];
+  }
+  const range = (side) => {
+    const a = limits('paze' + side),
+      e = limits('predlokti' + side),
+      r = [0, 0, side * ARM_REST.odklon, ARM_REST.loket];
+    return [
+      [a.x[0], a.y[0], a.z[0], e.x[0]].map((v, i) => v - r[i]),
+      [a.x[1], a.y[1], a.z[1], e.x[1]].map((v, i) => v - r[i]),
+    ];
+  };
+  const [rLo, rHi] = range(-1),
+    [lLo, lHi] = range(1);
+  // θ: pravá paže 4, levá paže 4, posun rukojeti [x, y, z] (u opírání jen výška), předklon hrudníku
+  const chest = limits('hrudnik').x;
+  const lower = [...rLo, ...lLo, -0.25, -0.3, -0.25, Math.max(-0.25, chest[0] - key.hrudnik[0])],
+    upper = [...rHi, ...lHi, 0.25, 0.3, 0.25, Math.min(0.3, chest[1] - key.hrudnik[0])];
+  const start = [...SHOVEL_REF[-1], ...SHOVEL_REF[1], 0, 0, 0, 0];
+  const gripAt = (t) => (lean ? [grip[0], grip[1] + t[9], grip[2]] : [grip[0] + t[8], grip[1] + t[9], grip[2] + t[10]]);
+  const residual = (weight) => (t) => {
+    const g = gripAt(t),
+      chest = chestAt(t[11]);
+    const second = lean ? [g[0], g[1] + 0.02, g[2]] : g.map((v, k) => v + SHOVEL.leva * axis[k]);
+    const out = [
+      ...sub(palmFrom(kostra, chest, -1, t.slice(0, 4), palms[-1]), g),
+      ...sub(palmFrom(kostra, chest, 1, t.slice(4, 8), palms[1]), second),
+    ];
+    if (key.zem) out.push(3 * (g[1] + SHOVEL.spicka * axis[1]));
+    out.push(0.25 * t[8], 0.25 * t[9], 0.25 * t[10], 0.15 * t[11]);
+    for (let i = 0; i < 8; i++) out.push(weight * (t[i] - start[i]));
+    return out;
+  };
+  const rough = leastSquares(residual(0.05), start, lower, upper, 25);
+  const theta = leastSquares(residual(1e-4), rough, lower, upper, 30);
+  const result = armPose(armPose(body.joints, -1, theta.slice(0, 4)).joints, 1, theta.slice(4, 8));
+  result.joints.hrudnik = [key.hrudnik[0] + theta[11], key.hrudnik[1], key.hrudnik[2]];
+  return { joints: result.joints, root: body.root, rukojet: gripAt(theta), osa: axis, list: unit(key.list) };
+}
+
+/**
+ * Pózy s lopatou pro kostru: kopani = klíčové pózy DIG_KEYS s úhly kloubů a lopatou, opirani = LEAN_KEY.
+ * Jedna klíčová póza trvá asi 7 ms, proto se dají počítat postupně: step() spočítá další a vrátí true,
+ * když jsou hotové všechny; result() dopočítá zbytek najednou.
+ */
+function shovelFitter(kostra) {
+  const kopani = [];
+  let opirani = null,
+    done = null;
+  const step = () => {
+    if (kopani.length < DIG_KEYS.length) {
+      const key = DIG_KEYS[kopani.length];
+      kopani.push(freeze({ u: key.u, zem: !!key.zem, ...shovelKeyFit(kostra, key) }));
+    } else opirani ??= freeze(shovelKeyFit(kostra, LEAN_KEY, true));
+    return opirani !== null;
+  };
+  const result = () => {
+    while (!step());
+    return (done ??= freeze({ kopani: freeze(kopani), opirani }));
+  };
+  return { step, result };
+}
+
+/**
+ * Lopata v dlaních postavy v póze pose (characterPose s pose.lopata): počátek = pravá dlaň (rukojeť),
+ * osa = jednotkový směr násady k listu (od pravé dlaně k levé), list = kam hledí vydutá strana listu
+ * (kolmo k ose). Při opírání stojí lopata svisle se špičkou listu na zemi pod pravou dlaní. Souřadnice
+ * postavy, bez lopaty null. Model lopaty (LOPATA) má násadu podél −y a vydutou stranu listu k +z.
+ */
+export function shovelPlacement(kostra, pose, tuning = poseTuning(kostra)) {
+  const lopata = pose?.lopata;
+  if (!lopata) return null;
+  const frames = boneFrames(kostra, pose, tuning);
+  const palm = (side) => pointOn(kostra, frames, PART_NAMES.indexOf('predlokti' + side), palmPoint(kostra, side));
+  const right = palm(-1);
+  let origin = right,
+    osa;
+  if (lopata.opirani) {
+    osa = [0, -1, 0];
+    origin = [right[0], SHOVEL.spicka, right[2]];
+  } else {
+    const d = sub(palm(1), right);
+    osa = Math.hypot(...d) > 0.05 ? unit(d) : [0, -1, 0];
+  }
+  const along = lopata.list[0] * osa[0] + lopata.list[1] * osa[1] + lopata.list[2] * osa[2];
+  let list = lopata.list.map((v, k) => v - along * osa[k]);
+  list = Math.hypot(...list) > 1e-6 ? unit(list) : unit(cross(osa, [1, 0, 0]));
+  return { origin, osa, list };
+}
+
 // ---- jezdec na kole
 
 const LOW_PEDAL = [ANKLE_Y - CRANK_ARM, CRANK_Z];
@@ -619,6 +899,11 @@ export function poseTuning(kostra) {
   // pózy zatčení potřebuje jen hrdina a policisté, proto se počítají až při prvním čtení
   let arrest = null;
   Object.defineProperty(tuning, 'arrest', { get: () => (arrest ??= arrestFit(kostra)) });
+  // pózy s lopatou (E146) potřebují jen dělníci
+  // (tuning.prepareShovel() je spočítá po částech, aby výpočet nezdržel jeden snímek)
+  const shovel = shovelFitter(kostra);
+  Object.defineProperty(tuning, 'shovel', { get: shovel.result });
+  Object.defineProperty(tuning, 'prepareShovel', { value: shovel.step });
   freeze(tuning);
   if (Object.isFrozen(kostra)) tunings.set(kostra, tuning);
   return tuning;

@@ -58,6 +58,7 @@ import { readSave } from './save-data.js';
 import { safeSavePosition } from './save-snapshot.js';
 import { clamp } from '../util/math.js';
 import { ArrestScene } from './arrest-scene.js';
+import { initRoadworks } from './roadworks-setup.js';
 
 const _road = {};
 
@@ -157,6 +158,8 @@ export function initWorld(game, data, renderer, physics) {
   );
   game.lampBodies = new LampBodies(physics, game.world.breakables, game.scene);
   game.trafficFurniture = new TrafficFurnitureBodies(physics, game.world, game.scene);
+  // Pracovní místa (E146): rozložení, vybavení, díry v trávě a tělesa. ?prace=0 je vypne.
+  initRoadworks(game, physics, PARAMS, QUALITY.name);
   game.colliders = new TileColliders(
     physics,
     game.world,
@@ -164,6 +167,7 @@ export function initWorld(game, data, renderer, physics) {
     DEBUG ? new CollisionView(game.scene) : null,
     game.lampBodies,
     game.trafficFurniture,
+    game.roadworksBodies,
   );
   physics.onRailingHit = (rail, car, subshape, impulse) =>
     game.colliders.roadFurniture.contact(rail, car, subshape, impulse);

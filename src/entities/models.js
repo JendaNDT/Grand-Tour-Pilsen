@@ -1419,6 +1419,12 @@ export function makeProfessionMesh(id) {
   return makeCharacterMesh(professionShape(id));
 }
 
+/** Čísla póz profese id (poseTuning její kostry) bez skládání sítě, bez modelu profesí null. */
+export function professionTuning(id) {
+  if (!professionModel || !PROFESSIONS.includes(id)) return null;
+  return poseTuning(professionSkeleton(professionModel, id));
+}
+
 /** Síť pošťáka varianty 0–23 (E145, ve hře od E147, zatím jen ukázka). Bez modelu profesí null. */
 export function makePostaMesh(variant) {
   if (!postaModel) return null;

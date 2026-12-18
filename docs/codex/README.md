@@ -36,8 +36,8 @@ Nastavení a mobilní HUD, výkon 60 FPS a čistší zvuk i kód. Pořadí, záv
 shrnuje [plán doladění hry](../plan-doladeni-hry.md).
 
 Etapy E145–E147 přidávají lidi v práci z Microsoft Rocketbox: [E145](E145.md) postaví modely všech
-profesí a zapojí policisty včetně zatýkání, E146 přidá pracovní místa s dělníky, E147 řidiče MHD
-a pošťáka. Obrys E146 a E147 je v zadání E145 (oddíl Navazující etapy).
+profesí a zapojí policisty včetně zatýkání, [E146](E146.md) přidá pracovní místa s dělníky, E147 řidiče
+MHD a pošťáka. Obrys E147 je v zadání E145 (oddíl Navazující etapy).
 
 ## Pořadí a volba modelu
 

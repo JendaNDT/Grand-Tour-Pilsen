@@ -279,3 +279,45 @@ test('?trava=puvodni a ?obraz=puvodni vrátí původní trávu (E111)', async ()
   assert.equal(grassOriginal(null, true), true);
   assert.equal(grassOriginal('1'), false);
 });
+
+test('E146 – ve výkopu a hromadě hlíny pracovních míst tráva neroste, jinde se nic nemění', async () => {
+  const { GRASS_RINGS, inGrassHole } = await import('../src/world/grass.js');
+  const { ROADWORKS_SITES, roadworksLayout } = await import('../src/game/roadworks-sites.js');
+  const { roadworksGrassHoles } = await import('../src/world/roadworks-view.js');
+  const manager = await fixtureManager();
+  const w = manager.world;
+  const layouts = ROADWORKS_SITES.map((site) => roadworksLayout(site, w));
+  const holes = roadworksGrassHoles(layouts);
+  let removed = 0,
+    kept = 0;
+  try {
+    for (const layout of layouts) {
+      const pit = layout.pieces.find((piece) => piece.druh === 'vykop');
+      const cx = Math.floor(pit.x / 16),
+        cz = Math.floor(pit.z / 16);
+      for (const ring of [GRASS_RINGS.far, GRASS_RINGS.near]) {
+        w.grassHoles = undefined;
+        const before = grassPatch(manager, cx, cz, () => null, { ring });
+        w.grassHoles = holes;
+        const after = grassPatch(manager, cx, cz, () => null, { ring });
+        assert.deepEqual(
+          after,
+          grassPatch(manager, cx, cz, () => null, { ring, fast: false }),
+          layout.site.id,
+        );
+        for (let k = 0; k < after.length; k += 4) assert.equal(inGrassHole(holes, after[k], after[k + 2]), false);
+        // Trsy mimo díry zůstanou stejné a ve stejném pořadí.
+        const outside = [];
+        for (let k = 0; k < before.length; k += 4)
+          if (!inGrassHole(holes, before[k], before[k + 2])) outside.push(...before.slice(k, k + 4));
+          else removed++;
+        assert.deepEqual([...after], outside, layout.site.id);
+        kept += after.length / 4;
+      }
+    }
+  } finally {
+    w.grassHoles = undefined;
+  }
+  assert.ok(removed > 20, `odstraněno ${removed} trsů`);
+  assert.ok(kept > removed, `zůstalo ${kept} trsů`);
+});

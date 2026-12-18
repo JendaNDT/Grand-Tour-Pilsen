@@ -10,6 +10,7 @@ import { sampleWater, waterWalking } from '../world/water-profile.js';
 import { WalkingCharacter } from '../physics/character.js';
 import { makePedMesh, makeProfessionMesh, poseCharacter, professionsActive, releaseCharacterMesh } from './models.js';
 import { PoliceWalkers } from './police-walkers.js';
+import { RoadworksCrew } from './roadworks-crew.js';
 import {
   DODGE_TIME,
   LANDING_TIME,
@@ -426,6 +427,7 @@ export class PedManager {
   remove(i) {
     this.peds[i].removed = true;
     if (this.peds[i].police) this.police?.forget(this.peds[i]);
+    if (this.peds[i].worker) this.crew?.forget(this.peds[i]);
     this.game.falls.finish(this.peds[i]);
     this.world.traffic.leaveCrossing(this.peds[i]);
     releaseCharacterMesh(this.peds[i].mesh);
@@ -565,6 +567,9 @@ export class PedManager {
       // policisté (E145) jsou chodci: místa pro ty, kteří ještě nepřišli, zůstanou volná
       let reserved = 0;
       if (professionsActive()) reserved = (this.police ??= new PoliceWalkers(this)).tick(player, cam, streetTarget);
+      // dělníci na pracovních místech (E146) také: s policisty nejvýš polovina chodců
+      if (professionsActive() && this.game.roadworksLayouts?.length)
+        reserved += (this.crew ??= new RoadworksCrew(this)).tick(player, cam, streetTarget, this.police.wanted);
       if (this.peds.length + reserved < streetTarget) this.spawn(player.x, player.z, cam);
       if (this.peds.length + reserved > localLimit && cam) {
         const offscreen = this.peds.findIndex(
@@ -572,6 +577,7 @@ export class PedManager {
             p.state === 'walk' &&
             p.stationWaypoint === undefined &&
             !p.police &&
+            !p.worker &&
             (p.x - player.x) ** 2 + (p.z - player.z) ** 2 > 85 ** 2 &&
             (cam.frustum
               ? !visibleFromOverhead(cam, p.x, p.y + 1, p.z, 1)
@@ -612,7 +618,8 @@ export class PedManager {
         p.mesh.position.set(p.x, p.y + 0.18, p.z);
         if (p.timer <= 0) {
           p.state = 'flee';
-          p.timer = 4;
+          // dělník (E146) po pádu jen poodejde a vrátí se na místo
+          p.timer = p.worker ? 0.4 : 4;
           p.mesh.rotation.set(0, p.yaw, 0);
         }
         continue;
@@ -661,7 +668,7 @@ export class PedManager {
         }
         moving = sp;
         if (p.timer <= 0) {
-          if (p.edge < 0 && p.stationWaypoint === undefined && !p.post && !p.arrest) {
+          if (p.edge < 0 && p.stationWaypoint === undefined && !p.post && !p.arrest && !p.worker) {
             this.remove(i);
             continue;
           }
@@ -669,6 +676,12 @@ export class PedManager {
         }
       } else if (p.police) {
         moving = this.police.step(p, dt);
+        if (moving < 0) {
+          this.remove(i);
+          continue;
+        }
+      } else if (p.worker) {
+        moving = this.crew.step(p, dt);
         if (moving < 0) {
           this.remove(i);
           continue;
@@ -759,7 +772,9 @@ export class PedManager {
           lookYaw === undefined || pose.lookYaw === undefined
             ? lookYaw
             : pose.lookYaw + wrapAngle(lookYaw - pose.lookYaw) * Math.min(1, dt * 8);
-        poseCharacter(p.mesh, pose);
+        if (p.worker) this.crew.pose(p, pose);
+        const result = poseCharacter(p.mesh, pose);
+        if (p.worker) p.lastPose = result;
       }
       advanceReactions(p, dt);
     }
