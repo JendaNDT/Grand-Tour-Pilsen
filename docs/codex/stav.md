@@ -39,7 +39,7 @@
    Bez profesí (i po chybě stahování) se řidiči i průhledné sklo vypnou. V autobusu a trolejbusu
    hráč dojde k přepážce, na místo řidiče ne (`canStand`, `DRIVER_PARTITION`).
 
-5. **Snímky pro autora (hotové, čeká se na schválení autora).** Mac (`mereni/e147-snimky.mjs`, sestavení dc387fd): řidiči sedí ve
+5. **Snímky pro autora.** Autor náhledy schválil 18. 12. 2026 („Schvaluji náhledy“), okno zůstává ve dveřích. Mac (`mereni/e147-snimky.mjs`, sestavení dc387fd): řidiči sedí ve
    všech čtyřech typech vozů, drží volant, bez chyb v konzoli. Snímky odhalily chybu kroku 1: stěna
    kabiny tramvaje a Tatry v interiéru neměla otvor okna (sklo leželo na plných dveřích), takže při
    svezení řidič vidět nebyl. Oprava v `mhd.py`: stěna s dveřmi je v interiéru dvakrát, celá (díl
@@ -49,7 +49,7 @@
    V Tatře prostupovala opěrka hlavy a horní hrana opěradla o 1–3 cm stěnou kabiny: opěradlo je teď
    skloněné o 6° (dřív 10°), body řidiče beze změny, nový test `test_station_stays_behind_the_cab_wall`.
    Konečné snímky (990c250, 14 kusů, 1 280 × 720) jsou na Macu v `mereni/e147-snimky/nahledy-*.jpg`,
-   do `docs/E147/` až po schválení. Otevřená otázka: okno v kabině tramvaje a Tatry doprostřed?
+   do `docs/E147/` nahráním z Macu (dočasná větev jako v E146).
 
 ## Odchylky (do protokolu)
 
@@ -78,7 +78,7 @@
 
 ## Zbývá
 
-5. Schválení snímků autorem (**čekat**), pak snímky do `docs/E147/`.
+5. Snímky do `docs/E147/` (nahrát z Macu, souhlas autora).
 6. Pošťák. 7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
 ## Poslední testy (kroky 1–4)
