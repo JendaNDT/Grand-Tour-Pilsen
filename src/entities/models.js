@@ -1419,6 +1419,12 @@ export function makeProfessionMesh(id) {
   return makeCharacterMesh(professionShape(id));
 }
 
+/** Kostra profese id (tabulka kostry, E144) bez skládání sítě, bez modelu profesí null. */
+export function professionSkeletonOf(id) {
+  if (!professionModel || !PROFESSIONS.includes(id)) return null;
+  return professionSkeleton(professionModel, id);
+}
+
 /** Čísla póz profese id (poseTuning její kostry) bez skládání sítě, bez modelu profesí null. */
 export function professionTuning(id) {
   if (!professionModel || !PROFESSIONS.includes(id)) return null;

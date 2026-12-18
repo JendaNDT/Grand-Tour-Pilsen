@@ -15,6 +15,8 @@ import {
   professionTuning,
   removeCharacterMesh,
 } from '../entities/models.js';
+import { warmDriverFits } from '../entities/transit-drivers.js';
+import { setTransitDrivers } from '../entities/transit-models.js';
 
 /**
  * Začne stahovat model profesí (nečeká na něj). Stav je v game.professions: mode, state ('vypnuto',
@@ -24,6 +26,7 @@ export function startProfessions(game, { load = loadProfessionModel, mode = prof
   const state = { mode, state: 'vypnuto', showcase: [], ready: null };
   game.professions = state;
   if (mode === 'vypnuto' || !characterModelMhActive()) {
+    setTransitDrivers(false);
     state.ready = Promise.resolve(false);
     return state.ready;
   }
@@ -34,6 +37,9 @@ export function startProfessions(game, { load = loadProfessionModel, mode = prof
     if (ok && mode === 'ukazka') state.showcase = buildShowcase(game);
     if (ok) warmArrestPoses(game);
     if (ok) warmShovelPoses(game);
+    // řidiči MHD (E147): posazení se spočítají dopředu; bez profesí zůstane sklo kabiny neprůhledné
+    if (ok) warmDriverFits();
+    else setTransitDrivers(false);
     return ok;
   });
   return state.ready;

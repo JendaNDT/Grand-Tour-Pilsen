@@ -30,6 +30,15 @@
    Model: sedačka tramvaje a autobusu o 10 cm dopředu, pult tramvaje z 4,08 na 4,0 m a body nohou
    33 cm před středem sedáku (jinak by řidič nedosáhl na volant a pult). Vnějšek a sklo beze změny.
 
+4. **Řidiči ve vozech.** Pravidla v `src/game/transit-drivers.js`: postava podle čísla spoje
+   (`ridic`/`ridicka`), strop 8/8/4/0 (ultra/vysoká/střední/nízká), L1 do 30 m, L2 do 75 m, jen
+   článek v plné úrovni, nejbližší první; ve voze, kterým hráč jede, vždy L0 (i v nízké), vůz řízený
+   na směně bez řidiče. `src/entities/transit-drivers.js` posadí postavu jako dítě prvního článku
+   (sedí, jede s vozem, bez stínu), posazení počítá nejvýš jedno za snímek a pamatuje si je,
+   `warmDriverFits` je spočítá po načtení profesí. Při otevřených dveřích se řidič ohlédne.
+   Bez profesí (i po chybě stahování) se řidiči i průhledné sklo vypnou. V autobusu a trolejbusu
+   hráč dojde k přepážce, na místo řidiče ne (`canStand`, `DRIVER_PARTITION`).
+
 ## Odchylky (do protokolu)
 
 - Tatra: čelní sklo bylo nálepkou přes plné čelo, proto je v plné úrovni čelo vyříznuté. Vnějšek
@@ -44,7 +53,9 @@
 - Starší testy `transit-model` a `transit-damage` běží bez řidičů (`?ridici=0` = vzhled E146),
   nové testy s řidiči. Očekávání se nesnižují.
 - Vzhled kroku 2 v Chromiu v cloudu ověřit nejde (bez WebGPU); snímky ze hry jsou krok 5 na Macu.
-- Bez načtených profesí (chyba stahování) by kabina byla prázdná za průhledným sklem. Řeší krok 4/7.
+- Bez načtených profesí (chyba stahování) se řidiči vypnou pro nově vytvořené vozy; vozy vzniklé
+  před chybou (vzácné, profese se stahují hned po startu) mají do odjezdu prázdnou kabinu.
+- V Node (bez textur profesí) kreslí postava profese L2; test proto ověřuje zvolenou úroveň.
 - Úhel v koleni je 98–103° (mezi stehnem a lýtkem, zadání 85–105° čteno takto). Při ohnutí kloubu
   o 90° by se při sedáku 50 cm nad podlahou špička boty zabořila do podlahy.
 - `tests/test_mhd.py`: body nohou 0,15–0,45 m před sedákem (dřív 0,3–0,65) a opěradlo autobusu
@@ -54,10 +65,10 @@
 
 ## Zbývá
 
-4. Řidiči ve vozech. 5. Snímky pro autora a **zastavit**.
+5. Snímky pro autora a **zastavit**.
 6. Pošťák. 7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
-## Poslední testy (kroky 1–3)
+## Poslední testy (kroky 1–4)
 
 - `npm run test:python` s `BLENDER_PYTHON` (bpy 5.3.0): `tests/test_mhd.py` 21/21, z toho 7 nových
   (`DriverCabTest`): sklo kabiny na místě skla z E146, vnějšek a lehká úroveň beze změny, nejvýš
@@ -71,3 +82,8 @@
   na sedáku ± 2 cm, chodidla na podlaze, úhel v koleni, dlaně do 3 cm, lokty dole, nic pod podlahou
   ani nad stropem, kolena pod pultem, hlava ke dveřím 25–40°), `npm run test:python` 394 OK
   (16 přeskočeno), lint, format:check a build bez chyb.
+- Krok 4: `npm test` 1 159/1 159 (nový `transit-drivers.test.js`, 10 testů: stejný spoj stejná
+  postava, úrovně podle vzdálenosti, stropy podle předvolby a nejbližší první, svezení v nízké
+  předvolbě, směna bez řidiče, řidič jen v prvním článku čelem vpřed na sedačce, ohlédnutí a návrat,
+  bez profesí a s `?ridici=0` nikdo, zásoba postav, předehřátí, přepážka v autobusu a trolejbusu),
+  lint, format:check a build bez chyb.

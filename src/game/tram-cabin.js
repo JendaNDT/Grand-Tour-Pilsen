@@ -16,11 +16,18 @@ export const ARTICULATED_CABIN = [
   { length: 9.4, doors: [3.25, -2.36], rows: [-1.25, -0.2, 0.85, 1.9], min: -3.05, max: 4.7 },
 ].map((section) => ({ ...section, seats: section.rows.flatMap((z) => [-0.81, 0.81].map((x) => ({ x, z }))) }));
 
+// Přepážka za řidičem autobusu a trolejbusu (E147, mhd.py): od x = 0,2 m ke straně řidiče (+x) v z = 4,2 m.
+// Hráč k ní dojde na STAND_GAP (do strany a podél vozu), dál na místo řidiče ne; ulička ke dveřím vpředu
+// (strana −x) zůstává volná.
+export const DRIVER_PARTITION = Object.freeze({ x: 0.2, z: 4.2 });
+export const STAND_GAP = Object.freeze({ x: 0.15, z: 0.25 });
+
 export const BUS_CABIN = [
   {
     length: 12,
     doors: [4.69, -0.63, -4.23],
     wheelWells: [3.3, -2.6],
+    driver: DRIVER_PARTITION,
     min: -5.1,
     max: 5.04,
     seats: [-3.07, -1.95, 0.63, 1.76, 2.94].flatMap((z) => [-0.81, 0.81].map((x) => ({ x, z }))),
@@ -35,6 +42,7 @@ export const TROLLEY_CABIN = [
     length: 12,
     doors: [4.88, 0.54, -4.24],
     wheelWells: [3.3, -2.59],
+    driver: DRIVER_PARTITION,
     min: -5.1,
     max: 4.96,
     seats: [
@@ -100,13 +108,15 @@ export function boardingDoor(across, along, doors = CABIN_DOORS) {
   return doors.find((z) => Math.abs(z - along) <= 0.85) ?? null;
 }
 
-function canStand(section, x, z) {
+/** Může hráč ve voze stát v bodě (x, z) článku section? */
+export function canStand(section, x, z) {
   const atJoint = Math.abs(z) > (section.length ?? Infinity) / 2 - 0.75;
   return (
     Math.abs(x) <= (atJoint ? 0.68 : 1.04) &&
     z >= section.min &&
     z <= section.max &&
     !(Math.abs(x) > 0.68 && section.wheelWells?.some((axle) => Math.abs(z - axle) < 0.7)) &&
+    !(section.driver && x > section.driver.x - STAND_GAP.x && z > section.driver.z - STAND_GAP.z) &&
     !section.seats.some((seat) => Math.abs(x - seat.x) < 0.43 && Math.abs(z - seat.z) < 0.47)
   );
 }

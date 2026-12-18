@@ -17,6 +17,7 @@ import { DAY_SECONDS } from '../game/clock.js';
 import { DRIVABLE_MAX, RF } from '../config.js';
 import { addDepartureIndicator, addTransitDisplay } from './transit-details.js';
 import { releaseTransit } from './transit-damage.js';
+import { TransitDrivers } from './transit-drivers.js';
 import {
   BUS_SECTION,
   makeSorBus,
@@ -226,6 +227,8 @@ export class TransitManager {
     world.transitStops = installTransitStops(world, schedule, routes, survey);
     this.seen = new Map();
     this.serviceDay = null;
+    // Řidiči ve vozech (E147): postavy profesí na stanovišti prvního článku.
+    this.drivers = new TransitDrivers(this);
   }
 
   reset(clock, player) {
@@ -327,6 +330,7 @@ export class TransitManager {
   }
 
   _dispose(v) {
+    this.drivers.release(v);
     this._show(v, false);
     // Poškození článků (E141) končí s jízdou.
     for (const mesh of v.meshes ?? []) releaseTransit(mesh);
@@ -719,6 +723,8 @@ export class TransitManager {
       v.justDispatched = false;
     }
     endTrafficQueries(nearby);
+    const cam = this.game.camInfo;
+    this.drivers.update(dt, Number.isFinite(cam?.x) ? cam : player);
   }
 
   boardable(x, z, y) {
