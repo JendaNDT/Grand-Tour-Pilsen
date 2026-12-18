@@ -39,18 +39,12 @@
    Bez profesí (i po chybě stahování) se řidiči i průhledné sklo vypnou. V autobusu a trolejbusu
    hráč dojde k přepážce, na místo řidiče ne (`canStand`, `DRIVER_PARTITION`).
 
-5. **Snímky pro autora.** Autor náhledy schválil 18. 12. 2026 („Schvaluji náhledy“), okno zůstává ve dveřích. Mac (`mereni/e147-snimky.mjs`, sestavení dc387fd): řidiči sedí ve
-   všech čtyřech typech vozů, drží volant, bez chyb v konzoli. Snímky odhalily chybu kroku 1: stěna
-   kabiny tramvaje a Tatry v interiéru neměla otvor okna (sklo leželo na plných dveřích), takže při
-   svezení řidič vidět nebyl. Oprava v `mhd.py`: stěna s dveřmi je v interiéru dvakrát, celá (díl
-   `kabina`, bez řidičů, stejné trojúhelníky jako E146) a s otvorem okna (díl `stanoviste`, s řidiči,
-   +28 trojúhelníků). `mhd.glb` 1 415 728 B (E146 + 50 840 B). Druhé snímky (520080d): oknem je vidět
-   ulice před vozem, řidič uprostřed jen od cestujícího stojícího stranou (okno je ve dveřích u kraje).
-   V Tatře prostupovala opěrka hlavy a horní hrana opěradla o 1–3 cm stěnou kabiny: opěradlo je teď
-   skloněné o 6° (dřív 10°), body řidiče beze změny, nový test `test_station_stays_behind_the_cab_wall`.
-   Konečné snímky v `docs/E147/nahledy-*.jpg`: 14 × 1 280 × 720 px, 60–161 kB, Mac autora (Apple M4,
-   Chromium, WebGPU), sestavení 990c250, vysoká předvolba, 9. 11. 2026, jasno, skript
-   `mereni/e147-snimky.mjs`; přeneseny dočasnou větví `docasne/e147-nahledy` (smazána).
+5. **Snímky pro autora.** Schváleno 18. 12. 2026 („Schvaluji náhledy“). Snímky z Macu odhalily, že
+   stěna kabiny tramvaje a Tatry v interiéru neměla otvor okna: stěna s dveřmi je teď dvakrát, celá
+   (díl `kabina`, bez řidičů, jako E146) a s otvorem (díl `stanoviste`, +28 trojúhelníků). Opěradlo
+   Tatry skloněné o 6° (dřív 10°), aby neprostupovalo stěnou (`test_station_stays_behind_the_cab_wall`).
+   `mhd.glb` 1 415 728 B (E146 + 50 840 B). Snímky `docs/E147/nahledy-*.jpg` (14 × 1 280 × 720 px,
+   60–161 kB, Apple M4, Chromium, WebGPU, sestavení 990c250, vysoká, `mereni/e147-snimky.mjs`).
 
 6. **Pošťák.** Pravidla v `src/game/post-round.js`: všední dny 8:00–12:00 (`?postak=vzdy` kdykoli,
    `?postak=0` nikdy), nejvýš jeden, s policisty a dělníky nejvýš polovina chodců, pauza 2 min po
@@ -62,6 +56,14 @@
    kouscích (asi 3 + 5 ms). Póza `dorucovani` (`deliveryFit` v `character-skeleton.js`, IK paže
    k brašně z geometrie kusu `bagBox` a k bodu podání, `deliveryPose` v `character-pose.js`).
    Dělníci počítají s přítomným pošťákem (`RoadworksCrew.wanted`).
+
+7. **Přepínače a náhrady.** `tests/drivers-post-switches.test.js` (6 testů): `?ridici=0` dává u všech
+   šesti vozů a úrovní stejná volání, materiály a trojúhelníky jako E146 (tabulka změřená ve stromu
+   5a67946, přírůstky jen podle odchylek níže), s řidiči v lehké úrovni stejné viditelné sítě;
+   `?postak=0` chodí chodci, policisté a dělníci stejně jako hra s vypnutým pošťákem a v 7:30 stejně
+   jako zapnutá hra; `?postak=vzdy` ukáže pošťáka v 7:30; `?profese=0` a chyba stahování vypnou řidiče,
+   průhledné sklo i pošťáka bez chyby v konzoli; uložená hra E146 (v2) se načte a nový klíč nepřibude.
+   Jednorázově ověřeno i proti stromu 5a67946: polohy chodců v 10:00 a 7:30 (Lochotín, 60 s) shodné.
 
 ## Odchylky (do protokolu)
 
@@ -95,7 +97,7 @@
 
 ## Zbývá
 
-7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
+8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
 ## Poslední testy
 
@@ -109,3 +111,5 @@
   simulace na mapě: doručení čelem k domu, sobota, 13:00, 7:30, `?postak=0`, `?postak=vzdy`, konec
   ve 12:00, bez profesí, nízká předvolba, auto a klakson přeruší a jde dál), lint, format:check a
   build bez chyb.
+- Krok 7: `npm test` 1 178/1 178, lint, format:check a build bez chyb. Simulace v testu předem
+  spočítá pózy s lopatou (jinak se v prvním běhu procesu počítají až během hry a dělníci přijdou později).
