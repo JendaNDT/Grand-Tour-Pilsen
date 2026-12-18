@@ -419,18 +419,29 @@ try {
               // Volání a trojúhelníky řidiče vozu, kterým hráč jede, ostatních řidičů a průhledného skla
               // kabin ve všech průchodech snímku: rozdíl snímku s nimi a bez nich (jako crowdCost
               // v tests/e2e/crowd.js). Skryje se postupně jedno po druhém.
+              // Část obrazu (asi 40 volání) se kreslí jen v každém druhém snímku: průměr ze 4 snímků po
+              // jednom snímku na ustálení.
               const frame = async () => {
                 game.render();
                 await game.renderer.backend.device?.queue.onSubmittedWorkDone();
                 return window.__perf.renderStats();
+              };
+              const frames = async () => {
+                await frame();
+                const sum = { calls: 0, triangles: 0 };
+                for (let i = 0; i < 4; i++) {
+                  const stats = await frame();
+                  sum.calls += stats.calls / 4;
+                  sum.triangles += stats.triangles / 4;
+                }
+                return sum;
               };
               const meshes = [...game.transit.drivers.drivers.values()].map((d) => d.mesh);
               const rideDriver = game.ride ? game.transit.drivers.driverOf(game.ride)?.mesh : null;
               const glass = game.transit.vehicles
                 .map((v) => v.meshes?.[0]?.userData.transitModel?.cabGlass)
                 .filter((mesh) => mesh?.visible);
-              await frame();
-              let previous = await frame();
+              let previous = await frames();
               driverProbe = {
                 drivers: meshes.length,
                 levels: { ...game.transit.drivers.stats },
@@ -443,8 +454,7 @@ try {
                 ['glassCost', glass],
               ]) {
                 for (const mesh of hidden) mesh.visible = false;
-                await frame();
-                const now = await frame();
+                const now = await frames();
                 driverProbe[key] = { calls: previous.calls - now.calls, triangles: previous.triangles - now.triangles };
                 previous = now;
               }

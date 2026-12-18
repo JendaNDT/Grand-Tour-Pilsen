@@ -147,7 +147,7 @@ async function driverPixels(page, trip, info, name) {
 
 /**
  * Rozpočet řidiče (E147): volání a trojúhelníky řidiče vozu a průhledného skla jeho kabiny ve všech
- * průchodech snímku, rozdíl snímku s nimi a bez nich (jako crowdCost v crowd.js).
+ * průchodech snímku, rozdíl snímků s nimi a bez nich (jako crowdCost v crowd.js).
  */
 async function driverCost(page, trip) {
   return page.evaluate(async (trip) => {
@@ -156,20 +156,29 @@ async function driverCost(page, trip) {
     const driver = g.transit.drivers.driverOf(v);
     const glass = v.meshes[0].userData.transitModel.cabGlass;
     const shown = glass?.visible ?? false;
+    // Část obrazu (asi 40 volání) se kreslí jen v každém druhém snímku: průměr ze 4 snímků po jednom
+    // snímku na ustálení.
     const frame = async () => {
       g.render();
       await g.renderer.backend.device?.queue.onSubmittedWorkDone();
       return __perf.renderStats();
     };
+    const frames = async () => {
+      await frame();
+      const sum = { calls: 0, triangles: 0 };
+      for (let i = 0; i < 4; i++) {
+        const stats = await frame();
+        sum.calls += stats.calls / 4;
+        sum.triangles += stats.triangles / 4;
+      }
+      return sum;
+    };
     const cost = (a, b) => ({ calls: a.calls - b.calls, triangles: a.triangles - b.triangles });
-    await frame();
-    const all = await frame();
+    const all = await frames();
     driver.mesh.visible = false;
-    await frame();
-    const withoutDriver = await frame();
+    const withoutDriver = await frames();
     if (glass) glass.visible = false;
-    await frame();
-    const withoutGlass = await frame();
+    const withoutGlass = await frames();
     driver.mesh.visible = true;
     if (glass) glass.visible = shown;
     await frame();
