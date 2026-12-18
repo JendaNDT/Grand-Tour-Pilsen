@@ -48,8 +48,9 @@
    ulice před vozem, řidič uprostřed jen od cestujícího stojícího stranou (okno je ve dveřích u kraje).
    V Tatře prostupovala opěrka hlavy a horní hrana opěradla o 1–3 cm stěnou kabiny: opěradlo je teď
    skloněné o 6° (dřív 10°), body řidiče beze změny, nový test `test_station_stays_behind_the_cab_wall`.
-   Konečné snímky (990c250, 14 kusů, 1 280 × 720) jsou na Macu v `mereni/e147-snimky/nahledy-*.jpg`,
-   do `docs/E147/` nahráním z Macu (dočasná větev jako v E146).
+   Konečné snímky v `docs/E147/nahledy-*.jpg`: 14 × 1 280 × 720 px, 60–161 kB, Mac autora (Apple M4,
+   Chromium, WebGPU), sestavení 990c250, vysoká předvolba, 9. 11. 2026, jasno, skript
+   `mereni/e147-snimky.mjs`; přeneseny dočasnou větví `docasne/e147-nahledy` (smazána).
 
 ## Odchylky (do protokolu)
 
@@ -78,7 +79,6 @@
 
 ## Zbývá
 
-5. Snímky do `docs/E147/` (nahrát z Macu, souhlas autora).
 6. Pošťák. 7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
 ## Poslední testy (kroky 1–4)
