@@ -118,22 +118,53 @@ export function dentTransit(group, speed, point, push, spawn) {
     setTransitLevel(group, 'plna');
   let damage = group.userData.transitDamage;
   if (!damage) {
-    const original = shell.geometry;
-    shell.geometry = original.clone();
-    shell.geometry.userData = original.userData;
-    damage = { shell, original, levels: {}, torn: new Set() };
+    damage = { ...ownCopy(shell), levels: {}, torn: new Set() };
+    // Sklo kabiny (E147) je samostatná síť: promáčkne se a popraská stejně jako karoserie.
+    const cabGlass = group.userData.transitModel?.cabGlass;
+    if (cabGlass?.visible) damage.cabGlass = ownCopy(cabGlass);
     group.userData.transitDamage = damage;
   }
   const original = damage.original,
     geom = shell.geometry;
-  const before = original.attributes.position,
-    positions = geom.attributes.position;
   const reach = crushReach(depth),
     gain = (speed - CRUSH.threshold) / 9;
   const hidden = new Set();
   for (const piece of pieces(original)) if (damage.torn.has(piece.key)) for (const i of piece.vertices) hidden.add(i);
+  dent(original, geom, point, push, depth, reach, hidden);
+  // O kolik nejvíc tento náraz sklo nově popraskal (0–1); hra podle toho zahraje praskání (E142).
+  damage.cracked = crack(geom, original, point, reach, gain, damage);
+  if (damage.cabGlass) {
+    const glass = damage.cabGlass;
+    dent(glass.original, glass.shell.geometry, point, push, depth, reach);
+    damage.cracked = Math.max(damage.cracked, crack(glass.shell.geometry, glass.original, point, reach, gain, glass));
+    glass.shell.geometry.computeBoundingSphere();
+  }
+  for (const piece of pieces(original)) {
+    if (damage.torn.has(piece.key)) continue;
+    const share = 1 - boxDistance(piece, point) / reach;
+    if (share <= 0) continue;
+    const level = (damage.levels[piece.key] ?? 0) + gain * TRANSIT_PART_STRENGTH[piece.name] * share;
+    damage.levels[piece.key] = Math.min(1, level);
+    if (level >= 1) tear(geom, piece, damage, spawn, shell.material);
+  }
+  geom.computeBoundingSphere();
+  return true;
+}
+
+// Síť dostane vlastní kopii geometrie; společná zůstane ostatním vozům.
+function ownCopy(mesh) {
+  const original = mesh.geometry;
+  mesh.geometry = original.clone();
+  mesh.geometry.userData = original.userData;
+  return { shell: mesh, original };
+}
+
+// Promáčkne vrcholy v dosahu nárazu (kromě skrytých), nejvýš o TRANSIT_DENT.max od původní polohy.
+function dent(original, geom, point, push, depth, reach, hidden = null) {
+  const before = original.attributes.position,
+    positions = geom.attributes.position;
   for (let i = 0; i < before.count; i++) {
-    if (hidden.has(i)) continue;
+    if (hidden?.has(i)) continue;
     vertex.fromBufferAttribute(before, i);
     const distance = vertex.distanceTo(point);
     if (distance >= reach) continue;
@@ -151,18 +182,6 @@ export function dentTransit(group, speed, point, push, spawn) {
     positions.setXYZ(i, vertex.x + moved.x, vertex.y + moved.y, vertex.z + moved.z);
   }
   positions.needsUpdate = true;
-  // O kolik nejvíc tento náraz sklo nově popraskal (0–1); hra podle toho zahraje praskání (E142).
-  damage.cracked = crack(geom, original, point, reach, gain, damage);
-  for (const piece of pieces(original)) {
-    if (damage.torn.has(piece.key)) continue;
-    const share = 1 - boxDistance(piece, point) / reach;
-    if (share <= 0) continue;
-    const level = (damage.levels[piece.key] ?? 0) + gain * TRANSIT_PART_STRENGTH[piece.name] * share;
-    damage.levels[piece.key] = Math.min(1, level);
-    if (level >= 1) tear(geom, piece, damage, spawn, shell.material);
-  }
-  geom.computeBoundingSphere();
-  return true;
 }
 
 // Čelní sklo v dosahu nárazu zbělá sítí prasklin; každý vrchol si pamatuje nejsilnější prasknutí.
@@ -212,9 +231,10 @@ function tear(geom, piece, damage, spawn, material) {
 export function releaseTransit(group) {
   const damage = group.userData.transitDamage;
   if (!damage) return;
-  if (damage.shell.geometry !== damage.original) {
-    damage.shell.geometry.dispose();
-    damage.shell.geometry = damage.original;
+  for (const copy of [damage, damage.cabGlass]) {
+    if (!copy || copy.shell.geometry === copy.original) continue;
+    copy.shell.geometry.dispose();
+    copy.shell.geometry = copy.original;
   }
   delete group.userData.transitDamage;
 }

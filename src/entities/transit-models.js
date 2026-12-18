@@ -9,7 +9,8 @@ import {
   CABIN_SEATS,
 } from '../game/tram-cabin.js';
 import { Parts } from './models.js';
-import { transitMaterial as shellMat } from './transit-material.js';
+import { transitCabGlassMaterial as cabGlassMat, transitMaterial as shellMat } from './transit-material.js';
+import { professionMode } from './character-profession.js';
 import { makeSurfaceMaterial } from '../world/materials.js';
 import { SURFACE } from '../world/material-table.js';
 import { smoothNormals } from './car-body.js';
@@ -1123,6 +1124,23 @@ const ORIGINAL_TRANSIT = PARAMS.get('mhd') === 'puvodni' || PARAMS.get('obraz') 
 let transitModel = null;
 const transitModelGeo = new Map();
 
+/**
+ * Řidiči MHD a průhledné sklo kabiny (E147): s ?ridici=0 a bez profesí (?profese=0 a všude, kde se
+ * profese nestahují) ne, vozy pak vypadají přesně jako v E146. get(jméno) vrací hodnotu parametru adresy.
+ */
+export function transitDriversWanted(get) {
+  return get('ridici') !== '0' && professionMode(get) !== 'vypnuto';
+}
+let transitDrivers = transitDriversWanted((name) => PARAMS.get(name));
+
+/** Zapne nebo vypne stanoviště a průhledné sklo kabiny u nově vytvořených vozů (testy a přepínače). */
+export function setTransitDrivers(on) {
+  if (transitDrivers === on) return;
+  transitDrivers = on;
+  transitModelGeo.clear();
+}
+export const transitDriversOn = () => transitDrivers;
+
 /** Nastaví model MHD z Blenderu (nebo null). Volá se před vytvořením prvního vozu. */
 export function installTransitModel(model) {
   transitModel = !ORIGINAL_TRANSIT && validTransitModel(model) ? model : null;
@@ -1151,11 +1169,12 @@ export function transitModelGeometry(name, level, interior = false) {
   const key = `${name}/${interior ? 'interier' : level}`;
   let g = transitModelGeo.get(key);
   if (g) return g;
-  const parts = composeTransit(transitModel, name, level, interior);
+  const parts = composeTransit(transitModel, name, level, interior, transitDrivers);
   g = {
     shell: modelBuffer(parts.shell),
     lamps: modelBuffer(parts.lamps, false),
     panes: modelBuffer(parts.panes, false),
+    cabGlass: modelBuffer(parts.cabGlass),
     leaf: modelBuffer(parts.leaf),
   };
   transitModelGeo.set(key, g);
@@ -1173,8 +1192,17 @@ function modelSection(name, interior, sign, doors, width, leaves) {
   if (g.panes) group.add(new THREE.Mesh(g.panes, windowMat));
   const lamps = g.lamps ? new THREE.Mesh(g.lamps, lampMat) : null;
   if (lamps) group.add(lamps);
+  // Sklo kabiny (E147) má jen plná úroveň s řidiči. Článek, který je teď lehký, ho dostane skryté,
+  // aby přepnutí úrovně nepřidávalo děti skupiny.
+  const glassGeometry =
+    g.cabGlass ?? (transitDrivers && !interior ? transitModelGeometry(name, 'plna').cabGlass : null);
+  const cabGlass = glassGeometry ? new THREE.Mesh(glassGeometry, cabGlassMat) : null;
+  if (cabGlass) {
+    cabGlass.visible = g.cabGlass !== null;
+    group.add(cabGlass);
+  }
   if (sign) group.userData.sign = sign;
-  group.userData.transitModel = { name, level, interior, shell, lamps };
+  group.userData.transitModel = { name, level, interior, shell, lamps, cabGlass };
   mountDoors(group, g.leaf, doors, width, leaves);
   return group;
 }
@@ -1190,6 +1218,7 @@ export function setTransitLevel(group, level) {
   const g = transitModelGeometry(state.name, level);
   state.shell.geometry = g.shell;
   if (state.lamps && g.lamps) state.lamps.geometry = g.lamps;
+  if (state.cabGlass) state.cabGlass.visible = g.cabGlass !== null;
   group.userData.doors.mesh.geometry = g.leaf;
   state.level = level;
   return true;

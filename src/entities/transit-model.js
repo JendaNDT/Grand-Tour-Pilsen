@@ -57,6 +57,7 @@ export const TRANSIT_PIECES = [
 const PART = Object.fromEntries(TRANSIT_PARTS.map((name, i) => [name, i]));
 const LOOSE = [PART.zrcatka, PART['kryt-narazniku']];
 const CAB_GLASS = PART['kabina-sklo'];
+const CAB = [PART.stanoviste, PART.kabina];
 const GLASS = TRANSIT_SLOTS.indexOf('sklo');
 
 const srgb = (hex) =>
@@ -164,12 +165,18 @@ function gather(entries) {
 const LEAF_STYLE = { 'tram-predni': 'tram', 'tram-stredni': 'tram', 'tram-zadni': 'tram' };
 
 /**
- * Složí článek nebo vůz name na úrovni level. Zvenku: karoserie s vnějším sklem a sklem kabiny a světla.
- * Uvnitř (interior = true, vždy plná úroveň): karoserie bez vnějšího skla s interiérem, sklem kabiny
- * (i oknem ve stěně kabiny tramvaje), průhledná okna a světla včetně stropních. Stanoviště řidiče se
- * nekreslí. Vrací { shell, lamps, panes, leaf }; lamps a panes jsou null, když článek nic takového nemá.
+ * Složí článek nebo vůz name na úrovni level. Vrací { shell, lamps, panes, cabGlass, leaf }; lamps, panes
+ * a cabGlass jsou null, když článek nic takového nemá.
+ *
+ * Bez řidičů (cabs = false, E146) se stanoviště nekreslí a sklo kabiny patří do karoserie: zvenku
+ * s vnějším sklem, uvnitř (interior = true, vždy plná úroveň) s interiérem včetně okna ve stěně kabiny
+ * tramvaje; průhledná jsou jen okna interiéru.
+ *
+ * S řidiči (E147) v plné úrovni: zvenku karoserie se stanovištěm a vnitřkem kabiny a sklo kabiny zvlášť
+ * (cabGlass, průhledné). Uvnitř karoserie se stanovištěm a okno ve stěně kabiny mezi průhlednými okny;
+ * vnější sklo kabiny je zevnitř vidět jen rubem, a proto se nekreslí. Lehká úroveň je stejná jako bez řidičů.
  */
-export function composeTransit(model, name, level, interior = false) {
+export function composeTransit(model, name, level, interior = false, cabs = false) {
   if (!TRANSIT_VEHICLES.includes(name) || !TRANSIT_LEVELS.includes(level)) throw new Error('neznámý vůz ' + name);
   const get = (piece) => {
     const value = model.get(piece);
@@ -178,25 +185,42 @@ export function composeTransit(model, name, level, interior = false) {
   };
   const outside = get(`${name}-${interior ? 'plna' : level}`);
   const leaf = get(`kridlo-${LEAF_STYLE[name] ?? name}-${interior ? 'plna' : level}`);
+  const withCab = cabs && (interior || level === 'plna');
   if (!interior) {
     return {
-      shell: gather([[outside, [PART.karoserie, PART.vnejsi, CAB_GLASS, ...LOOSE]]]),
+      shell: gather([
+        [
+          outside,
+          withCab
+            ? [PART.karoserie, PART.vnejsi, ...LOOSE, ...CAB]
+            : [PART.karoserie, PART.vnejsi, CAB_GLASS, ...LOOSE],
+        ],
+      ]),
       lamps: gather([[outside, [PART.svetla]]]),
       panes: null,
+      cabGlass: withCab ? gather([[outside, [CAB_GLASS]]]) : null,
       leaf: gather([[leaf, [PART.karoserie]]]),
     };
   }
   const inside = get(`${name}-interier`);
   return {
-    shell: gather([
-      [outside, [PART.karoserie, CAB_GLASS, ...LOOSE]],
-      [inside, [PART.interier, CAB_GLASS]],
-    ]),
+    shell: gather(
+      withCab
+        ? [
+            [outside, [PART.karoserie, ...LOOSE, PART.stanoviste]],
+            [inside, [PART.interier]],
+          ]
+        : [
+            [outside, [PART.karoserie, CAB_GLASS, ...LOOSE]],
+            [inside, [PART.interier, CAB_GLASS]],
+          ],
+    ),
     lamps: gather([
       [outside, [PART.svetla]],
       [inside, [PART['stropni-svetla']]],
     ]),
-    panes: gather([[inside, [PART.okna]]]),
+    panes: gather([[inside, withCab ? [PART.okna, CAB_GLASS] : [PART.okna]]]),
+    cabGlass: null,
     leaf: gather([[leaf, [PART.karoserie]]]),
   };
 }
@@ -233,7 +257,9 @@ export function transitCabs(model, name) {
 /** Počet trojúhelníků článku včetně křídel dveří (count = počet křídel). */
 export function transitTriangles(vehicle, leaves) {
   const tri = (mesh) => (mesh ? mesh.index.length / 3 : 0);
-  return tri(vehicle.shell) + tri(vehicle.lamps) + tri(vehicle.panes) + leaves * tri(vehicle.leaf);
+  return (
+    tri(vehicle.shell) + tri(vehicle.lamps) + tri(vehicle.panes) + tri(vehicle.cabGlass) + leaves * tri(vehicle.leaf)
+  );
 }
 
 // Plný model do 60 m od kamery, lehký od 75 m. Mezi tím zůstane úroveň, jakou vůz měl,

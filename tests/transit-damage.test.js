@@ -11,19 +11,25 @@ import {
   installTransitModel,
   makeSorBus,
   makeTramSection,
+  setTransitDrivers,
   setTransitLevel,
+  transitDriversOn,
 } from '../src/entities/transit-models.js';
 import { TRANSIT_DENT, dentTransit, releaseTransit, transitShell } from '../src/entities/transit-damage.js';
 
 applyQualityProfile('high');
 const model = carModelParts(readFileSync('public/' + TRANSIT_MODEL_URL));
 
-function withModel(fn) {
+// Bez řidičů (E147, ?ridici=0) je sklo kabiny v karoserii jako v E146.
+const DRIVERS_DEFAULT = transitDriversOn();
+function withModel(fn, drivers = false) {
+  setTransitDrivers(drivers);
   assert.equal(installTransitModel(model), true);
   try {
     return fn();
   } finally {
     installTransitModel(null);
+    setTransitDrivers(DRIVERS_DEFAULT);
   }
 }
 
@@ -132,3 +138,45 @@ test('náraz auta do rohu autobusu ulomí zrcátko nad ním, náraz doprostřed 
     assert.ok(torn.has('zrcatkap') && !torn.has('zrcatkal'), [...torn].join());
     assert.ok(spawned.length === 1 && spawned[0].y > 1.8, 'odpadlé zrcátko je nahoře');
   }));
+
+test('s řidiči se promáčkne a popraská i samostatné sklo kabiny a konec jízdy ho vrátí', () =>
+  withModel(() => {
+    const bus = makeSorBus();
+    const { cabGlass } = bus.userData.transitModel;
+    const shared = cabGlass.geometry;
+    const half = BUS_SECTION.length / 2;
+    const front = new Vector3(0.4, 1.6, half + 0.05),
+      inward = new Vector3(0, 0, -1);
+    assert.equal(
+      dentTransit(bus, 20, front, inward, () => {}),
+      true,
+    );
+    const damage = bus.userData.transitDamage;
+    assert.notEqual(cabGlass.geometry, shared, 'poškozený autobus má vlastní kopii skla kabiny');
+    assert.equal(makeSorBus().userData.transitModel.cabGlass.geometry, shared, 'ostatní autobusy zůstanou celé');
+    assert.ok(damage.cracked > 0.05, 'čelní sklo nově popraskalo ' + damage.cracked);
+    const colors = cabGlass.geometry.attributes.color,
+      source = shared.attributes.color,
+      after = cabGlass.geometry.attributes.position,
+      before = shared.attributes.position;
+    let frosted = 0,
+      moved = 0;
+    for (let i = 0; i < colors.count; i++) {
+      if (colors.getX(i) > source.getX(i) + 0.2) frosted++;
+      const shift = Math.hypot(
+        after.getX(i) - before.getX(i),
+        after.getY(i) - before.getY(i),
+        after.getZ(i) - before.getZ(i),
+      );
+      assert.ok(shift <= TRANSIT_DENT.max + 1e-6);
+      if (shift > 0.02) moved++;
+    }
+    assert.ok(frosted > 3, 'popraskané vrcholy skla kabiny ' + frosted);
+    assert.ok(moved > 3, 'promáčknuté vrcholy skla kabiny ' + moved);
+    // Sklo zůstane i po nárazu sklem: stejný náraz podruhé ho znovu nepopraská.
+    dentTransit(bus, 20, front, inward, () => {});
+    assert.equal(damage.cracked, 0);
+    releaseTransit(bus);
+    assert.equal(cabGlass.geometry, shared);
+    assert.equal(cabGlass.visible, true);
+  }, true));

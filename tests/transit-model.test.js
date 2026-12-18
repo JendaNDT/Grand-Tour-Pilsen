@@ -36,7 +36,10 @@ import {
   makeTramSection,
   makeTrolleybus,
   setModelDoors,
+  setTransitDrivers,
   setTransitLevel,
+  transitDriversOn,
+  transitDriversWanted,
   transitModelActive,
   updateTransitLevel,
 } from '../src/entities/transit-models.js';
@@ -72,12 +75,16 @@ const describe = (group) =>
     )
     .sort();
 const shellOf = (group) => group.children.find((c) => !c.isInstancedMesh && c.material.type !== 'MeshBasicMaterial');
-function withModel(fn) {
+// Bez řidičů (E147, ?ridici=0) vypadají vozy jako v E146; starší testy tak běží beze změny.
+const DRIVERS_DEFAULT = transitDriversOn();
+function withModel(fn, drivers = false) {
+  setTransitDrivers(drivers);
   assert.equal(installTransitModel(model), true);
   try {
     return fn();
   } finally {
     installTransitModel(null);
+    setTransitDrivers(DRIVERS_DEFAULT);
     applyQualityProfile('high');
   }
 }
@@ -164,6 +171,181 @@ test('poškozené body stanoviště hra nepoužije a model jinak přijme', () =>
   assert.deepEqual(transitCabs(without, 'bus'), []);
   assert.deepEqual(transitCabs(null, 'bus'), []);
   assert.ok(validTransitModel(broken({ konec: 2 })));
+});
+
+// Trojúhelníky karoserie, světel, oken a křídla v E146 (mhd.glb z 5a67946) pro vnějšek plné a lehké úrovně
+// a pro svezení.
+const E146 = {
+  'tram-predni/plna': [2204, 112, 0, 58],
+  'tram-predni/lehka': [708, 46, 0, 16],
+  'tram-predni/interier': [3128, 132, 52, 58],
+  'tram-stredni/plna': [1586, 0, 0, 58],
+  'tram-stredni/lehka': [556, 0, 0, 16],
+  'tram-stredni/interier': [2790, 20, 72, 58],
+  'tram-zadni/plna': [2154, 124, 0, 58],
+  'tram-zadni/lehka': [708, 46, 0, 16],
+  'tram-zadni/interier': [3078, 144, 52, 58],
+  'tatra/plna': [3924, 110, 0, 64],
+  'tatra/lehka': [1506, 42, 0, 12],
+  'tatra/interier': [5536, 130, 86, 64],
+  'bus/plna': [3647, 244, 0, 106],
+  'bus/lehka': [1084, 80, 0, 24],
+  'bus/interier': [4782, 264, 80, 106],
+  'trolejbus/plna': [4043, 206, 0, 78],
+  'trolejbus/lehka': [1303, 93, 0, 18],
+  'trolejbus/interier': [5173, 226, 74, 78],
+};
+// Rozdíly karoserie bez řidičů proti E146 (protokol E147): Tatra má v plné úrovni výřez čela pod sklem
+// (+26). Při svezení je vnější sklo kabiny celé v karoserii (v E146 jeho část ve vnějším skle chyběla):
+// zevnitř je vidět jen jeho rub, který se nekreslí. Autobus a trolejbus mají navíc posunutou přepážku.
+const E147_SHELL = {
+  'tatra/plna': 26,
+  'tatra/interier': 26,
+  'tram-predni/interier': 20,
+  'tram-zadni/interier': 20,
+  'bus/interier': 10,
+  'trolejbus/interier': 10,
+};
+const tri = (part) => (part ? part.index.length / 3 : 0);
+const CAB_VEHICLES = ['tram-predni', 'tram-zadni', 'tatra', 'bus', 'trolejbus'];
+
+test('bez řidičů skládá model vozy jako v E146: stejné sítě a počty trojúhelníků', () => {
+  for (const [key, [shell, lamps, panes, leaf]] of Object.entries(E146)) {
+    const [name, level] = key.split('/');
+    const inside = level === 'interier';
+    const parts = composeTransit(model, name, inside ? 'plna' : level, inside, false);
+    assert.deepEqual(
+      [tri(parts.shell), tri(parts.lamps), tri(parts.panes), tri(parts.leaf)],
+      [shell + (E147_SHELL[key] ?? 0), lamps, panes, leaf],
+      key,
+    );
+    assert.equal(parts.cabGlass, null, key);
+    // Stanoviště ani vnitřek kabiny se bez řidičů nekreslí.
+    const cab = [TRANSIT_PARTS.indexOf('stanoviste'), TRANSIT_PARTS.indexOf('kabina')];
+    assert.ok(!parts.shell.part.some((p) => cab.includes(p)), key);
+  }
+});
+
+test('řidiči přidají stanoviště a průhledné sklo kabiny jen v plné úrovni a jen vozům s kabinou', () => {
+  const GLASS = TRANSIT_PARTS.indexOf('kabina-sklo');
+  for (const [name, , { doors }, leaves] of VEHICLES) {
+    const count = doors.length * leaves;
+    const before = composeTransit(model, name, 'plna', false, false);
+    const after = composeTransit(model, name, 'plna', false, true);
+    // Lehká úroveň je s řidiči i bez nich stejná.
+    assert.deepEqual(composeTransit(model, name, 'lehka', false, true), composeTransit(model, name, 'lehka'), name);
+    if (!CAB_VEHICLES.includes(name)) {
+      assert.deepEqual(after, before, name);
+      continue;
+    }
+    // Sklo kabiny je celé ve zvláštní síti a je to sklo; v karoserii žádné nezůstalo.
+    const glass = before.shell.part.filter((p) => p === GLASS).length;
+    assert.equal(after.cabGlass.position.length / 3, glass, name);
+    assert.ok(after.cabGlass.glass.every((g) => g === 1) && after.cabGlass.part.every((p) => p === GLASS), name);
+    assert.ok(!after.shell.part.includes(GLASS), name);
+    // Přírůstek na vůz: stanoviště a vnitřek kabiny nejvýš 300 trojúhelníků (jedna kabina na článek).
+    const added = transitTriangles(after, count) - transitTriangles(before, count);
+    assert.ok(added > 60 && added <= 300, `${name} +${added}`);
+    // Při svezení přibude stanoviště; okno ve stěně kabiny tramvaje a Tatry je mezi průhlednými okny.
+    const ride = composeTransit(model, name, 'plna', true, true);
+    const rideBefore = composeTransit(model, name, 'plna', true, false);
+    assert.equal(ride.cabGlass, null, name);
+    const wall = name === 'bus' || name === 'trolejbus' ? 0 : 10;
+    assert.equal(tri(ride.panes) - tri(rideBefore.panes), wall, name);
+    assert.ok(transitTriangles(ride, count) - transitTriangles(rideBefore, count) <= 300, name);
+    assert.ok(ride.shell.part.includes(TRANSIT_PARTS.indexOf('stanoviste')), name);
+    assert.ok(!ride.shell.part.includes(TRANSIT_PARTS.indexOf('kabina')), name);
+  }
+});
+
+test('s řidiči má vůz s kabinou jedno volání kreslení navíc: sklo kabiny, v lehké úrovni skryté', () => {
+  const off = withModel(() => VEHICLES.map(([, make]) => [make(false), make(true)]));
+  withModel(() => {
+    assert.equal(transitDriversOn(), true);
+    for (const [v, [name, make]] of VEHICLES.entries()) {
+      const outside = make(false),
+        inside = make(true);
+      const extra = CAB_VEHICLES.includes(name) ? ['okna:MeshStandardNodeMaterial'] : [];
+      assert.deepEqual(describe(outside), [...describe(off[v][0]), ...extra].sort(), name);
+      assert.deepEqual(describe(inside), describe(off[v][1]), name);
+      const { cabGlass } = outside.userData.transitModel;
+      assert.equal(cabGlass?.visible ?? false, extra.length > 0, name);
+      if (!cabGlass) continue;
+      assert.equal(cabGlass.material.opacity, 0.35);
+      assert.equal(cabGlass.material.depthWrite, false);
+      assert.equal(cabGlass.castShadow, false);
+      // Daleko patří sklo zpět do (lehké) karoserie a zvláštní síť se skryje; blízko se zase ukáže.
+      assert.equal(setTransitLevel(outside, 'lehka'), true);
+      assert.equal(cabGlass.visible, false, name);
+      assert.equal(setTransitLevel(outside, 'plna'), true);
+      assert.equal(cabGlass.visible, true, name);
+    }
+    // Nízká předvolba: lehký vůz má sklo kabiny v karoserii.
+    applyQualityProfile('low');
+    const bus = makeSorBus();
+    assert.equal(bus.userData.transitModel.cabGlass.visible, false);
+  }, true);
+});
+
+test('čelním sklem kabiny je vidět stanoviště, ne skrz celý vůz', () => {
+  withModel(() => {
+    for (const [name, make, section] of VEHICLES) {
+      if (!CAB_VEHICLES.includes(name)) continue;
+      const group = make(false);
+      group.updateMatrixWorld(true);
+      const [cab] = transitCabs(model, name);
+      const end = cab.konec,
+        half = section.length / 2;
+      // Paprsek od čela ve výšce očí řidiče: nejdřív průhledné sklo kabiny, pak neprůhledné stanoviště
+      // nebo stěna kabiny do 3 m.
+      const start = new Vector3(cab.sedak[0], cab.sedak[1] + 0.65, end * (half + 1));
+      const hits = new Raycaster(start, new Vector3(0, 0, -end), 0, 5).intersectObject(group);
+      assert.ok(hits.length >= 2, name);
+      assert.equal(hits[0].object, group.userData.transitModel.cabGlass, name);
+      const solid = hits.find((hit) => !hit.object.material.transparent);
+      assert.ok(solid && solid.distance < 1 + 3, `${name} ${solid?.distance}`);
+    }
+  }, true);
+});
+
+test('při svezení v tramvaji a Tatře je oknem ve stěně kabiny vidět na stanoviště', () => {
+  withModel(() => {
+    for (const [name, make] of VEHICLES) {
+      if (!['tram-predni', 'tatra'].includes(name)) continue;
+      const group = make(true);
+      group.updateMatrixWorld(true);
+      // Střed okna ve stěně kabiny z modelu.
+      const piece = model.get(`${name}-interier`);
+      const center = new Vector3();
+      let n = 0;
+      for (let i = 0; i < piece.part.length; i++) {
+        if (piece.part[i] !== TRANSIT_PARTS.indexOf('kabina-sklo')) continue;
+        center.x += piece.position[i * 3];
+        center.y += piece.position[i * 3 + 1];
+        center.z += piece.position[i * 3 + 2];
+        n++;
+      }
+      center.divideScalar(n);
+      const start = center.clone().setZ(center.z - 0.5);
+      const hits = new Raycaster(start, new Vector3(0, 0, 1), 0, 3).intersectObject(group);
+      assert.ok(hits[0].object.material.transparent && hits[0].object.material.opacity < 0.15, name);
+      assert.ok(Math.abs(hits[0].distance - 0.5) < 0.02, name);
+      assert.ok(
+        hits.some((hit) => !hit.object.material.transparent),
+        name,
+      );
+    }
+  }, true);
+});
+
+test('řidiči se vypnou s ?ridici=0 a s ?profese=0 i bez modelu postav', () => {
+  const get = (params) => (name) => new URLSearchParams(params).get(name);
+  assert.equal(transitDriversWanted(get('')), true);
+  assert.equal(transitDriversWanted(get('ridici=0')), false);
+  assert.equal(transitDriversWanted(get('profese=0')), false);
+  assert.equal(transitDriversWanted(get('modely=0')), false);
+  assert.equal(transitDriversWanted(get('postava=stylizovana')), false);
+  assert.equal(transitDriversWanted(get('ridici=1&profese=ukazka')), true);
 });
 
 test('vozy z modelu se vejdou do rozpočtu: lehké nejvýš jako vozy z kódu, s interiérem do 9 000', () => {
@@ -298,32 +480,33 @@ test('souprava přepíná úrovně podrobnosti s odstupem, uvnitř zůstává pl
   assert.equal(setTransitLevel(plain, 'lehka'), false);
 });
 
-test('okny vozu z modelu je při svezení vidět ven ze sedadla i dovnitř z ulice', () => {
-  withModel(() => {
-    for (const [name, make] of VEHICLES) {
-      const group = make(true);
-      group.updateMatrixWorld(true);
-      // Uprostřed okna nad opěradlem sedadla (u Tatry jako dnešní zkouška pilotního vozu).
-      const [y, z] =
-        name === 'tatra'
-          ? [1.93, 4.7]
-          : name.startsWith('tram-')
-            ? [1.8, name === 'tram-stredni' ? 2.5 : 0.2]
-            : [1.8, 1.2];
-      for (const side of [-1, 1]) {
-        for (const outside of [false, true]) {
-          const start = new Vector3(side * (outside ? 1.6 : 0.81), y, z);
-          const ray = new Raycaster(start, new Vector3(side * (outside ? -1 : 1), 0, 0), 0, 0.75);
-          const hits = ray.intersectObject(group);
-          assert.ok(hits.length > 0, `${name} ${side} ${outside}`);
-          assert.ok(
-            hits.every((hit) => hit.object.material.transparent && hit.object.material.opacity < 0.15),
-            `${name} ${side} ${outside}`,
-          );
+test('okny vozu z modelu je při svezení vidět ven ze sedadla i dovnitř z ulice (s řidiči i bez nich)', () => {
+  for (const drivers of [false, true])
+    withModel(() => {
+      for (const [name, make] of VEHICLES) {
+        const group = make(true);
+        group.updateMatrixWorld(true);
+        // Uprostřed okna nad opěradlem sedadla (u Tatry jako dnešní zkouška pilotního vozu).
+        const [y, z] =
+          name === 'tatra'
+            ? [1.93, 4.7]
+            : name.startsWith('tram-')
+              ? [1.8, name === 'tram-stredni' ? 2.5 : 0.2]
+              : [1.8, 1.2];
+        for (const side of [-1, 1]) {
+          for (const outside of [false, true]) {
+            const start = new Vector3(side * (outside ? 1.6 : 0.81), y, z);
+            const ray = new Raycaster(start, new Vector3(side * (outside ? -1 : 1), 0, 0), 0, 0.75);
+            const hits = ray.intersectObject(group);
+            assert.ok(hits.length > 0, `${name} ${side} ${outside}`);
+            assert.ok(
+              hits.every((hit) => hit.object.material.transparent && hit.object.material.opacity < 0.15),
+              `${name} ${side} ${outside}`,
+            );
+          }
         }
       }
-    }
-  });
+    }, drivers);
 });
 
 test('pohled ve voze z modelu sleduje sníženou podlahu Tatry a vyšší sedadla nad koly autobusu', () => {

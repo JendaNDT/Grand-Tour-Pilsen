@@ -15,3 +15,11 @@ const cabin = vec3(1, 0.79, 0.53)
 const color = vertexColor().rgb;
 const lamps = color.mul(step(0.9, color.r)).mul(env.night.mul(0.9).add(0.24));
 export const transitMaterial = makeBatchedSurfaceMaterial({ emissiveNode: glass.select(cabin, lamps) });
+// Sklo kabiny řidiče (E147): tónované a lesklé jako sklo karoserie, v noci stejně tlumeně svítí, ale je
+// z 65 % průhledné, aby byl vidět řidič a stanoviště. Zápis hloubky vypnutý jako u oken interiéru.
+export const transitCabGlassMaterial = makeBatchedSurfaceMaterial({
+  emissiveNode: glass.select(cabin, lamps),
+  transparent: true,
+  opacity: 0.35,
+  depthWrite: false,
+});
