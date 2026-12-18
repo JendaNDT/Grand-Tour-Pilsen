@@ -1,3 +1,19 @@
+# E147 · Řidiči MHD a pošťák
+
+Ve vozech MHD sedí řidiči a řidičky z E145 (`transit-drivers.js` v `src/game/` a `src/entities/`): postava
+podle čísla spoje, první článek čelem vpřed, L1 do 30 m, L2 do 75 m, ve voze hráče L0 (nízká předvolba jen
+při svezení, L1), nejvýš 8/8/4/0, bez stínu, posazení IK (`driveFit`, sedák, chodidla, volant nebo páka)
+nejvýš jedno za snímek, ohlédnutí ke dveřím. `mhd.py` přidal díly `kabina-sklo`, `stanoviste` a `kabina`
+(stanoviště ≤ 300 trojúhelníků, `mhd.glb` +50 840 B); sklo kabiny je v plné úrovni samostatná průhledná
+síť. Přepážka autobusu a trolejbusu je na 4,2 m. Pošťák (`post-round.js`, `post-walker.js`) chodí Po–Pá
+8:00–12:00, nejvýš jeden, s policisty a dělníky nejvýš polovina chodců, 150 m od náměstí, doručuje u domu
+do 6 m (póza `dorucovani`). `?ridici=0`, `?postak=0|vzdy`, `?profese=0`. Mac (Apple M4) u zastávky se 3 vozy:
+p95 práce vysoká +2,3 %, střední 0 %, při svezení +3,0/+4,1 %; řidič na ulici 2 volání a asi 2 700
+trojúhelníků na vůz, při svezení 1 volání a 5 000; rozpočtové zkoušky se stejnými čísly jako E146.
+Node 1 179/1 179, Python 396 (16 přeskočeno), prohlížeč na Macu: řidiči a pošťák 13/13, řidiči s rozpočtem
+9/9, rozpočtové zkoušky 17/17; závěrečný běh viz protokol.
+[Protokol](../E147.md)
+
 # E146 · Pracovní místa s dělníky
 
 Ve městě je 12 pracovních míst (8 u silnic, 4 u kolejí, aspoň dvě v každém obvodu, nejméně 500 m od náměstí)

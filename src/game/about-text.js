@@ -157,6 +157,8 @@ export const aboutHtml = (meta, rendering, version) => `
   <p>Pracovní místa z etapy E146 (výkop, hlína, zábrany s výstražnými světly, kužely, tabule „Práce na silnici“
   a lopaty dělníků) jsou vlastní tvorba projektu Grand Tour Pilsen v kódu hry. Piktogram tabule je nakreslený
   podle vzhledu české značky A15, žádný obrázek se nepřebírá.</p>
+  <p>Stanoviště řidiče ve vozech MHD z etapy E147 (sedačka, pult, volant a jízdní páka) a průhledné sklo kabiny
+  jsou vlastní tvorba projektu Grand Tour Pilsen ve skriptu modelu vozů.</p>
   <p>Východní sadový okruh až k Mlýnské strouze využívá geometrii OpenStreetMap (ODbL) a porovnání s ortofotem ČÚZK (CC BY 4.0). Loutky, lavičku, bustu, malované hlavy, terasu, lávku a pobřežní rostliny vymodeloval projekt podle městské dokumentace a katalogu Křížky a vetřelci.</p>
   <p>Modely pěti vodních prvků ve Smetanových a Kopeckého sadech, pomníků, loubí a výsadby vytvořil projekt. Polohy vycházejí z OpenStreetMap (ODbL), zeleň z ortofota ČÚZK (CC BY 4.0). Podobu děl zachycují katalog Sochy a města, městská encyklopedie, galerie v Chebu a dokumentace města Plzně.</p>
   <p>Historický exteriér věznice Bory je vlastní model a kresba projektu podle herních půdorysů OpenStreetMap (ODbL), dodaných leteckých pohledů a fotografie průčelí od autora Aisano (Wikimedia Commons, CC BY-SA 3.0).</p>

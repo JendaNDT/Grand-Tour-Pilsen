@@ -99,6 +99,16 @@ test('O hře i README uvádějí postavy profesí Rocketbox pod MIT (E145)', () 
   assert.match(licence, /Copyright \(c\) 2020 Microsoft/);
 });
 
+test('O hře i README uvádějí stanoviště řidiče a sklo kabiny jako vlastní tvorbu (E147)', () => {
+  const html = aboutHtml({}, 'WebGPU', 'zkouška');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const sources = readme.split('## Zdroje a licence dat\n')[1].split('\n## ')[0];
+  for (const credit of ['E147', 'sedačka, pult, volant a jízdní páka', 'průhledné sklo kabiny']) {
+    assert.ok(html.includes(credit), `O hře: ${credit}`);
+    assert.ok(sources.includes(credit), `README: ${credit}`);
+  }
+});
+
 test('obě varianty nápovědy uvádějí stejné ovládání Xbox a PlayStation', () => {
   for (const touch of [false, true]) {
     const html = helpHtml({ touch, debug: false });

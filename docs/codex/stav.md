@@ -55,6 +55,12 @@
    11 a 15 316), náměstí nejvýš 92,5 % limitu, geometrie profesí 8,51 MB (vysoká), 6,51 MB (nízká),
    7,53 MB (telefon), mez 10 MB.
 
+10. **Uzavření (rozpracované).** README (popis, technický odstavec, zdroje), věta v „O hře“ a test
+    `about-text` (E147), protokol `docs/E147.md`, záznam v historii. Snímky před a po nafocené na Macu
+    (`mereni/e147-pred.mjs`, sestavení 47d9107): 6× `pred-*` s `?ridici=0` (stejné pohledy jako náhledy,
+    běh „po“ dal stejné snímky), pošťák u domu `po-postak-dorucuje`, `po-postak-zboku` a `pred-postak-dorucuje`
+    (`?postak=0`), 54–165 kB, 1 280 × 720.
+
 ## Odchylky (do protokolu)
 
 - Tatra: čelní sklo bylo nálepkou přes plné čelo, proto je v plné úrovni čelo vyříznuté. Vnějšek
@@ -90,12 +96,14 @@
 
 ## Zbývá
 
-10. Uzavření (protokol, README, „O hře“, historie; konečný běh zkoušek v prohlížeči z pracovní kopie
-    na Macu: `@zaklad` a dotčené specs).
+- Nahrát 9 snímků z Macu (se souhlasem autora) a vrátit do protokolu část „Snímky před a po“.
+- Závěrečný běh na Macu z pracovní kopie (se souhlasem s přepnutím): `@zaklad` a dotčené zkoušky, výsledky
+  do protokolu a historie, pak prázdný stav.
 
 ## Poslední testy
 
 - Kroky 1–7: `npm run test:python` 396 OK (16 přeskočeno), `npm test` 1 178/1 178, lint, format:check, build.
 - Krok 8: na Macu 13/13 za 19,8 min (kopie specs v `mereni/e147-k8-specs`, jen cesty importů).
+- Krok 10: `npm test` 1 179/1 179, lint a build bez chyb.
 - Krok 9: `npm test` 1 178/1 178, lint, format:check a build bez chyb. Na Macu `transit-drivers.spec.js` 9/9
   a rozpočtové zkoušky 17/17 (viz krok 9); `post.spec.js` beze změny od kroku 8.
