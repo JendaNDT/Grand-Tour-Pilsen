@@ -59,7 +59,8 @@
     `about-text` (E147), protokol `docs/E147.md`, záznam v historii. Snímky před a po nafocené na Macu
     (`mereni/e147-pred.mjs`, sestavení 47d9107): 6× `pred-*` s `?ridici=0` (stejné pohledy jako náhledy,
     běh „po“ dal stejné snímky), pošťák u domu `po-postak-dorucuje`, `po-postak-zboku` a `pred-postak-dorucuje`
-    (`?postak=0`), 54–165 kB, 1 280 × 720.
+    (`?postak=0`), 54–165 kB, 1 280 × 720. Nahrané přes dočasnou větev, md5 souhlasí s Macem; část
+    „Snímky před a po“ je zpět v protokolu.
 
 ## Odchylky (do protokolu)
 
@@ -96,7 +97,6 @@
 
 ## Zbývá
 
-- Nahrát 9 snímků z Macu (se souhlasem autora) a vrátit do protokolu část „Snímky před a po“.
 - Závěrečný běh na Macu z pracovní kopie (se souhlasem s přepnutím): `@zaklad` a dotčené zkoušky, výsledky
   do protokolu a historie, pak prázdný stav.
 
