@@ -123,7 +123,7 @@ const FILES = [
   // realistické postavy (E144), výchozí; s ?postava=stylizovana|puvodni a ?modely=0 se nestahují, viz loadAll
   ['characterModelMh', MH_MODEL_URL, 2_198_000],
   ['carModel', CAR_MODEL_URL, 689_000],
-  ['transitModel', TRANSIT_MODEL_URL, 1_349_000],
+  ['transitModel', TRANSIT_MODEL_URL, 1_411_000],
 ];
 
 export async function loadCityTile(file, signal, fingerprint = false) {

@@ -32,6 +32,8 @@ export const TRANSIT_SLOTS = [
   'disk',
 ];
 // Zrcátka a kryty nárazníků (E141) jsou samostatné díly na konci seznamu, aby po nárazu mohly odpadnout.
+// Za nimi jsou díly stanoviště řidiče (E147): sklo kabiny (bez řidičů patří ke karoserii), stanoviště
+// (sedačka, pult, volant nebo páka, v tramvajích stěny kabiny) a kabina (vnitřek kabiny vidět jen zvenku).
 export const TRANSIT_PARTS = [
   'karoserie',
   'vnejsi',
@@ -41,6 +43,9 @@ export const TRANSIT_PARTS = [
   'stropni-svetla',
   'zrcatka',
   'kryt-narazniku',
+  'kabina-sklo',
+  'stanoviste',
+  'kabina',
 ];
 export const TRANSIT_VEHICLES = ['tram-predni', 'tram-stredni', 'tram-zadni', 'tatra', 'bus', 'trolejbus'];
 export const TRANSIT_LEVELS = ['plna', 'lehka'];
@@ -51,6 +56,7 @@ export const TRANSIT_PIECES = [
 ];
 const PART = Object.fromEntries(TRANSIT_PARTS.map((name, i) => [name, i]));
 const LOOSE = [PART.zrcatka, PART['kryt-narazniku']];
+const CAB_GLASS = PART['kabina-sklo'];
 const GLASS = TRANSIT_SLOTS.indexOf('sklo');
 
 const srgb = (hex) =>
@@ -158,10 +164,10 @@ function gather(entries) {
 const LEAF_STYLE = { 'tram-predni': 'tram', 'tram-stredni': 'tram', 'tram-zadni': 'tram' };
 
 /**
- * Složí článek nebo vůz name na úrovni level. Zvenku: karoserie s vnějším sklem a světla.
- * Uvnitř (interior = true, vždy plná úroveň): karoserie bez vnějšího skla s interiérem,
- * průhledná okna a světla včetně stropních. Vrací { shell, lamps, panes, leaf };
- * lamps a panes jsou null, když článek nic takového nemá.
+ * Složí článek nebo vůz name na úrovni level. Zvenku: karoserie s vnějším sklem a sklem kabiny a světla.
+ * Uvnitř (interior = true, vždy plná úroveň): karoserie bez vnějšího skla s interiérem, sklem kabiny
+ * (i oknem ve stěně kabiny tramvaje), průhledná okna a světla včetně stropních. Stanoviště řidiče se
+ * nekreslí. Vrací { shell, lamps, panes, leaf }; lamps a panes jsou null, když článek nic takového nemá.
  */
 export function composeTransit(model, name, level, interior = false) {
   if (!TRANSIT_VEHICLES.includes(name) || !TRANSIT_LEVELS.includes(level)) throw new Error('neznámý vůz ' + name);
@@ -174,7 +180,7 @@ export function composeTransit(model, name, level, interior = false) {
   const leaf = get(`kridlo-${LEAF_STYLE[name] ?? name}-${interior ? 'plna' : level}`);
   if (!interior) {
     return {
-      shell: gather([[outside, [PART.karoserie, PART.vnejsi, ...LOOSE]]]),
+      shell: gather([[outside, [PART.karoserie, PART.vnejsi, CAB_GLASS, ...LOOSE]]]),
       lamps: gather([[outside, [PART.svetla]]]),
       panes: null,
       leaf: gather([[leaf, [PART.karoserie]]]),
@@ -183,8 +189,8 @@ export function composeTransit(model, name, level, interior = false) {
   const inside = get(`${name}-interier`);
   return {
     shell: gather([
-      [outside, [PART.karoserie, ...LOOSE]],
-      [inside, [PART.interier]],
+      [outside, [PART.karoserie, CAB_GLASS, ...LOOSE]],
+      [inside, [PART.interier, CAB_GLASS]],
     ]),
     lamps: gather([
       [outside, [PART.svetla]],
@@ -193,6 +199,35 @@ export function composeTransit(model, name, level, interior = false) {
     panes: gather([[inside, [PART.okna]]]),
     leaf: gather([[leaf, [PART.karoserie]]]),
   };
+}
+
+const point3 = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+
+/**
+ * Kabiny řidiče článku nebo vozu z pomocných bodů modelu (extras sítě `{vůz}-plna`, E147): konec vozu
+ * (+1 vpředu, −1 vzadu), zda v ní sedí řidič, střed sedáku, přední hrana opěradla (z), úchopy levé a pravé
+ * ruky, chodidla, podlaha a strop kabiny a ovladač ('volant' se středem, osou a poloměrem, nebo 'paka').
+ * Neplatné nebo chybějící údaje dají prázdný seznam: vůz pak jezdí bez řidiče.
+ */
+export function transitCabs(model, name) {
+  const cabs = model?.get(`${name}-plna`)?.extras?.stanoviste;
+  if (!Array.isArray(cabs)) return [];
+  const valid = cabs.every(
+    (cab) =>
+      (cab.konec === 1 || cab.konec === -1) &&
+      typeof cab.ridic === 'boolean' &&
+      point3(cab.sedak) &&
+      Number.isFinite(cab.zada) &&
+      cab.ruce?.length === 2 &&
+      cab.ruce.every(point3) &&
+      cab.nohy?.length === 2 &&
+      cab.nohy.every(point3) &&
+      Number.isFinite(cab.podlaha) &&
+      Number.isFinite(cab.strop) &&
+      (cab.ovladac === 'paka' ||
+        (cab.ovladac === 'volant' && point3(cab.volant) && point3(cab.osa) && Number.isFinite(cab.polomer))),
+  );
+  return valid ? cabs : [];
 }
 
 /** Počet trojúhelníků článku včetně křídel dveří (count = počet křídel). */

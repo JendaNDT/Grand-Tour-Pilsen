@@ -112,7 +112,8 @@ const LOOKS = CAR_SLOTS.map((name) => CAR_SLOT_LOOK[name]);
 /**
  * GLB → Map(jméno sítě → { position, normal, slot, part, index }).
  * position a normal jsou Float32Array (3 čísla na vrchol), slot a part Uint8Array
- * a index Uint32Array (3 vrcholy na trojúhelník).
+ * a index Uint32Array (3 vrcholy na trojúhelník). Uzel s pomocnými daty (extras, stanoviště řidiče
+ * vozů MHD z E147) je má v položce extras.
  */
 export function carModelParts(buffer) {
   const glb = parseGlb(buffer);
@@ -141,7 +142,9 @@ export function carModelParts(buffer) {
       slot[i] = Math.min(255, Math.round(uv[2 * i]));
       part[i] = Math.min(255, Math.round(uv[2 * i + 1]));
     }
-    pieces.set(node.name, { position, normal, slot, part, index });
+    const piece = { position, normal, slot, part, index };
+    if (node.extras && typeof node.extras === 'object') piece.extras = node.extras;
+    pieces.set(node.name, piece);
   }
   return pieces;
 }

@@ -9,6 +9,7 @@ import {
   TRANSIT_DETAIL_FAR,
   TRANSIT_DETAIL_NEAR,
   TRANSIT_MODEL_URL,
+  TRANSIT_PARTS,
   TRANSIT_PIECES,
   TRANSIT_SLOTS,
   TRANSIT_SLOT_LOOK,
@@ -16,6 +17,7 @@ import {
   interiorFloor,
   seatLift,
   standingLift,
+  transitCabs,
   transitLevelFor,
   transitTriangles,
   validTransitModel,
@@ -117,6 +119,51 @@ test('neúplný nebo poškozený model MHD hra odmítne', () => {
   assert.equal(validTransitModel(nan), false);
   assert.equal(installTransitModel(missing), false);
   assert.equal(transitModelActive(), false);
+});
+
+test('model nese stanoviště řidiče s body pro sedák, ruce a nohy jen u vozů s kabinou', () => {
+  assert.deepEqual(TRANSIT_PARTS.slice(-3), ['kabina-sklo', 'stanoviste', 'kabina']);
+  const expected = {
+    'tram-predni': [[1, true, 'paka']],
+    'tram-stredni': [],
+    'tram-zadni': [[-1, false, 'paka']],
+    tatra: [[1, true, 'paka']],
+    bus: [[1, true, 'volant']],
+    trolejbus: [[1, true, 'volant']],
+  };
+  for (const [name, cabs] of Object.entries(expected)) {
+    const got = transitCabs(model, name).map((cab) => [cab.konec, cab.ridic, cab.ovladac]);
+    assert.deepEqual(got, cabs, name);
+    for (const cab of transitCabs(model, name)) {
+      // Sedák je nad podlahou kabiny a pod stropem, chodidla na podlaze.
+      assert.ok(cab.sedak[1] > cab.podlaha + 0.4 && cab.sedak[1] < cab.strop - 1, name);
+      for (const foot of cab.nohy) assert.ok(Math.abs(foot[1] - cab.podlaha) < 0.01, name);
+    }
+  }
+  // Úchopy volantu leží na věnci.
+  const [bus] = transitCabs(model, 'bus');
+  for (const hand of bus.ruce)
+    assert.ok(Math.abs(Math.hypot(...hand.map((c, i) => c - bus.volant[i])) - bus.polomer) < 0.005);
+});
+
+test('poškozené body stanoviště hra nepoužije a model jinak přijme', () => {
+  const piece = model.get('bus-plna');
+  const [cab] = piece.extras.stanoviste;
+  const broken = (change) => {
+    const copy = new Map(model);
+    copy.set('bus-plna', { ...piece, extras: { stanoviste: [{ ...cab, ...change }] } });
+    return copy;
+  };
+  assert.deepEqual(transitCabs(broken({ konec: 2 }), 'bus'), []);
+  assert.deepEqual(transitCabs(broken({ sedak: [0, 'x', 1] }), 'bus'), []);
+  assert.deepEqual(transitCabs(broken({ ruce: [cab.ruce[0]] }), 'bus'), []);
+  assert.deepEqual(transitCabs(broken({ ovladac: 'volant', polomer: undefined }), 'bus'), []);
+  assert.deepEqual(transitCabs(broken({ ovladac: 'joystick' }), 'bus'), []);
+  const without = new Map(model);
+  without.set('bus-plna', { ...piece, extras: undefined });
+  assert.deepEqual(transitCabs(without, 'bus'), []);
+  assert.deepEqual(transitCabs(null, 'bus'), []);
+  assert.ok(validTransitModel(broken({ konec: 2 })));
 });
 
 test('vozy z modelu se vejdou do rozpočtu: lehké nejvýš jako vozy z kódu, s interiérem do 9 000', () => {

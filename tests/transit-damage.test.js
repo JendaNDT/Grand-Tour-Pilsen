@@ -45,7 +45,8 @@ function peakDent(group) {
 
 test('model MHD má zrcátka a kryty nárazníků jako samostatné díly a vozy je skládají do karoserie', () =>
   withModel(() => {
-    assert.deepEqual(TRANSIT_PARTS.slice(-2), ['zrcatka', 'kryt-narazniku']);
+    // Zrcátka a kryty mají od E141 díly 6 a 7; díly stanoviště řidiče (E147) přibyly za ně.
+    assert.deepEqual(TRANSIT_PARTS.slice(6, 8), ['zrcatka', 'kryt-narazniku']);
     const bus = makeSorBus();
     const parts = transitShell(bus).geometry.userData.parts;
     for (const name of ['zrcatka', 'kryt-narazniku']) assert.ok(parts.includes(TRANSIT_PARTS.indexOf(name)), name);

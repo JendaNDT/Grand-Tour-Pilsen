@@ -31,12 +31,13 @@ def cti_pristup(popis, binarni, index):
     return [cisla[i : i + sirka] for i in range(0, len(cisla), sirka)] if sirka > 1 else list(cisla)
 
 
-def prepis_kanonicky(cesta, cela_uv=False):
+def prepis_kanonicky(cesta, cela_uv=False, doplnky=None):
     """Přepíše GLB do pevného tvaru: seřazené vrcholy a trojúhelníky, vlastní rozložení bufferu.
 
     Tvar, normály, souřadnice textury, materiály ani jména dílů se nezmění. cela_uv: první souřadnice
     textury nesou jen malá celá čísla (auta z E138) a zapíšou se jako 16bitová celá čísla místo čísel
-    s plovoucí čárkou; soubor je tak o čtyři bajty na vrchol menší.
+    s plovoucí čárkou; soubor je tak o čtyři bajty na vrchol menší. doplnky: {jméno uzlu: extras}
+    s pomocnými daty pro hru (stanoviště řidiče vozů MHD z E147).
     """
     popis, binarni = nacti_glb(cesta)
     buffer = bytearray()
@@ -101,7 +102,7 @@ def prepis_kanonicky(cesta, cela_uv=False):
         'asset': popis['asset'],
         'scene': 0,
         'scenes': popis['scenes'],
-        'nodes': popis['nodes'],
+        'nodes': [dict(uzel, extras=doplnky[uzel['name']]) if doplnky and uzel.get('name') in doplnky else uzel for uzel in popis['nodes']],
         'meshes': site,
         'accessors': pristupy,
         'bufferViews': pohledy,

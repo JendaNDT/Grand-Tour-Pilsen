@@ -25,6 +25,7 @@ STYLY = ['tram', 'tatra', 'bus', 'trolejbus']
 SKUPINY = ['zluta', 'cervena', 'zelena', 'bila', 'seda', 'strecha', 'sklo', 'cerna', 'guma', 'kov', 'vnitrek']
 SKUPINY += ['svetlo', 'koncove', 'obrysove', 'podlaha', 'sedadlo', 'sedadlo-bus', 'stena', 'stropni', 'disk']
 DILY = ['karoserie', 'vnejsi', 'svetla', 'interier', 'okna', 'stropni-svetla', 'zrcatka', 'kryt-narazniku']
+DILY += ['kabina-sklo', 'stanoviste', 'kabina']
 LAK = {'tram-predni': 'zluta', 'tram-stredni': 'zluta', 'tram-zadni': 'zluta', 'tatra': 'zluta'}
 LAK |= {'bus': 'cervena', 'trolejbus': 'zelena'}
 
@@ -262,9 +263,15 @@ class TransitModelTest(unittest.TestCase):
         self.assertEqual(set(model), jmena)
         for jmeno, sit in model.items():
             self.assertEqual(sorted(k for k in sit if k != 'indexy'), ['NORMAL', 'POSITION', 'TEXCOORD_0'], jmeno)
-            # Vnějšek nese karoserii, vnější sklo, světla, zrcátka a kryty nárazníků (E141), interiér jen
-            # vnitřek, okna a stropní světla.
-            povolene = {0} if jmeno.startswith('kridlo-') else {3, 4, 5} if jmeno.endswith('-interier') else {0, 1, 2, 6, 7}
+            # Vnějšek nese karoserii, vnější sklo, světla, zrcátka a kryty nárazníků (E141), v plné úrovni
+            # i sklo kabiny, stanoviště a vnitřek kabiny (E147). Interiér nese vnitřek, okna, stropní světla
+            # a sklo okna ve stěně kabiny tramvaje.
+            if jmeno.startswith('kridlo-'):
+                povolene = {0}
+            elif jmeno.endswith('-interier'):
+                povolene = {3, 4, 5, 8}
+            else:
+                povolene = {0, 1, 2, 6, 7, 8, 9, 10} if jmeno.endswith('-plna') else {0, 1, 2, 6, 7}
             for skupina, dil in sit['TEXCOORD_0']:
                 self.assertTrue(0 <= skupina < len(SKUPINY), jmeno)
                 self.assertIn(dil, povolene, jmeno)
@@ -312,7 +319,7 @@ class TransitModelTest(unittest.TestCase):
             sirka, schody, vrch = OTVOR['tram' if vuz.startswith('tram-') else 'tatra' if vuz == 'tatra' else 'bus']
             X = PULSIRKA[styl(vuz)]
             for uroven in UROVNE:
-                telo = troj_dilu(model['%s-%s' % (vuz, uroven)], ('karoserie', 'vnejsi'))
+                telo = troj_dilu(model['%s-%s' % (vuz, uroven)], ('karoserie', 'vnejsi', 'kabina-sklo'))
                 kridla = kridla_zavrena(vuz, uroven)
                 for i, z in enumerate(DVERE[vuz]):
                     schod = schody[i] if len(schody) > 1 else schody[0]
@@ -362,7 +369,7 @@ class TransitModelTest(unittest.TestCase):
         model = site()
         for vuz, (y, z, sklon, sirka, bok) in CEDULE.items():
             for uroven in UROVNE:
-                telo = troj_dilu(model['%s-%s' % (vuz, uroven)], ('karoserie', 'vnejsi'))
+                telo = troj_dilu(model['%s-%s' % (vuz, uroven)], ('karoserie', 'vnejsi', 'kabina-sklo'))
                 vyska = 0.5 * sirka / 2.1
                 normala = (0.0, -math.sin(sklon), math.cos(sklon))
                 for u in (-0.45, 0.0, 0.45):
@@ -528,7 +535,7 @@ class TransitModelTest(unittest.TestCase):
     def test_interior_stays_inside_the_body(self):
         model = site()
         for vuz in VOZY:
-            obal = Steny(troj_dilu(model['%s-plna' % vuz], ('karoserie', 'vnejsi')))
+            obal = Steny(troj_dilu(model['%s-plna' % vuz], ('karoserie', 'vnejsi', 'kabina-sklo')))
             sirka, _, vrch = OTVOR['tram' if vuz.startswith('tram-') else 'tatra' if vuz == 'tatra' else 'bus']
             body = {tuple(round(c, 4) for c in b) for t in interier(vuz) for b in t}
             kloub = KLOUB.get(vuz, set())
@@ -589,3 +596,169 @@ class TransitDamagePartsTest(unittest.TestCase):
             self.assertTrue(all(y < 0.7 for _, y, _ in kryt), vuz)
             zs = [z for _, _, z in sit['POSITION']]
             self.assertTrue(all(abs(z) > max(zs) - 0.6 or abs(z) > -min(zs) - 0.6 for _, _, z in kryt), vuz)
+
+
+# Stanoviště řidiče (E147). Počty z E146 (public/models/mhd.glb 31ace17f): trojúhelníky skla vnějšku plné úrovně,
+# celého vnějšku plné úrovně (bez křídel) a lehké úrovně.
+SKLO_E146 = {'tram-predni': 324, 'tram-stredni': 160, 'tram-zadni': 324, 'tatra': 308, 'bus': 394, 'trolejbus': 384}
+VNEJSEK_E146 = {'tram-predni': 2316, 'tram-stredni': 1586, 'tram-zadni': 2278, 'tatra': 4034, 'bus': 3891, 'trolejbus': 4249}
+LEHKA_E146 = {'tram-predni': 754, 'tram-stredni': 556, 'tram-zadni': 754, 'tatra': 1548, 'bus': 1164, 'trolejbus': 1396}
+# Tatra má v plné úrovni pod čelním sklem výřez do kabiny: rozřezané buňky čela a rámeček skla místo plné gumy.
+VYREZ_TATRY = 26
+# Kabiny: konec vozu, zda v ní sedí řidič, odkud dál sahá sklo kabiny (u od středu vozu) a stěna kabiny interiéru.
+KABINY = {
+    'tram-predni': (1, True, 3.0, 3.29),
+    'tram-zadni': (-1, False, 3.0, 3.29),
+    'tatra': (1, True, 7.0, 6.72),
+    'bus': (1, True, 3.9, None),
+    'trolejbus': (1, True, 3.9, None),
+}
+STANOVISTE_STROP = 300
+
+
+def dily_site(sit):
+    pocty = {}
+    for i in range(0, len(sit['indexy']), 3):
+        dil = DILY[sit['TEXCOORD_0'][sit['indexy'][i]][1]]
+        pocty[dil] = pocty.get(dil, 0) + 1
+    return pocty
+
+
+def doplnky():
+    popis, _ = nacti_glb(DISTRIBUTED)
+    return {u['name']: u.get('extras') for u in popis['nodes']}
+
+
+class DriverCabTest(unittest.TestCase):
+    def test_cab_glass_is_the_old_glass_in_the_same_place(self):
+        model = site()
+        for vuz in VOZY:
+            sit = model['%s-plna' % vuz]
+            sklo = [t for t in troj_dilu(sit, ('karoserie', 'vnejsi', 'kabina-sklo'))]
+            skupiny = [SKUPINY[sit['TEXCOORD_0'][sit['indexy'][i]][0]] for i in range(0, len(sit['indexy']), 3) if DILY[sit['TEXCOORD_0'][sit['indexy'][i]][1]] in ('karoserie', 'vnejsi', 'kabina-sklo')]
+            self.assertEqual(sum(1 for sk in skupiny if sk == 'sklo'), SKLO_E146[vuz], vuz)
+            self.assertEqual(len(sklo), len(skupiny))
+            # Sklo kabiny je jen sklo a leží u konce s kabinou.
+            kabina = troj_dilu(sit, ('kabina-sklo',))
+            sk_kabiny = {SKUPINY[s] for (s, d) in sit['TEXCOORD_0'] if DILY[d] == 'kabina-sklo'}
+            if vuz not in KABINY:
+                self.assertEqual(kabina, [], vuz)
+                continue
+            konec, _, od, _ = KABINY[vuz]
+            self.assertEqual(sk_kabiny, {'sklo'}, vuz)
+            body = [b for t in kabina for b in t]
+            self.assertTrue(all(b[2] * konec > od for b in body), vuz)
+            # Čelní sklo nad 1,9 m a boční okno u řidiče (u Tatry je okno kabiny jen v čele).
+            self.assertTrue(any(b[1] > 1.9 and abs(b[0]) < 0.5 for b in body), vuz)
+            if vuz != 'tatra':
+                self.assertTrue(any(abs(b[0]) > PULSIRKA[styl(vuz)] - 0.01 for b in body), vuz)
+
+    def test_outside_looks_as_before_and_light_level_is_unchanged(self):
+        model = site()
+        for vuz in VOZY:
+            pocty = dily_site(model['%s-plna' % vuz])
+            vnejsek = sum(n for d, n in pocty.items() if d not in ('stanoviste', 'kabina'))
+            self.assertEqual(vnejsek, VNEJSEK_E146[vuz] + (VYREZ_TATRY if vuz == 'tatra' else 0), vuz)
+            lehka = dily_site(model['%s-lehka' % vuz])
+            self.assertEqual(sum(lehka.values()), LEHKA_E146[vuz], vuz)
+            self.assertFalse({'kabina-sklo', 'stanoviste', 'kabina'} & set(lehka), vuz)
+
+    def test_station_has_at_most_300_triangles_per_cab(self):
+        model = site()
+        for vuz in VOZY:
+            pocty = dily_site(model['%s-plna' % vuz])
+            stanoviste = pocty.get('stanoviste', 0) + pocty.get('kabina', 0)
+            if vuz in KABINY:
+                self.assertGreater(pocty.get('stanoviste', 0), 60, vuz)
+                self.assertLessEqual(stanoviste, STANOVISTE_STROP, vuz)
+            else:
+                self.assertEqual(stanoviste, 0, vuz)
+
+    def test_station_stays_inside_the_body_above_the_cab_floor(self):
+        model = site()
+        extras = doplnky()
+        for vuz, (konec, _, _, _) in KABINY.items():
+            sit = model['%s-plna' % vuz]
+            obal = Steny(troj_dilu(sit, ('karoserie', 'vnejsi', 'kabina-sklo')))
+            kabina = extras['%s-plna' % vuz]['stanoviste'][0]
+            X = PULSIRKA[styl(vuz)]
+            body = {tuple(round(c, 4) for c in b) for t in troj_dilu(sit, ('stanoviste', 'kabina')) for b in t}
+            self.assertTrue(body, vuz)
+            for b in body:
+                misto = (vuz,) + b
+                self.assertGreaterEqual(b[1], kabina['podlaha'] - 0.005, misto)
+                self.assertLessEqual(b[1], kabina['strop'] + 0.005, misto)
+                self.assertLessEqual(abs(b[0]), X - 0.05, misto)
+                # Nad každým bodem je střecha, pod ním spodek vozu a před ním čelo.
+                for osa, smer in ((1, 1), (1, -1), (2, konec)):
+                    self.assertIsNotNone(obal.paprsek(b, osa, smer), misto + (osa, smer))
+
+    def test_cab_points_seat_the_driver_at_the_controls(self):
+        model = site()
+        extras = doplnky()
+        for vuz in VOZY:
+            data = extras.get('%s-plna' % vuz)
+            if vuz not in KABINY:
+                self.assertIsNone(data, vuz)
+                continue
+            konec, ridic, _, _ = KABINY[vuz]
+            (kabina,) = data['stanoviste']
+            self.assertEqual((kabina['konec'], kabina['ridic']), (konec, ridic), vuz)
+            self.assertIsNone(extras['%s-lehka' % vuz], vuz)
+            stanoviste = Steny(troj_dilu(model['%s-plna' % vuz], ('stanoviste',)))
+            x, y, z = kabina['sedak']
+            # Sedák: pod bodem je plocha sedáku, 45–55 cm nad podlahou kabiny, opěradlo za ním.
+            t = stanoviste.paprsek((x, y + 0.3, z), 1, -1)
+            self.assertIsNotNone(t, vuz)
+            self.assertAlmostEqual(y + 0.3 - t, y, delta=0.01, msg=vuz)
+            self.assertTrue(0.45 <= y - kabina['podlaha'] <= 0.55, vuz)
+            self.assertTrue(0.1 <= konec * (z - kabina['zada']) <= 0.3, vuz)
+            self.assertGreaterEqual(kabina['strop'] - y, 1.0, vuz)
+            # Ruce dosáhnou z ramen (zhruba 55 cm nad sedákem) na úchopy; levá ruka je vlevo od řidiče.
+            for ruka, strana in zip(kabina['ruce'], (1, -1)):
+                rameno = (x + strana * konec * 0.18, y + 0.55, z - konec * 0.08)
+                dosah = math.dist(rameno, ruka)
+                self.assertTrue(0.3 <= dosah <= 0.65, (vuz, strana, round(dosah, 3)))
+                self.assertGreater((ruka[0] - x) * strana * konec, 0.05, (vuz, strana))
+                self.assertGreater(konec * (ruka[2] - z), 0.0, (vuz, strana))
+            if kabina['ovladac'] == 'volant':
+                stred, osa, R = kabina['volant'], kabina['osa'], kabina['polomer']
+                for ruka in kabina['ruce']:
+                    v = [ruka[i] - stred[i] for i in range(3)]
+                    self.assertAlmostEqual(math.sqrt(sum(c * c for c in v)), R, delta=0.002, msg=vuz)
+                    self.assertAlmostEqual(sum(v[i] * osa[i] for i in range(3)), 0.0, delta=0.002, msg=vuz)
+                    # Úchopy jsou v horní polovině věnce („za deset minut dvě“).
+                    self.assertGreater(ruka[1], stred[1], vuz)
+            else:
+                # Levá ruka na rukojeti páky (vrchol stanoviště do 5 cm), pravá na pultu.
+                vrcholy = [b for t in troj_dilu(model['%s-plna' % vuz], ('stanoviste',)) for b in t]
+                self.assertLess(min(math.dist(kabina['ruce'][0], b) for b in vrcholy), 0.05, vuz)
+                px, py, pz = kabina['ruce'][1]
+                t = stanoviste.paprsek((px, py + 0.2, pz), 1, -1)
+                self.assertIsNotNone(t, vuz)
+                self.assertAlmostEqual(py + 0.2 - t, py, delta=0.01, msg=vuz)
+            # Chodidla na podlaze kabiny před sedákem.
+            for noha in kabina['nohy']:
+                self.assertAlmostEqual(noha[1], kabina['podlaha'], delta=0.001, msg=vuz)
+                self.assertTrue(0.3 <= konec * (noha[2] - z) <= 0.65, (vuz, noha))
+
+    def test_cab_wall_window_is_cab_glass_of_the_interior(self):
+        for vuz, (konec, _, _, stena) in KABINY.items():
+            sklo = interier(vuz, None, ('kabina-sklo',))
+            if stena is None:
+                self.assertEqual(sklo, [], vuz)
+                continue
+            self.assertTrue(sklo, vuz)
+            for t in sklo:
+                for x, y, z in t:
+                    self.assertAlmostEqual(z * konec, stena - 0.008, delta=0.002, msg=vuz)
+                    self.assertTrue(0.0 < x < 0.6, vuz)
+
+    def test_bus_partition_is_behind_the_driver_seat(self):
+        extras = doplnky()
+        for vuz in ('bus', 'trolejbus'):
+            kabina = extras['%s-plna' % vuz]['stanoviste'][0]
+            prepazka = [b for t in interier(vuz, ('stena',), ('interier',)) for b in t if b[0] > 0.19 and abs(b[1] - 1.55) < 0.01]
+            self.assertTrue(prepazka, vuz)
+            z = max(b[2] for b in prepazka)
+            self.assertTrue(0.03 < kabina['zada'] - z < 0.25, (vuz, z))
