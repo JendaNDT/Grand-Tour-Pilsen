@@ -145,9 +145,52 @@ async function driverPixels(page, trip, info, name) {
   return { ...seen, box: box.map((c) => Math.round(c * 100) / 100) };
 }
 
+/**
+ * Rozpočet řidiče (E147): volání a trojúhelníky řidiče vozu a průhledného skla jeho kabiny ve všech
+ * průchodech snímku, rozdíl snímku s nimi a bez nich (jako crowdCost v crowd.js).
+ */
+async function driverCost(page, trip) {
+  return page.evaluate(async (trip) => {
+    const g = __game;
+    const v = g.ride ?? g.transit.vehicles.find((vehicle) => vehicle.event.trip.id === trip);
+    const driver = g.transit.drivers.driverOf(v);
+    const glass = v.meshes[0].userData.transitModel.cabGlass;
+    const shown = glass?.visible ?? false;
+    const frame = async () => {
+      g.render();
+      await g.renderer.backend.device?.queue.onSubmittedWorkDone();
+      return __perf.renderStats();
+    };
+    const cost = (a, b) => ({ calls: a.calls - b.calls, triangles: a.triangles - b.triangles });
+    await frame();
+    const all = await frame();
+    driver.mesh.visible = false;
+    await frame();
+    const withoutDriver = await frame();
+    if (glass) glass.visible = false;
+    await frame();
+    const withoutGlass = await frame();
+    driver.mesh.visible = true;
+    if (glass) glass.visible = shown;
+    await frame();
+    return {
+      level: driver.level,
+      model: driver.mesh.geometry.index.count / 3,
+      driver: cost(all, withoutDriver),
+      glass: cost(withoutDriver, withoutGlass),
+    };
+  }, trip);
+}
+// Stanoviště v karoserii přidá nejvýš 300 trojúhelníků (tests/transit-model.test.js), sklo kabiny se jen
+// přesune z karoserie do vlastní sítě (+1 volání, trojúhelníky stejné). Na vůz s řidičem smí přibýt nejvýš
+// 2 volání a 3 000 trojúhelníků, při svezení 5 500: na řidiče tedy zbývá 2 700 a 5 200.
+const STATION_MAX = 300;
+
 // každý vůz zvlášť s vlastním limitem: jeden vůz i s načtením hry trvá na Macu (M4) 79–101 s
 for (const service of SERVICES)
-  test(`E147 – řidič sedí (${service.title}), je vidět do 60 m a ve 100 m není`, async ({ page }, info) => {
+  test(`E147 – řidič sedí (${service.title}), je vidět do 60 m, ve 100 m není a vejde se do rozpočtu`, async ({
+    page,
+  }, info) => {
     test.setTimeout(testTimeout(180_000));
     const errors = watchErrors(page);
     await boot(page, `quality=high&adapt=0&date=${DATE}&hour=10&seed=1729`);
@@ -244,6 +287,13 @@ for (const service of SERVICES)
     const seen = await driverPixels(page, service.trip, info, service.title + ' zblízka');
     await info.attach(service.title + ' pixely', { body: JSON.stringify(seen), contentType: 'application/json' });
     expect(seen.pixels, `${service.title} ${JSON.stringify(seen)}`).toBeGreaterThan(Math.max(1500, seen.noise * 3));
+    const cost = await driverCost(page, service.trip);
+    await info.attach(service.title + ' rozpočet', { body: JSON.stringify(cost), contentType: 'application/json' });
+    const text = `${service.title} ${JSON.stringify(cost)}`;
+    expect(cost.level, text).toBe('L1');
+    expect(cost.driver.triangles, text).toBeGreaterThan(0);
+    expect(cost.driver.calls + cost.glass.calls, text).toBeLessThanOrEqual(2);
+    expect(cost.driver.triangles, text).toBeLessThanOrEqual(3000 - STATION_MAX);
     await page.evaluate(() => (__game.player.mesh.visible = true));
     expect(errors).toEqual([]);
   });
@@ -291,6 +341,7 @@ async function ride(page, service, info) {
     __step(1 / 60);
   });
   const seen = await driverPixels(page, service.trip, info, service.title + ' svezení');
+  const cost = await driverCost(page, service.trip);
   // zkouška chůze uličkou mimo sedadla: 4 s vpřed na straně řidiče (+x), pak 4 s vpřed na straně dveří
   // a 2 s vpředu do strany řidiče
   const walk = [];
@@ -338,12 +389,14 @@ async function ride(page, service, info) {
       }
   }
   await page.evaluate(() => __game._alight(true));
-  return { boarded, seen, walk };
+  return { boarded, seen, cost, walk };
 }
 
 // každý vůz zvlášť: svezení jedním vozem i s načtením hry trvá na Macu (M4) 112–139 s
 for (const service of SERVICES)
-  test(`E147 – při svezení (${service.title}) je řidič vidět a hráč na jeho místo nedojde`, async ({ page }, info) => {
+  test(`E147 – při svezení (${service.title}) je řidič vidět, vejde se do rozpočtu a hráč na jeho místo nedojde`, async ({
+    page,
+  }, info) => {
     test.setTimeout(testTimeout(240_000));
     const errors = watchErrors(page);
     await boot(page, `quality=high&adapt=0&date=${DATE}&hour=10&seed=1729`);
@@ -354,6 +407,11 @@ for (const service of SERVICES)
     expect(result.boarded.level, text).toBe('L0');
     // v tramvajích je řidič vidět jen oknem ve dveřích kabiny (hlava a rameno)
     expect(result.seen.pixels, text).toBeGreaterThan(Math.max(400, result.seen.noise));
+    // rozpočet svezení: řidič L0 nejvýš 5 500 trojúhelníků se stanovištěm, sklo kabiny je v karoserii
+    const cost = `${service.title} ${JSON.stringify(result.cost)}`;
+    expect(result.cost.driver.triangles, cost).toBeGreaterThan(0);
+    expect(result.cost.driver.calls + result.cost.glass.calls, cost).toBeLessThanOrEqual(2);
+    expect(result.cost.driver.triangles, cost).toBeLessThanOrEqual(5500 - STATION_MAX);
     const front = Math.max(...result.walk.map((step) => step.z));
     expect(front, `${service.title}: hráč došel dopředu`).toBeGreaterThan(result.walk[0].z);
     for (const step of result.walk) {

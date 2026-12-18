@@ -1,6 +1,6 @@
 import { recordFrameAllocations } from './frame-allocations.mjs';
 // Měří běžnou smyčku hry v Chromiu. Jízda a let mají pevné výchozí body.
-import { CABIN_SERVICES, PILOT_TRIP } from '../src/game/tram-cabin.js';
+import { ARTICULATED_TRIP, BUS_TRIP, CABIN_SERVICES, PILOT_TRIP } from '../src/game/tram-cabin.js';
 import { frameBudgets } from '../src/game/frame-budget.js';
 import { crowdPolice } from '../src/game/police-patrols.js';
 import { ROADWORKS_SITES, roadworksLayout } from '../src/game/roadworks-sites.js';
@@ -40,6 +40,18 @@ const ROADWORKS_SITE = (() => {
   const { site, frame } = big.reduce((a, b) => (b.pieces.length > a.pieces.length ? b : a));
   return { id: site.id, x: site.x, z: site.z, ...frame };
 })();
+// --ridici (E147): hrdina stojí u nástupiště 54527/2 zastávky Sady Pětatřicátníků, kde jezdí tramvaje
+// i autobusy. Zmrazená hra běží od 14:12, dokud nejsou do 60 m od hrdiny aspoň 3 vozy MHD (podle jízdního
+// řádu kolem 14:15); kamera pak hledí k nim a měří se 10 s. S ?ridici=0 stejné místo a chvíle bez řidičů.
+// --ridici --svezeni: hráč jede článkovou tramvají a autobusem z CABIN_SERVICES, stojí vpředu a hledí
+// na hlavu řidiče; s ?ridici=0 stejný záběr na prázdné stanoviště.
+const drivers = args.includes('--ridici');
+const driverRide = args.includes('--svezeni');
+if (driverRide && !drivers) throw new Error('Svezení s řidičem měř s --ridici --svezeni.');
+const DRIVER_STOP = { name: 'Sady Pětatřicátníků', code: '54527/2' };
+// Oči řidiče v osách prvního článku: pánev ze zkoušky transit-drivers.spec.js a 0,68 m nahoru. Stejný cíl
+// pohledu i s ?ridici=0, aby obě verze měřily stejný záběr.
+const DRIVER_EYES = { [ARTICULATED_TRIP]: [0, 1.66, 3.76], [BUS_TRIP]: [0.62, 1.63, 4.62] };
 // stejný počet jako QUALITY.peds v src/game/graphics-quality.js
 const CROWD = { ultra: 32, high: 32, medium: 20, low: 10 };
 const cameraCases = {
@@ -53,9 +65,24 @@ if (cameraScenario !== undefined && !Object.hasOwn(cameraCases, cameraScenario))
 if (crowd && cameraScenario !== 'foot-behind') throw new Error('Dav měř s --camera=foot-behind.');
 if (professionCrowd && !crowd) throw new Error('Policisty v davu měř s --dav.');
 if (roadworks && (cameraScenario || crowd)) throw new Error('Pracovní místo měř samostatně.');
+if (
+  drivers &&
+  (cameraScenario ||
+    crowd ||
+    roadworks ||
+    pizza ||
+    pool ||
+    cabin ||
+    rush ||
+    release ||
+    centerFlight ||
+    args.includes('--pilot'))
+)
+  throw new Error('Řidiče MHD měř samostatně.');
 if (cameraScenario && (pizza || pool || cabin || rush || release || centerFlight || args.includes('--pilot')))
   throw new Error('Pohled kamery měř samostatně.');
-const work = Boolean(cameraScenario) || roadworks || pizza || pool || cabin || rush || args.includes('--work');
+const work =
+  Boolean(cameraScenario) || drivers || roadworks || pizza || pool || cabin || rush || args.includes('--work');
 const pilot = !cabin && !rush && (release || centerFlight || args.includes('--pilot'));
 if (allocations && !work) throw Error('Sledování paměti zapni u pracovního scénáře.');
 if (cabin && (rush || release)) throw new Error('Jízdu v MHD měř samostatně.');
@@ -66,8 +93,10 @@ if (!url.searchParams.has('seed')) url.searchParams.set('seed', 1729);
 if (work) {
   url.searchParams.set('adapt', args.includes('--adaptive') ? '1' : '0');
   if (rush && !url.searchParams.has('quality')) url.searchParams.set('quality', 'high');
-  if (!url.searchParams.has('date')) url.searchParams.set('date', rush || cabin ? '2026-11-09' : '2026-11-17');
-  if (!url.searchParams.has('hour')) url.searchParams.set('hour', rush ? '7.5' : '10');
+  if (!url.searchParams.has('date'))
+    url.searchParams.set('date', rush || cabin || driverRide ? '2026-11-09' : '2026-11-17');
+  if (!url.searchParams.has('hour'))
+    url.searchParams.set('hour', rush ? '7.5' : drivers && !driverRide ? '14.2' : '10');
 }
 const workFlags = args.includes('--paced') ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 if (args.includes('--software-webgpu')) workFlags.push(...webgpuFlags);
@@ -81,27 +110,34 @@ const browser = await chromium.launch({
 const report = { browser: browser.version(), viewport: '1920 × 1080', pilot, centerFlight, coldStartMs: [] };
 const scenarios = cameraScenario
   ? [cameraCases[cameraScenario]]
-  : roadworks
-    ? [{ name: 'prace', mode: 'roadworks', site: ROADWORKS_SITE.id }]
-    : pizza
-      ? [{ name: 'pizza', mode: 'pizza', site: 'Prokopova' }]
-      : pool
-        ? [{ name: 'pool', mode: 'pool', site: 'U Papírny' }]
-        : cabin
-          ? [{ name: service.type, mode: 'cabin' }]
-          : rush
-            ? [{ name: 'rush', mode: 'traffic', site: 'Klatovská třída' }]
-            : release
-              ? [
-                  { name: 'car', mode: 'car', site: 'Plzeň' },
-                  { name: 'heli', mode: 'heli', site: 'Dobřív' },
-                  { name: 'carEast', mode: 'car', site: 'Hrádek' },
-                  { name: 'heliCenter', mode: 'heli', site: 'Plzeň' },
-                ]
-              : [
-                  { name: 'car', mode: 'car' },
-                  { name: 'heli', mode: 'heli', site: centerFlight ? 'Plzeň' : undefined },
-                ];
+  : drivers
+    ? driverRide
+      ? [
+          { name: 'tramvaj', mode: 'cabin', trip: ARTICULATED_TRIP },
+          { name: 'autobus', mode: 'cabin', trip: BUS_TRIP },
+        ]
+      : [{ name: 'zastavka', mode: 'stop', site: `${DRIVER_STOP.name} ${DRIVER_STOP.code}` }]
+    : roadworks
+      ? [{ name: 'prace', mode: 'roadworks', site: ROADWORKS_SITE.id }]
+      : pizza
+        ? [{ name: 'pizza', mode: 'pizza', site: 'Prokopova' }]
+        : pool
+          ? [{ name: 'pool', mode: 'pool', site: 'U Papírny' }]
+          : cabin
+            ? [{ name: service.type, mode: 'cabin' }]
+            : rush
+              ? [{ name: 'rush', mode: 'traffic', site: 'Klatovská třída' }]
+              : release
+                ? [
+                    { name: 'car', mode: 'car', site: 'Plzeň' },
+                    { name: 'heli', mode: 'heli', site: 'Dobřív' },
+                    { name: 'carEast', mode: 'car', site: 'Hrádek' },
+                    { name: 'heliCenter', mode: 'heli', site: 'Plzeň' },
+                  ]
+                : [
+                    { name: 'car', mode: 'car' },
+                    { name: 'heli', mode: 'heli', site: centerFlight ? 'Plzeň' : undefined },
+                  ];
 if (cabin) report.trip = cabinTrip;
 if (release || work) report.quality = url.searchParams.get('quality') ?? 'high';
 if (work) {
@@ -118,7 +154,7 @@ try {
   const session = await browser.newBrowserCDPSession();
   const { gpu } = await session.send('SystemInfo.getInfo');
   await session.detach();
-  for (const { name, mode, site, cameraView } of [...scenarios, { mode: null }]) {
+  for (const { name, mode, site, cameraView, trip } of [...scenarios, { mode: null }]) {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     const page = await context.newPage();
     await page.addInitScript(() => {
@@ -157,6 +193,9 @@ try {
           count,
           police,
           place,
+          drivers,
+          driverEyes,
+          stopCode,
         }) => {
           const game = window.__game,
             world = game.world;
@@ -175,8 +214,46 @@ try {
               return result;
             };
           }
+          // Nejdelší výběr a posazení řidičů MHD za snímek (E147).
+          const driverTimes = { updateMs: 0 };
+          const driverManager = game.transit?.drivers;
+          if (drivers && driverManager) {
+            const original = driverManager.update.bind(driverManager);
+            driverManager.update = (...callArgs) => {
+              const start = performance.now();
+              const result = original(...callArgs);
+              driverTimes.updateMs = Math.max(driverTimes.updateMs, performance.now() - start);
+              return result;
+            };
+          }
+          const near = (x, z) =>
+            game.transit.vehicles.filter(
+              (v) => v.visible && Math.hypot(v.meshes[0].position.x - x, v.meshes[0].position.z - z) <= 60,
+            );
+          let stopWait = null;
           let crewAt = null;
-          if (mode === 'roadworks') {
+          if (mode === 'stop') {
+            window.__freeze(true);
+            await game.professions.ready;
+            const [, x, z] = game.transit.timetable.stops.find((stop) => stop[3] === stopCode);
+            game.player.place(x, z);
+            // Vozy přijedou během herních minut; čeká se nejvýš 10 minut, stejně s řidiči i bez nich.
+            let found = near(x, z),
+              i = 0;
+            for (; i < 10 * 60 * 30 && found.length < 3; i++) {
+              game.update(1 / 30);
+              found = near(x, z);
+              if (i % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+            if (found.length < 3) throw new Error('U zastávky ' + site + ' nejsou do 60 m tři vozy MHD.');
+            const cx = found.reduce((sum, v) => sum + v.meshes[0].position.x, 0) / found.length,
+              cz = found.reduce((sum, v) => sum + v.meshes[0].position.z, 0) / found.length;
+            game.player.yaw = game.camYaw = Math.atan2(cx - x, cz - z);
+            stopWait = {
+              seconds: +(i / 30).toFixed(1),
+              vehicles: found.map((v) => `${v.route.type} ${v.route.ref} ${v.event.trip.id}`),
+            };
+          } else if (mode === 'roadworks') {
             window.__freeze(true);
             await game.professions.ready;
             const { x, z, ox, oz, tx, tz } = place;
@@ -221,6 +298,22 @@ try {
             site = v.stopTarget[1];
             for (let i = 0; i < 1800 && v.v < 1; i++) game.update(1 / 60);
             if (v.v < 1) throw new Error('Měření vyžaduje jedoucí vůz.');
+            if (driverEyes) {
+              // vpředu ve voze (místa zkoušky transit-drivers.spec.js) a pohled na oči řidiče
+              const c = game.cabin,
+                section = c.layout[0];
+              c.section = 0;
+              if (section.driver) Object.assign(c, { x: -0.3, z: section.driver.z - 0.9 });
+              else Object.assign(c, { x: 0.75, z: section.max - 1.0 });
+              window.__step(1 / 60);
+              const mesh = v.meshes[0];
+              mesh.updateMatrixWorld(true);
+              const eye = mesh.worldToLocal(game.camera.position.clone());
+              const [fx, fy, fz] = driverEyes;
+              c.yaw = Math.atan2(fx - eye.x, fz - eye.z);
+              c.pitch = Math.atan2(eye.y - fy, Math.hypot(fx - eye.x, fz - eye.z));
+              window.__step(1 / 60);
+            }
           } else if (mode === 'traffic') {
             window.__freeze(true);
             const [edge] = [...game.trafficRhythm.measured].find(
@@ -280,6 +373,7 @@ try {
 
           if (cameraView) game.cameraViews[mode] = cameraView;
           const focus = game.focus;
+          let driverProbe = null;
           if (work) {
             window.__freeze(true);
             window.__setInput(0, 0);
@@ -321,6 +415,42 @@ try {
             }
             await new Promise(requestAnimationFrame);
             await new Promise(requestAnimationFrame);
+            if (drivers) {
+              // Volání a trojúhelníky řidiče vozu, kterým hráč jede, ostatních řidičů a průhledného skla
+              // kabin ve všech průchodech snímku: rozdíl snímku s nimi a bez nich (jako crowdCost
+              // v tests/e2e/crowd.js). Skryje se postupně jedno po druhém.
+              const frame = async () => {
+                game.render();
+                await game.renderer.backend.device?.queue.onSubmittedWorkDone();
+                return window.__perf.renderStats();
+              };
+              const meshes = [...game.transit.drivers.drivers.values()].map((d) => d.mesh);
+              const rideDriver = game.ride ? game.transit.drivers.driverOf(game.ride)?.mesh : null;
+              const glass = game.transit.vehicles
+                .map((v) => v.meshes?.[0]?.userData.transitModel?.cabGlass)
+                .filter((mesh) => mesh?.visible);
+              await frame();
+              let previous = await frame();
+              driverProbe = {
+                drivers: meshes.length,
+                levels: { ...game.transit.drivers.stats },
+                glass: glass.length,
+                frame: { calls: previous.calls, triangles: previous.triangles },
+              };
+              for (const [key, hidden] of [
+                ['rideDriverCost', rideDriver ? [rideDriver] : []],
+                ['driverCost', meshes.filter((mesh) => mesh !== rideDriver)],
+                ['glassCost', glass],
+              ]) {
+                for (const mesh of hidden) mesh.visible = false;
+                await frame();
+                const now = await frame();
+                driverProbe[key] = { calls: previous.calls - now.calls, triangles: previous.triangles - now.triangles };
+                previous = now;
+              }
+              for (const mesh of [...meshes, ...glass]) mesh.visible = true;
+              await frame();
+            }
             window.__freeze(false);
           } else if (pilot) {
             // Po přesunu v debug režimu nech vykreslit výchozí oblast, stejně jako při vstupu do hry.
@@ -337,7 +467,12 @@ try {
           const pedal = game.driver ? 0.38 : 0.27;
           window.__setInput(
             0,
-            mode === 'traffic' || mode === 'cabin' || mode === 'pool' || mode === 'roadworks' || crowd
+            mode === 'traffic' ||
+              mode === 'cabin' ||
+              mode === 'pool' ||
+              mode === 'roadworks' ||
+              mode === 'stop' ||
+              crowd
               ? 0
               : mode === 'car'
                 ? pilot
@@ -379,6 +514,8 @@ try {
           const ahead = {};
           let maxPending = 0;
           let overheadFrames = 0;
+          // řidiči a vozy MHD do 60 m od kamery v každém snímku měření
+          const driverFrames = { frames: 0, count: [Infinity, 0, 0], near: [Infinity, 0, 0], L0: 0, L1: 0, L2: 0 };
           if (window.__beginFrameAllocationSample) await window.__beginFrameAllocationSample();
           let previous = await new Promise(requestAnimationFrame);
           if (work) window.__perf.reset();
@@ -400,6 +537,22 @@ try {
             }
             chunks.add(world.chunkIndex(focus.x, focus.z));
             maxPending = Math.max(maxPending, game.chunks.pending);
+            if (drivers) {
+              const stats = game.transit.drivers.stats,
+                cam = game.camInfo;
+              const nearby = near(cam.x, cam.z).length;
+              driverFrames.frames++;
+              for (const [key, value] of [
+                ['count', stats.count],
+                ['near', nearby],
+              ]) {
+                const range = driverFrames[key];
+                range[0] = Math.min(range[0], value);
+                range[1] = Math.max(range[1], value);
+                range[2] += value;
+              }
+              for (const level of ['L0', 'L1', 'L2']) driverFrames[level] += stats[level];
+            }
             if (mode === 'traffic') {
               peakCars = Math.max(peakCars, game.trafficBodies.dynamic.size);
               let driven = 0;
@@ -455,6 +608,26 @@ try {
                 geometryBytes: game.characterLod.geometryBytes(),
               },
             }),
+            ...(drivers && {
+              driverProbe,
+              ...(stopWait && { stopWait }),
+              driverFrames: {
+                frames: driverFrames.frames,
+                ...Object.fromEntries(
+                  ['count', 'near'].map((key) => {
+                    const [min, max, sum] = driverFrames[key];
+                    return [key, { min, max, mean: +(sum / Math.max(1, driverFrames.frames)).toFixed(2) }];
+                  }),
+                ),
+                levels: Object.fromEntries(
+                  ['L0', 'L1', 'L2'].map((level) => [
+                    level,
+                    +(driverFrames[level] / Math.max(1, driverFrames.frames)).toFixed(2),
+                  ]),
+                ),
+              },
+              longestDriversUpdateMs: +driverTimes.updateMs.toFixed(2),
+            }),
             ...(mode === 'roadworks' && {
               roadworks: game.roadworksLayouts.length > 0,
               crewAfterS: crewAt,
@@ -481,12 +654,15 @@ try {
           work,
           eightBall,
           opponent,
-          pilotTrip: cabinTrip,
+          pilotTrip: trip ?? cabinTrip,
           cameraView,
           crowd,
           count: CROWD[report.quality ?? 'high'] ?? 32,
           police: professionCrowd ? crowdPolice(CROWD[report.quality ?? 'high'] ?? 32) : [],
           place: ROADWORKS_SITE,
+          drivers,
+          driverEyes: driverRide ? DRIVER_EYES[trip] : null,
+          stopCode: DRIVER_STOP.code,
         },
       );
       if (allocationSample) report[name].memory = await allocationSample();
@@ -507,25 +683,27 @@ try {
             : 'data-raw/e60/jizda.json';
     const output =
       args.find((arg) => arg.startsWith('--output='))?.slice('--output='.length) ??
-      (roadworks
-        ? `data-raw/e146/prace-${report.quality}${url.searchParams.get('prace') === '0' ? '-vypnuto' : ''}.json`
-        : crowd
-          ? `data-raw/${professionCrowd ? 'e145' : 'e144'}/dav-${report.quality}.json`
-          : cameraScenario
-            ? `data-raw/e115/${cameraScenario}.json`
-            : pizza
-              ? 'data-raw/e68/vykon.json'
-              : opponent
-                ? 'data-raw/e65/vykon.json'
-                : eightBall
-                  ? 'data-raw/e64/vykon.json'
-                  : pool
-                    ? 'data-raw/e63/vykon.json'
-                    : cabin
-                      ? cabinOutput
-                      : rush
-                        ? 'data-raw/e20/vykon-spicka.json'
-                        : 'data-raw/e13/measure-work.json');
+      (drivers
+        ? `data-raw/e147/${driverRide ? 'svezeni' : 'zastavka'}-${report.quality}${url.searchParams.get('ridici') === '0' ? '-vypnuto' : ''}.json`
+        : roadworks
+          ? `data-raw/e146/prace-${report.quality}${url.searchParams.get('prace') === '0' ? '-vypnuto' : ''}.json`
+          : crowd
+            ? `data-raw/${professionCrowd ? 'e145' : 'e144'}/dav-${report.quality}.json`
+            : cameraScenario
+              ? `data-raw/e115/${cameraScenario}.json`
+              : pizza
+                ? 'data-raw/e68/vykon.json'
+                : opponent
+                  ? 'data-raw/e65/vykon.json'
+                  : eightBall
+                    ? 'data-raw/e64/vykon.json'
+                    : pool
+                      ? 'data-raw/e63/vykon.json'
+                      : cabin
+                        ? cabinOutput
+                        : rush
+                          ? 'data-raw/e20/vykon-spicka.json'
+                          : 'data-raw/e13/measure-work.json');
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, json);
   }
