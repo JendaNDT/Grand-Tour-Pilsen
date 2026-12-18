@@ -27,22 +27,32 @@ for (const ride of rides)
       const point = g.transit.exitPoint(v, {}, z, section);
       g.player.place(point.x, point.z, point.y);
       __step(1 / 60);
+      // Díly článku bez skla kabiny (E147): vnějšek s řidiči ho má jako samostatnou síť, interiér v oknech.
+      const mesh = v.meshes[section];
       return {
         wrongLevel: g.transit.boardable(point.x, point.z, point.y + 6) === v,
         z,
-        parts: v.meshes[section].children.length,
+        interior: mesh.userData.transitModel?.interior ?? null,
+        parts: mesh.children.filter((c) => c !== mesh.userData.transitModel?.cabGlass).length,
       };
     }, ride);
     expect(entry.wrongLevel).toBe(false);
+    expect(entry.interior).toBe(false);
     await action(page);
     expect(await page.evaluate(() => [__game.ride?.event.trip.id, __game.cabin?.section])).toEqual([
       ride.id,
       ride.section,
     ]);
 
-    expect(await page.evaluate((i) => __game.ride.meshes[i].children.length, ride.section)).toBeGreaterThan(
-      entry.parts,
-    );
+    const inside = await page.evaluate((i) => {
+      const mesh = __game.ride.meshes[i];
+      return {
+        interior: mesh.userData.transitModel?.interior ?? null,
+        parts: mesh.children.filter((c) => c !== mesh.userData.transitModel?.cabGlass).length,
+      };
+    }, ride.section);
+    expect(inside.interior).toBe(true);
+    expect(inside.parts).toBeGreaterThan(entry.parts);
 
     async function walk(key, steps) {
       await page.keyboard.down(key);
@@ -77,10 +87,12 @@ for (const ride of rides)
     await action(page);
     expect(await page.evaluate(() => [__game.mode, __game._platformClear(__game.player)])).toEqual(['foot', true]);
     expect(
-      await page.evaluate(
-        ({ id, section }) =>
-          __game.transit.vehicles.find((v) => v.event.trip.id === id).meshes[section].children.length,
-        ride,
-      ),
-    ).toBe(entry.parts);
+      await page.evaluate(({ id, section }) => {
+        const mesh = __game.transit.vehicles.find((v) => v.event.trip.id === id).meshes[section];
+        return {
+          interior: mesh.userData.transitModel?.interior ?? null,
+          parts: mesh.children.filter((c) => c !== mesh.userData.transitModel?.cabGlass).length,
+        };
+      }, ride),
+    ).toEqual({ interior: false, parts: entry.parts });
   });
