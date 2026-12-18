@@ -2061,15 +2061,18 @@ NOHY = 0.33
 
 
 def sedacka_ridice(kus, s, x, y0, u_zad, vyska=0.5):
-    """Sedačka řidiče čelem k +u: sedák na sloupku, opěradlo skloněné o 10° dozadu a hlavová opěrka (40 trojúhelníků)."""
+    """Sedačka řidiče čelem k +u: sedák na sloupku, opěradlo skloněné o 6° dozadu a hlavová opěrka (40 trojúhelníků).
+
+    Opěradlo a opěrka zůstávají před u_zad − 0,03, aby v krátké kabině Tatry nepronikly stěnou kabiny.
+    """
     y = y0 + vyska
     w = 0.5
     zc = s * (u_zad + 0.28)
     kus.kvadr((x, y - 0.045, zc), (w, 0.09, 0.44), 'vnitrek', 0.96, bez=('dole',))
     kus.kvadr((x, (y0 + y - 0.09) / 2, zc), (0.3, y - 0.09 - y0, 0.3), 'cerna', bez=('dole', 'nahore'))
     predni, zadni = ('vnitrek', 'cerna') if s > 0 else ('cerna', 'vnitrek')
-    deska(kus, x, w, (y - 0.03, s * (u_zad + 0.08)), (y + 0.6, s * (u_zad - 0.03)), 0.08, predni, zadni)
-    kus.kvadr((x, y + 0.73, s * (u_zad - 0.05)), (0.3, 0.2, 0.08), 'vnitrek')
+    deska(kus, x, w, (y - 0.03, s * (u_zad + 0.08)), (y + 0.6, s * (u_zad + 0.01)), 0.08, predni, zadni)
+    kus.kvadr((x, y + 0.73, s * (u_zad - 0.01)), (0.3, 0.2, 0.08), 'vnitrek')
     return {'sedak': [x, y, zc], 'zada': s * (u_zad + 0.12)}
 
 

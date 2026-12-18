@@ -693,6 +693,16 @@ class DriverCabTest(unittest.TestCase):
                 for osa, smer in ((1, 1), (1, -1), (2, konec)):
                     self.assertIsNotNone(obal.paprsek(b, osa, smer), misto + (osa, smer))
 
+    def test_station_stays_behind_the_cab_wall_of_the_interior(self):
+        # Sedačka ani pult tramvaje a Tatry nesmí prostoupit stěnou kabiny do prostoru cestujících.
+        model = site()
+        for vuz, (konec, _, _, stena) in KABINY.items():
+            if stena is None:
+                continue
+            for t in troj_dilu(model['%s-plna' % vuz], ('stanoviste',)):
+                for b in t:
+                    self.assertGreaterEqual(b[2] * konec, stena - 0.001, (vuz,) + tuple(b))
+
     def test_cab_points_seat_the_driver_at_the_controls(self):
         model = site()
         extras = doplnky()

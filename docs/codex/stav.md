@@ -44,7 +44,10 @@
    kabiny tramvaje a Tatry v interiéru neměla otvor okna (sklo leželo na plných dveřích), takže při
    svezení řidič vidět nebyl. Oprava v `mhd.py`: stěna s dveřmi je v interiéru dvakrát, celá (díl
    `kabina`, bez řidičů, stejné trojúhelníky jako E146) a s otvorem okna (díl `stanoviste`, s řidiči,
-   +28 trojúhelníků). `mhd.glb` 1 415 728 B (E146 + 50 840 B). Snímky znovu po přepnutí Macu.
+   +28 trojúhelníků). `mhd.glb` 1 415 728 B (E146 + 50 840 B). Druhé snímky (520080d): oknem je vidět
+   ulice před vozem, řidič uprostřed jen od cestujícího stojícího stranou (okno je ve dveřích u kraje).
+   V Tatře prostupovala opěrka hlavy a horní hrana opěradla o 1–3 cm stěnou kabiny: opěradlo je teď
+   skloněné o 6° (dřív 10°), body řidiče beze změny, nový test `test_station_stays_behind_the_cab_wall`.
 
 ## Odchylky (do protokolu)
 
@@ -98,3 +101,6 @@
 - Oprava okna ve stěně kabiny (krok 5): `tests/test_mhd.py` 22/22 (nový test: stěna celá bez řidičů,
   s otvorem velikosti okna s řidiči), celé `npm run test:python` 395 OK (16 přeskočeno), `npm test`
   1 159/1 159, lint, format:check a build bez chyb.
+- Opěradlo (krok 5): `tests/test_mhd.py` 23/23, celé `npm run test:python` 396 OK (16 přeskočeno),
+  `npm test` 1 158/1 159 (časový test `arrest-scene` 63,8 ms nad 50 ms při souběhu; samostatně 3× 15/15),
+  lint, format:check a build bez chyb.
