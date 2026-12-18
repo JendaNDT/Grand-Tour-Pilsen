@@ -97,10 +97,7 @@
 
 ## Rozpracováno
 
-8. **Zkoušky v prohlížeči** napsané, čekají na první běh na Macu: `transit-drivers.spec.js` (řidič ve
-   4 typech vozů v 5–58 m L1/L2 na prvním článku čelem vpřed, ve 100 m není, zblízka vidět podle rozdílu
-   snímků s ním a bez něj; při svezení L0 a vidět, chůze k místu řidiče; telefon nízká) a `post.spec.js`
-   (středa 10:00 doručí u domu čelem ke zdi se zápěstím u zdi, sobota a 13:00 nikdo, telefon nízká).
+8. **Zkoušky v prohlížeči** napsané (`transit-drivers.spec.js`, `post.spec.js`), čekají na běh na Macu.
 
 ## Zbývá
 
