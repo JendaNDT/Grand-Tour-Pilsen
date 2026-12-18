@@ -155,9 +155,8 @@ async function driverCost(page, trip) {
     const v = g.ride ?? g.transit.vehicles.find((vehicle) => vehicle.event.trip.id === trip);
     const driver = g.transit.drivers.driverOf(v);
     const glass = v.meshes[0].userData.transitModel.cabGlass;
-    const shown = glass?.visible ?? false;
-    // Část obrazu (asi 40 volání) se kreslí jen v každém druhém snímku: průměr ze 4 snímků po jednom
-    // snímku na ustálení.
+    // Část obrazu se kreslí jen v některých snímcích: průměr ze 4 snímků a třikrát střídavě s řidičem
+    // (sklem) a bez něj, výsledek je prostřední rozdíl (stejně jako tools/measure_map.mjs --ridici).
     const frame = async () => {
       g.render();
       await g.renderer.backend.device?.queue.onSubmittedWorkDone();
@@ -173,21 +172,25 @@ async function driverCost(page, trip) {
       }
       return sum;
     };
-    const cost = (a, b) => ({ calls: a.calls - b.calls, triangles: a.triangles - b.triangles });
-    const all = await frames();
-    driver.mesh.visible = false;
-    const withoutDriver = await frames();
-    if (glass) glass.visible = false;
-    const withoutGlass = await frames();
-    driver.mesh.visible = true;
-    if (glass) glass.visible = shown;
-    await frame();
-    return {
-      level: driver.level,
-      model: driver.mesh.geometry.index.count / 3,
-      driver: cost(all, withoutDriver),
-      glass: cost(withoutDriver, withoutGlass),
+    const cost = async (mesh) => {
+      const calls = [],
+        triangles = [];
+      for (let k = 0; mesh?.visible && k < 3; k++) {
+        const shown = await frames();
+        mesh.visible = false;
+        const without = await frames();
+        mesh.visible = true;
+        calls.push(shown.calls - without.calls);
+        triangles.push(shown.triangles - without.triangles);
+      }
+      calls.sort((a, b) => a - b);
+      triangles.sort((a, b) => a - b);
+      return { calls: calls[1] ?? 0, triangles: triangles[1] ?? 0 };
     };
+    const driverCost = await cost(driver.mesh);
+    const glassCost = await cost(glass);
+    await frame();
+    return { level: driver.level, model: driver.mesh.geometry.index.count / 3, driver: driverCost, glass: glassCost };
   }, trip);
 }
 // Stanoviště v karoserii přidá nejvýš 300 trojúhelníků (tests/transit-model.test.js), sklo kabiny se jen

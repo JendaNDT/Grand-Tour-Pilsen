@@ -417,10 +417,10 @@ try {
             await new Promise(requestAnimationFrame);
             if (drivers) {
               // Volání a trojúhelníky řidiče vozu, kterým hráč jede, ostatních řidičů a průhledného skla
-              // kabin ve všech průchodech snímku: rozdíl snímku s nimi a bez nich (jako crowdCost
-              // v tests/e2e/crowd.js). Skryje se postupně jedno po druhém.
-              // Část obrazu (asi 40 volání) se kreslí jen v každém druhém snímku: průměr ze 4 snímků po
-              // jednom snímku na ustálení.
+              // kabin ve všech průchodech snímku: rozdíl snímků s nimi a bez nich (jako crowdCost
+              // v tests/e2e/crowd.js). Část obrazu se kreslí jen v některých snímcích a ve střední
+              // předvolbě se obraz mění i ve zmrazené hře, proto průměr ze 4 snímků a třikrát střídavě
+              // s nimi a bez nich; výsledek je prostřední rozdíl, rozpětí ukazuje nejmenší a největší.
               const frame = async () => {
                 game.render();
                 await game.renderer.backend.device?.queue.onSubmittedWorkDone();
@@ -436,31 +436,41 @@ try {
                 }
                 return sum;
               };
+              const cost = async (hidden) => {
+                const diffs = { calls: [], triangles: [] };
+                for (let k = 0; hidden.length && k < 3; k++) {
+                  const shown = await frames();
+                  for (const mesh of hidden) mesh.visible = false;
+                  const without = await frames();
+                  for (const mesh of hidden) mesh.visible = true;
+                  diffs.calls.push(shown.calls - without.calls);
+                  diffs.triangles.push(shown.triangles - without.triangles);
+                }
+                const out = {};
+                for (const [key, values] of Object.entries(diffs)) {
+                  values.sort((a, b) => a - b);
+                  out[key] = values[1] ?? 0;
+                  out[key + 'Range'] = values.length ? [values[0], values.at(-1)] : [0, 0];
+                }
+                return out;
+              };
               const meshes = [...game.transit.drivers.drivers.values()].map((d) => d.mesh);
               const rideDriver = game.ride ? game.transit.drivers.driverOf(game.ride)?.mesh : null;
               const glass = game.transit.vehicles
                 .map((v) => v.meshes?.[0]?.userData.transitModel?.cabGlass)
                 .filter((mesh) => mesh?.visible);
-              let previous = await frames();
+              const whole = await frames();
               driverProbe = {
                 drivers: meshes.length,
                 levels: { ...game.transit.drivers.stats },
                 // úrovně chodců a hrdiny: řidič L0 sdílí s nimi místa L0 (L0_CACHE_LIMIT)
                 characters: game.characterLod && { ...game.characterLod.stats.levels },
                 glass: glass.length,
-                frame: { calls: previous.calls, triangles: previous.triangles },
+                frame: { calls: whole.calls, triangles: whole.triangles },
+                rideDriverCost: await cost(rideDriver ? [rideDriver] : []),
+                driverCost: await cost(meshes.filter((mesh) => mesh !== rideDriver)),
+                glassCost: await cost(glass),
               };
-              for (const [key, hidden] of [
-                ['rideDriverCost', rideDriver ? [rideDriver] : []],
-                ['driverCost', meshes.filter((mesh) => mesh !== rideDriver)],
-                ['glassCost', glass],
-              ]) {
-                for (const mesh of hidden) mesh.visible = false;
-                const now = await frames();
-                driverProbe[key] = { calls: previous.calls - now.calls, triangles: previous.triangles - now.triangles };
-                previous = now;
-              }
-              for (const mesh of [...meshes, ...glass]) mesh.visible = true;
               await frame();
             }
             window.__freeze(false);
