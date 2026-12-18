@@ -97,13 +97,21 @@
 
 ## Zbývá
 
-- Závěrečný běh na Macu z pracovní kopie (se souhlasem s přepnutím): `@zaklad` a dotčené zkoušky, výsledky
-  do protokolu a historie, pak prázdný stav.
+- Závěrečný běh na Macu (kopie `mereni/e144` na fc24e6d, sestavená): hotovo A–D, viz Poslední testy. Mac se
+  v 0:33 od relace odpojil, rozborový běh (E) se zastavil. Zbývá:
+  - pustit opravenou `network-cabin.spec.js` (kopie v `mereni/e147-k8-specs`, md5 ab55414…, jen cesta importu);
+  - rozebrat dvě chyby `arrest-scene.spec.js`: pěšky `maxUpdate` 51,6 ms (mez < 50) a „ve voze MHD“ režim
+    `transit` místo `foot` (zatčení během 10 s neproběhlo; v E146 7/7). Rozbor `mereni/e147-k8-specs/
+    arrest-rozbor.spec.js` (MHD výchozí, `&postak=0`, `&ridici=0`, průběh po 0,5 s; pěšky 4× `maxUpdate`);
+  - opravit příčinu, výsledky do protokolu a historie, pak prázdný stav.
 
 ## Poslední testy
 
 - Kroky 1–7: `npm run test:python` 396 OK (16 přeskočeno), `npm test` 1 178/1 178, lint, format:check, build.
 - Krok 8: na Macu 13/13 za 19,8 min (kopie specs v `mereni/e147-k8-specs`, jen cesty importů).
-- Krok 10: `npm test` 1 179/1 179, lint a build bez chyb.
+- Krok 10: `npm test` 1 179/1 179, lint, format:check a build bez chyb. Na Macu: A `@zaklad` 19/19 za 8,6 min
+  (otisk simulace prošel); B MHD a pošťák 23/24 za 14,4 min (E62 linka 2: vnějšek má sklo kabiny jako
+  samostatnou síť, zkouška opravena v 9308782); C `transit`, `destruction`, `pedestrians`, `roadworks` 16/16
+  za 11,6 min; D `arrest-scene`, `postavy-mh-pozy`, `save-session`, `shifts` 23/25 za 16,7 min.
 - Krok 9: `npm test` 1 178/1 178, lint, format:check a build bez chyb. Na Macu `transit-drivers.spec.js` 9/9
   a rozpočtové zkoušky 17/17 (viz krok 9); `post.spec.js` beze změny od kroku 8.
