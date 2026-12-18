@@ -2045,6 +2045,10 @@ def zadni_stena(kus, s, xs, u, y0, y1, skupina, otvor=None):
     rovina(kus, (lambda a, b: Vector((a, b, s * u)), (0, 0, s)), smycky, skupina)
 
 
+# Chodidla řidiče stojí 33 cm před středem sedáku: lýtka skoro svisle, stehna mírně skloněná (E147).
+NOHY = 0.33
+
+
 def sedacka_ridice(kus, s, x, y0, u_zad, vyska=0.5):
     """Sedačka řidiče čelem k +u: sedák na sloupku, opěradlo skloněné o 10° dozadu a hlavová opěrka (40 trojúhelníků)."""
     y = y0 + vyska
@@ -2151,12 +2155,12 @@ def kabina_tramvaje(st, s, ridic, polovina, u_bok):
     plocha_kabiny(k, s, obrys, polovina, y0 - 0.003, u_w, 1, 'podlaha')
     plocha_kabiny(k, s, obrys, polovina, strop, u_w, -1, 'stena')
     # Pult, páka vlevo od řidiče (strana s · x) a sedačka.
-    u_pult = 4.08
+    u_pult = 4.0
     vyska_pultu = pult_tramvaje(k, s, obrys_kabiny(TRAM_CELO, X, [1.42], d_sev, xs), polovina, u_pult, 1.06, 1.42)
     leva = paka(k, s, s * 0.48, 3.5, 3.95, y0, 0.98, 3.82)
-    sedak = sedacka_ridice(k, s, 0.0, y0, u_w + 0.07)
+    sedak = sedacka_ridice(k, s, 0.0, y0, u_w + 0.17)
     prava = [-s * 0.3, vyska_pultu(u_pult + 0.03), s * (u_pult + 0.03)]
-    nohy = [[s * 0.13, y0, s * 4.12], [-s * 0.13, y0, s * 4.12]]
+    nohy = [[s * 0.13, y0, sedak['sedak'][2] + s * NOHY], [-s * 0.13, y0, sedak['sedak'][2] + s * NOHY]]
     zapis_stanoviste(st, s, ridic, sedak, [leva, prava], nohy, y0, strop, 'paka')
 
 
@@ -2181,7 +2185,7 @@ def kabina_tatry(st, polovina, u_bok):
     leva = paka(k, s, 0.45, 6.95, 7.3, y0, 1.4, 7.15)
     sedak = sedacka_ridice(k, s, 0.0, y0, u_w + 0.06, 0.47)
     prava = [-0.3, vyska_pultu(u_pult + 0.08), u_pult + 0.08]
-    nohy = [[0.13, y0, 7.36], [-0.13, y0, 7.36]]
+    nohy = [[0.13, y0, sedak['sedak'][2] + NOHY], [-0.13, y0, sedak['sedak'][2] + NOHY]]
     zapis_stanoviste(st, s, True, sedak, [leva, prava], nohy, y0, strop, 'paka')
 
 
@@ -2217,13 +2221,13 @@ def kabina_silnicni(st, nazev, polovina, u_bok, dvere):
     kz.plocha([(x_desky, y0, u_deska), (xs, y0, u_deska), (xs, y_desky, u_deska), (x_desky, y_desky, u_deska)], (0, 0, -1), 'cerna')
     # Sedačka za volantem a volant se sloupkem do desky.
     x = 0.62
-    sedak = sedacka_ridice(k, s, x, y0, cfg['prepazka'] + 0.06)
+    sedak = sedacka_ridice(k, s, x, y0, cfg['prepazka'] + 0.16)
     R = 0.23
     stred, osa, e2 = volant(k, (x, 1.22, 4.92), (0, 0.82, -0.57), R)
     valec(k, stred - osa * 0.02, Vector((x, 1.0, u_deska + 0.02)), 0.028, 6, 'cerna', konce=(True, False))
     # Úchopy „za deset minut dvě“: 60° od horního bodu věnce, levá ruka na straně +x.
     ruce = [stred + (Vector((1, 0, 0)) * math.sin(math.radians(60)) * q + e2 * math.cos(math.radians(60))) * R for q in (1, -1)]
-    nohy = [[x + 0.13, y0, sedak['sedak'][2] + 0.5], [x - 0.13, y0, sedak['sedak'][2] + 0.52]]
+    nohy = [[x + 0.13, y0, sedak['sedak'][2] + NOHY], [x - 0.13, y0, sedak['sedak'][2] + NOHY + 0.02]]
     zapis_stanoviste(
         st, s, True, sedak, [list(r) for r in ruce], nohy, y0, strop, 'volant', volant=list(stred), osa=list(osa), polomer=R
     )

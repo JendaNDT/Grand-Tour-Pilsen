@@ -721,6 +721,93 @@ export function shovelPlacement(kostra, pose, tuning = poseTuning(kostra)) {
   return { origin, osa, list };
 }
 
+// ---- řidič MHD (E147): sezení na stanovišti
+
+/**
+ * Sezení řidiče: pánev skloněná dozadu o panev (stehna pak sáhnou dopředu skoro vodorovně, kloub kyčle
+ * dovolí jen 60°), hrudník předkloněný proti pánvi o hrudnik (trup je pak skloněný o 5° dopředu), lýtko
+ * skoro svisle (sklon lytko, kladný = chodidlo za kolenem), aby chodidlo leželo naplocho. Hlava hledí
+ * dopředu a v zastávce se otočí o dvere ke dveřím. Úhly v radiánech.
+ */
+export const DRIVE = Object.freeze({
+  panev: -20 * RAD,
+  hrudnik: 25 * RAD,
+  lytko: 3 * RAD,
+  dvere: 32 * RAD,
+});
+// Výchozí úhly paží (přírůstky k póze v klidu): předpažené s lokty dole.
+const DRIVE_REF = {
+  volant: { 1: [-0.85, 0.1, -0.15, -1.1], [-1]: [-0.85, -0.1, 0.15, -1.1] },
+  paka: { 1: [-0.55, 0.15, 0.05, -1.3], [-1]: [-0.8, -0.1, 0.1, -1.2] },
+};
+
+/**
+ * Posazení řidiče s kostrou kostra do kabiny cab (transitCabs, souřadnice vozu). Pánev sedí spodkem
+ * kvádru na bodu sedáku, chodidla stojí na podlaze kabiny u bodů nohou, levá dlaň (strana 1) drží
+ * levý úchop a pravá pravý (volant, nebo páka a pult). Úchopy a nohy jsou v modelu v pořadí levá,
+ * pravá z pohledu řidiče. Vrací { joints, root, offset, yaw, dvere }:
+ * pózu ve tvaru characterPose(), polohu počátku postavy ve voze (offset), natočení postavy (yaw, čelem
+ * ke konci cab.konec) a natočení hlavy ke dveřím (dveře jsou na straně −x vozu).
+ */
+export function driveFit(kostra, cab) {
+  const end = cab.konec < 0 ? -1 : 1;
+  const root = { x: DRIVE.panev, y: 0, z: 0, yaw: 0 };
+  const joints = {};
+  for (const name of PART_NAMES) joints[name] = [0, 0, 0];
+  joints.hrudnik = [DRIVE.hrudnik, 0, 0];
+  // hlava hledí vodorovně: vyrovná sklon trupu
+  joints.hlava = [-(DRIVE.panev + DRIVE.hrudnik), 0, 0];
+  const pelvis = kostra.dily.panev,
+    seat = [pelvis.stred[0], pelvis.stred[1] - pelvis.kvadr[1] / 2, pelvis.stred[2]];
+  const contact = pointOn(kostra, boneFrames(kostra, { joints, root }), 0, seat);
+  // počátek postavy ve voze; bod vozu p je v souřadnicích postavy local(p)
+  const offset = [cab.sedak[0] - end * contact[0], cab.sedak[1] - contact[1], cab.sedak[2] - end * contact[2]];
+  const local = (p) => [end * (p[0] - offset[0]), p[1] - offset[1], end * (p[2] - offset[2])];
+
+  // nohy: kotník nad bodem nohy ve výšce kotníku v klidu, lýtko co nejblíž sklonu DRIVE.lytko
+  for (const side of [1, -1]) {
+    const shin = PART_NAMES.indexOf('lytko' + side),
+      ankle = kostra.body['kotnik' + side],
+      foot = local(cab.nohy[side > 0 ? 0 : 1]),
+      target = [foot[0], foot[1] + ankle[1], foot[2]];
+    const thigh = limits('stehno' + side),
+      knee = limits('lytko' + side);
+    const legAt = (t) => {
+      joints['stehno' + side] = [t[0], 0, t[1]];
+      joints['lytko' + side] = [t[2], 0, 0];
+      return boneFrames(kostra, { joints, root });
+    };
+    const residual = (t) => {
+      const miss = sub(pointOn(kostra, legAt(t), shin, ankle), target);
+      return [miss[0], 10 * miss[1], 0.1 * miss[2], 0.3 * (DRIVE.panev + t[0] + t[2] - DRIVE.lytko), 0.2 * t[1]];
+    };
+    const theta = leastSquares(
+      residual,
+      [thigh.x[0], 0, DRIVE.lytko - DRIVE.panev - thigh.x[0]],
+      [thigh.x[0], thigh.z[0], knee.x[0]],
+      [thigh.x[1], thigh.z[1], knee.x[1]],
+    );
+    legAt(theta);
+  }
+
+  // paže: dlaň na úchopu, lokty dole
+  const ref = DRIVE_REF[cab.ovladac] ?? DRIVE_REF.volant;
+  for (const side of [1, -1]) {
+    const grip = local(cab.ruce[side > 0 ? 0 : 1]);
+    const pose = (t) => ({
+      joints: {
+        ...joints,
+        ['paze' + side]: [t[0], t[1], t[2] + side * ARM_REST.odklon],
+        ['predlokti' + side]: [t[3] + ARM_REST.loket, 0, 0],
+      },
+      root,
+    });
+    const theta = reachArm(kostra, side, palmPoint(kostra, side), () => grip, pose, ref[side]);
+    Object.assign(joints, pose(theta).joints);
+  }
+  return freeze({ joints, root, offset, yaw: end > 0 ? 0 : Math.PI, dvere: -end * DRIVE.dvere });
+}
+
 // ---- jezdec na kole
 
 const LOW_PEDAL = [ANKLE_Y - CRANK_ARM, CRANK_Z];

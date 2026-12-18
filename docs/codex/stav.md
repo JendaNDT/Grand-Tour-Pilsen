@@ -22,6 +22,14 @@
    `?ridici=0`, `?profese=0` a bez modelu postav vypnuto (`setTransitDrivers` pro testy).
    Promáčknutí a popraskání (E141) platí i pro sklo kabiny, `releaseTransit` ho vrátí.
 
+3. **Póza vsedě.** `driveFit(kostra, kabina)` v `character-skeleton.js`: pánev skloněná o 20° dozadu
+   spodkem na sedáku, trup 5° dopředu, chodidla na podlaze s lýtky skoro svisle (IK nohou), dlaně na
+   úchopech (IK paží jako u lopaty), vrací pózu, polohu a natočení postavy ve voze. `characterPose`
+   s `s.rizeni` pózu převezme, `s.dvere` (0–1, `doorGlance`, 0,6 s) otočí hlavu o 32° ke dveřím.
+   Výpočet trvá 3–30 ms na postavu a kabinu (krok 4 ho uloží do mezipaměti).
+   Model: sedačka tramvaje a autobusu o 10 cm dopředu, pult tramvaje z 4,08 na 4,0 m a body nohou
+   33 cm před středem sedáku (jinak by řidič nedosáhl na volant a pult). Vnějšek a sklo beze změny.
+
 ## Odchylky (do protokolu)
 
 - Tatra: čelní sklo bylo nálepkou přes plné čelo, proto je v plné úrovni čelo vyříznuté. Vnějšek
@@ -37,15 +45,19 @@
   nové testy s řidiči. Očekávání se nesnižují.
 - Vzhled kroku 2 v Chromiu v cloudu ověřit nejde (bez WebGPU); snímky ze hry jsou krok 5 na Macu.
 - Bez načtených profesí (chyba stahování) by kabina byla prázdná za průhledným sklem. Řeší krok 4/7.
+- Úhel v koleni je 98–103° (mezi stehnem a lýtkem, zadání 85–105° čteno takto). Při ohnutí kloubu
+  o 90° by se při sedáku 50 cm nad podlahou špička boty zabořila do podlahy.
+- `tests/test_mhd.py`: body nohou 0,15–0,45 m před sedákem (dřív 0,3–0,65) a opěradlo autobusu
+  nejvýš 0,35 m za přepážkou (dřív 0,25), protože se sedačka posunula dopředu.
 - Okno ve stěně kabiny tramvaje a Tatry je v Cycles tmavé, protože kabina dostává světlo jen čelním
   sklem. Ve hře ověřit v kroku 5.
 
 ## Zbývá
 
-3. Póza vsedě. 4. Řidiči ve vozech. 5. Snímky pro autora a **zastavit**.
+4. Řidiči ve vozech. 5. Snímky pro autora a **zastavit**.
 6. Pošťák. 7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
-## Poslední testy (kroky 1 a 2)
+## Poslední testy (kroky 1–3)
 
 - `npm run test:python` s `BLENDER_PYTHON` (bpy 5.3.0): `tests/test_mhd.py` 21/21, z toho 7 nových
   (`DriverCabTest`): sklo kabiny na místě skla z E146, vnějšek a lehká úroveň beze změny, nejvýš
@@ -55,3 +67,7 @@
 - Krok 2: `npm test` 1 143/1 143 (nové: počty E146 bez řidičů, přírůstek s řidiči, volání kreslení,
   pohled čelním sklem na stanoviště, okno ve stěně kabiny, přepínače, popraskání skla kabiny),
   `npm run lint`, `npm run format:check` a `npm run build` bez chyb. Prohlížečové testy na konci etapy.
+- Krok 3: `npm test` 1 149/1 149 (nový `transit-driver-pose.test.js`: meze kloubů a bez NaN, pánev
+  na sedáku ± 2 cm, chodidla na podlaze, úhel v koleni, dlaně do 3 cm, lokty dole, nic pod podlahou
+  ani nad stropem, kolena pod pultem, hlava ke dveřím 25–40°), `npm run test:python` 394 OK
+  (16 přeskočeno), lint, format:check a build bez chyb.

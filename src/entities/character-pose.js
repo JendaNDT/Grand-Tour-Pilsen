@@ -368,6 +368,7 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
     swimPose(pose, s, speed, time);
     return limit(pose);
   }
+  if (s.rizeni) return limit(drivePose(pose, s));
 
   // ---- stání: dýchání, přenášení váhy, rozhlížení
   const still = 1 - move;
@@ -455,6 +456,34 @@ export function characterPose(s, extras = true, tuning = TUNING_E137) {
     }
   }
   return limit(pose);
+}
+
+/** Za jak dlouho (s) řidič otočí hlavu ke dveřím a zpět (E147). */
+export const DOOR_GLANCE_TIME = 0.6;
+
+/**
+ * Natočení hlavy řidiče ke dveřím 0–1 po kroku dt: při otevřených dveřích roste, po zavření klesá,
+ * celá otočka trvá DOOR_GLANCE_TIME.
+ */
+export function doorGlance(current, open, dt) {
+  const step = Math.max(0, dt) / DOOR_GLANCE_TIME,
+    value = Number.isFinite(current) ? current : 0;
+  return clamp(open ? value + step : value - step, 0, 1);
+}
+
+/**
+ * Řidič MHD (E147): s.rizeni = posazení z driveFit() (character-skeleton.js) pro kostru postavy a kabinu
+ * vozu. Póza je celá z posazení (pánev na sedáku, chodidla na podlaze, dlaně na volantu nebo na páce
+ * a pultu); s.dvere (0–1, doorGlance) plynule otočí hlavu ke dveřím. Ruce se nehýbou, aby zůstaly
+ * na úchopech.
+ */
+function drivePose(pose, s) {
+  const fit = s.rizeni;
+  for (const [name, angles] of Object.entries(fit.joints)) pose.joints[name] = [...angles];
+  Object.assign(pose.root, fit.root);
+  const glance = clamp(s.dvere ?? 0, 0, 1);
+  pose.joints.hlava[1] += fit.dvere * glance * glance * (3 - 2 * glance);
+  return pose;
 }
 
 /** Plavání: v pohybu prsa, na místě šlapání vody. Postava je skloněná dopředu. */

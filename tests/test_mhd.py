@@ -740,7 +740,7 @@ class DriverCabTest(unittest.TestCase):
             # Chodidla na podlaze kabiny před sedákem.
             for noha in kabina['nohy']:
                 self.assertAlmostEqual(noha[1], kabina['podlaha'], delta=0.001, msg=vuz)
-                self.assertTrue(0.3 <= konec * (noha[2] - z) <= 0.65, (vuz, noha))
+                self.assertTrue(0.15 <= konec * (noha[2] - z) <= 0.45, (vuz, noha))
 
     def test_cab_wall_window_is_cab_glass_of_the_interior(self):
         for vuz, (konec, _, _, stena) in KABINY.items():
@@ -761,4 +761,4 @@ class DriverCabTest(unittest.TestCase):
             prepazka = [b for t in interier(vuz, ('stena',), ('interier',)) for b in t if b[0] > 0.19 and abs(b[1] - 1.55) < 0.01]
             self.assertTrue(prepazka, vuz)
             z = max(b[2] for b in prepazka)
-            self.assertTrue(0.03 < kabina['zada'] - z < 0.25, (vuz, z))
+            self.assertTrue(0.03 < kabina['zada'] - z < 0.35, (vuz, z))
