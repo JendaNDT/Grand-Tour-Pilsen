@@ -4012,9 +4012,9 @@
       "sha256": "757f726ad84943ddda79f747e35cb03f27cecd210b9e02822244b1729f887c83"
     },
     "models/mhd.glb": {
-      "bytes": 1411128,
-      "fingerprint": "c4576a64",
-      "sha256": "5f2e1ff7f9c1f43563e3c784e15afb4832f3bdfa97c3741e550327d18a487052"
+      "bytes": 1415728,
+      "fingerprint": "a9102d6f",
+      "sha256": "e5b83233951470a4a8a3f5b29828e7ed53b78d314cd9a7c33b5b73a38406ba78"
     },
     "models/postavy-mh.glb": {
       "bytes": 2195648,

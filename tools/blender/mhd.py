@@ -588,6 +588,10 @@ class Stavba:
         # Stanoviště řidiče (E147): pomocné body kabin pro hru a sklo okna ve stěně kabiny v interiéru.
         self.stanoviste = []
         self.sklo_interieru = Kus()
+        # Stěna kabiny interiéru tramvaje a Tatry s dveřmi: celá (bez řidičů, díl kabina) a s otvorem okna
+        # (s řidiči, díl stanoviste), kterým je při svezení vidět řidič.
+        self.stena_cela = Kus()
+        self.stena_s_oknem = Kus()
 
     def k(self, dil='karoserie'):
         return self.kusy[dil]
@@ -1804,8 +1808,9 @@ def displej(kus, z, y):
         rovina(kus, (lambda a, b, smer=smer: Vector((a, b, z + smer * 0.027)), (0, 0, smer)), [zaobleny(-0.26, y - 0.045, 0.26, y + 0.045)], 'obrysove')
 
 
-def cela_stena(kus, profil, xs, y0, ze, smer, otvor=None, skupina='stena'):
-    """Příčná stěna v z = ze lícem ke smer · z s obrysem vnitřku; otvor = (x0, x1, y0, y1) průchodu nebo okna."""
+def cela_stena(kus, profil, xs, y0, ze, smer, otvor=None, skupina='stena', dira=None):
+    """Příčná stěna v z = ze lícem ke smer · z s obrysem vnitřku; otvor = (x0, x1, y0, y1) průchodu nebo okna,
+    dira = obrys (x, y) okna uvnitř stěny."""
     obrys = [(-xs, y0)]
     if otvor and otvor[2] <= y0 + 1e-6:
         x0, x1, _, y1 = otvor
@@ -1815,6 +1820,8 @@ def cela_stena(kus, profil, xs, y0, ze, smer, otvor=None, skupina='stena'):
     if otvor and otvor[2] > y0 + 1e-6:
         x0, x1, oy0, oy1 = otvor
         diry.append([(x0, oy0), (x0, oy1), (x1, oy1), (x1, oy0)])
+    if dira:
+        diry.append(list(reversed(dira)))
     rovina(kus, (lambda a, b: Vector((a, b, ze)), (0, 0, smer)), [vycisti(obrys)] + diry, skupina)
 
 
@@ -1934,9 +1941,13 @@ def interier(st, vuz):
             k.plocha([(-0.9, 2.35, ze), (0.9, 2.35, ze), (0.9, 2.35, kraj), (-0.9, 2.35, kraj)], (0, -1, 0), 'guma')
             k.plocha([(-0.9, y0 + 0.007, ze), (0.9, y0 + 0.007, ze), (0.9, y0 + 0.007, kraj), (-0.9, y0 + 0.007, kraj)], (0, 1, 0), 'kov')
         elif druh == 'kabina':
-            cela_stena(k, profil, xs, y0, ze, -konec)
-            rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.004)), (0, 0, -konec)), [zaobleny(-0.05, y0 + 0.01, 0.66, y0 + 1.96, 0.03)], 'vnitrek')
-            rovina(st.sklo_interieru, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.008)), (0, 0, -konec)), [zaobleny(0.06, y0 + 1.2, 0.55, y0 + 1.86, 0.04)], 'sklo')
+            # Stěna kabiny a dveře do ní: bez řidičů celé, s řidiči s otvorem okna (E147).
+            okno = zaobleny(0.06, y0 + 1.2, 0.55, y0 + 1.86, 0.04)
+            dvere = (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.004)), (0, 0, -konec))
+            for kus, dira in ((st.stena_cela, None), (st.stena_s_oknem, okno)):
+                cela_stena(kus, profil, xs, y0, ze, -konec, dira=dira)
+                rovina(kus, dvere, [zaobleny(-0.05, y0 + 0.01, 0.66, y0 + 1.96, 0.03)] + ([list(reversed(dira))] if dira else []), 'vnitrek')
+            rovina(st.sklo_interieru, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.008)), (0, 0, -konec)), [okno], 'sklo')
             rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.004)), (0, 0, -konec)), [zaobleny(-0.62, yh - 0.36, -0.1, yh - 0.14, 0.02)], 'cerna')
             rovina(k, (lambda a, b, ze=ze, konec=konec: Vector((a, b, ze - konec * 0.008)), (0, 0, -konec)), [zaobleny(-0.58, yh - 0.32, -0.14, yh - 0.18, 0.01)], 'obrysove')
         elif druh == 'zad':
@@ -2397,6 +2408,8 @@ def site():
                 dily = [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj and d in vnitrni]
                 if st.sklo_interieru.troj:
                     dily.append((st.sklo_interieru, DIL['kabina-sklo']))
+                if st.stena_cela.troj:
+                    dily += [(st.stena_cela, DIL['kabina']), (st.stena_s_oknem, DIL['stanoviste'])]
                 vysledek.append(('%s-interier' % vuz, dily))
     for styl in STYLY:
         for uroven in UROVNE:
@@ -2466,6 +2479,8 @@ def ukazkove_vozy(uroven='plna', vnitrek=False, ridici=False):
         dily = [(kus, DIL[d]) for d, kus in st.kusy.items() if kus.troj and d in dily_nahledu]
         if vnitrek and not ridici and st.sklo_interieru.troj:
             dily.append((st.sklo_interieru, DIL['kabina-sklo']))
+        if vnitrek and st.stena_cela.troj:
+            dily.append((st.stena_s_oknem, DIL['stanoviste']) if ridici else (st.stena_cela, DIL['kabina']))
         obj = objekt(dily, 'nahled-' + vuz, BARVY)
         obj.location = B(dx, 0, dz)
         if ridici:

@@ -264,12 +264,12 @@ class TransitModelTest(unittest.TestCase):
         for jmeno, sit in model.items():
             self.assertEqual(sorted(k for k in sit if k != 'indexy'), ['NORMAL', 'POSITION', 'TEXCOORD_0'], jmeno)
             # Vnějšek nese karoserii, vnější sklo, světla, zrcátka a kryty nárazníků (E141), v plné úrovni
-            # i sklo kabiny, stanoviště a vnitřek kabiny (E147). Interiér nese vnitřek, okna, stropní světla
-            # a sklo okna ve stěně kabiny tramvaje.
+            # i sklo kabiny, stanoviště a vnitřek kabiny (E147). Interiér nese vnitřek, okna, stropní světla,
+            # sklo okna ve stěně kabiny tramvaje a Tatry a tu stěnu celou (kabina) a s otvorem (stanoviště).
             if jmeno.startswith('kridlo-'):
                 povolene = {0}
             elif jmeno.endswith('-interier'):
-                povolene = {3, 4, 5, 8}
+                povolene = {3, 4, 5, 8, 9, 10}
             else:
                 povolene = {0, 1, 2, 6, 7, 8, 9, 10} if jmeno.endswith('-plna') else {0, 1, 2, 6, 7}
             for skupina, dil in sit['TEXCOORD_0']:
@@ -753,6 +753,41 @@ class DriverCabTest(unittest.TestCase):
                 for x, y, z in t:
                     self.assertAlmostEqual(z * konec, stena - 0.008, delta=0.002, msg=vuz)
                     self.assertTrue(0.0 < x < 0.6, vuz)
+
+    def test_cab_wall_is_whole_without_drivers_and_open_at_the_window_with_them(self):
+        def plocha(t):
+            (ax, ay, _), (bx, by, _), (cx, cy, _) = t
+            return abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2
+
+        def pokryva(trojuhelniky, x, y):
+            def znamenko(p, q, r):
+                return (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1])
+
+            for a, b, c in trojuhelniky:
+                d = [znamenko((x, y), a, b), znamenko((x, y), b, c), znamenko((x, y), c, a)]
+                if not (min(d) < 0 < max(d)):
+                    return True
+            return False
+
+        for vuz, (konec, _, _, stena) in KABINY.items():
+            cela, s_oknem = interier(vuz, None, ('kabina',)), interier(vuz, None, ('stanoviste',))
+            if stena is None:
+                self.assertEqual((cela, s_oknem), ([], []), vuz)
+                continue
+            sklo = interier(vuz, None, ('kabina-sklo',))
+            body = [p for t in sklo for p in t]
+            x = sum(p[0] for p in body) / len(body)
+            y = sum(p[1] for p in body) / len(body)
+            okno = sum(plocha(t) for t in sklo)
+            for t in cela + s_oknem:
+                for _, _, z in t:
+                    self.assertTrue(stena - 0.006 <= z * konec <= stena + 0.001, vuz)
+            # stěna a dveře: bez řidičů zakrývají okno, s řidiči v nich je otvor velikosti okna
+            self.assertTrue(pokryva(cela, x, y), vuz)
+            self.assertFalse(pokryva(s_oknem, x, y), vuz)
+            self.assertTrue(pokryva(s_oknem, x - 0.5, y), vuz)
+            rozdil = sum(plocha(t) for t in cela) - sum(plocha(t) for t in s_oknem)
+            self.assertAlmostEqual(rozdil, 2 * okno, delta=0.03 * okno, msg=vuz)
 
     def test_bus_partition_is_behind_the_driver_seat(self):
         extras = doplnky()

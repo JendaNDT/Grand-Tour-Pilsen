@@ -220,8 +220,9 @@ test('bez řidičů skládá model vozy jako v E146: stejné sítě a počty tro
       key,
     );
     assert.equal(parts.cabGlass, null, key);
-    // Stanoviště ani vnitřek kabiny se bez řidičů nekreslí.
-    const cab = [TRANSIT_PARTS.indexOf('stanoviste'), TRANSIT_PARTS.indexOf('kabina')];
+    // Stanoviště ani vnitřek kabiny se bez řidičů nekreslí. Uvnitř je díl kabina celá stěna kabiny
+    // tramvaje a Tatry (v E146 byla v dílu interiér), zvenku se díl kabina nekreslí.
+    const cab = [TRANSIT_PARTS.indexOf('stanoviste'), ...(inside ? [] : [TRANSIT_PARTS.indexOf('kabina')])];
     assert.ok(!parts.shell.part.some((p) => cab.includes(p)), key);
   }
 });
@@ -309,33 +310,60 @@ test('čelním sklem kabiny je vidět stanoviště, ne skrz celý vůz', () => {
 });
 
 test('při svezení v tramvaji a Tatře je oknem ve stěně kabiny vidět na stanoviště', () => {
-  withModel(() => {
-    for (const [name, make] of VEHICLES) {
-      if (!['tram-predni', 'tatra'].includes(name)) continue;
-      const group = make(true);
-      group.updateMatrixWorld(true);
-      // Střed okna ve stěně kabiny z modelu.
-      const piece = model.get(`${name}-interier`);
-      const center = new Vector3();
-      let n = 0;
-      for (let i = 0; i < piece.part.length; i++) {
-        if (piece.part[i] !== TRANSIT_PARTS.indexOf('kabina-sklo')) continue;
-        center.x += piece.position[i * 3];
-        center.y += piece.position[i * 3 + 1];
-        center.z += piece.position[i * 3 + 2];
-        n++;
+  // Paprsky od cestujícího středem okna ve stěně kabiny: rovně a šikmo dolů ke stanovišti.
+  const look = (drivers) =>
+    withModel(() => {
+      const result = {};
+      for (const [name, make] of VEHICLES) {
+        if (!['tram-predni', 'tatra'].includes(name)) continue;
+        const group = make(true);
+        group.updateMatrixWorld(true);
+        // Střed okna ve stěně kabiny z modelu.
+        const piece = model.get(`${name}-interier`);
+        const center = new Vector3();
+        let n = 0;
+        for (let i = 0; i < piece.part.length; i++) {
+          if (piece.part[i] !== TRANSIT_PARTS.indexOf('kabina-sklo')) continue;
+          center.x += piece.position[i * 3];
+          center.y += piece.position[i * 3 + 1];
+          center.z += piece.position[i * 3 + 2];
+          n++;
+        }
+        center.divideScalar(n);
+        const start = center.clone().setZ(center.z - 0.5);
+        const cast = (dir) => new Raycaster(start, dir.normalize(), 0, 3).intersectObject(group);
+        // šikmo dolů na střed sedáku řidiče: paprsek zasáhne sedák nebo opěradlo
+        const [cab] = transitCabs(model, name);
+        const seat = new Vector3(...cab.sedak);
+        const onSeat = (p) =>
+          Math.abs(p.x - seat.x) < 0.3 &&
+          p.y > seat.y - 0.1 &&
+          p.y < seat.y + 0.85 &&
+          p.z > cab.zada - 0.15 &&
+          p.z < seat.z + 0.25;
+        const from = center.clone().setZ(center.z - 0.05);
+        const straight = cast(new Vector3(0, 0, 1)),
+          down = new Raycaster(from, seat.clone().sub(from).normalize(), 0, 3).intersectObject(group);
+        const opaque = (hits) => hits.find((hit) => !hit.object.material.transparent)?.distance ?? Infinity;
+        const seen = down.find((hit) => !hit.object.material.transparent)?.point;
+        result[name] = {
+          glass: straight[0],
+          straight: opaque(straight),
+          down: opaque(down),
+          seat: !!seen && onSeat(seen),
+        };
       }
-      center.divideScalar(n);
-      const start = center.clone().setZ(center.z - 0.5);
-      const hits = new Raycaster(start, new Vector3(0, 0, 1), 0, 3).intersectObject(group);
-      assert.ok(hits[0].object.material.transparent && hits[0].object.material.opacity < 0.15, name);
-      assert.ok(Math.abs(hits[0].distance - 0.5) < 0.02, name);
-      assert.ok(
-        hits.some((hit) => !hit.object.material.transparent),
-        name,
-      );
-    }
-  }, true);
+      return result;
+    }, drivers);
+  for (const [name, { glass, straight, down, seat }] of Object.entries(look(true))) {
+    // nejdřív průhledné sklo okna, za ním otvor ve stěně a dveřích; šikmo dolů je vidět sedačka řidiče
+    assert.ok(glass.object.material.transparent && glass.object.material.opacity < 0.15, name);
+    assert.ok(Math.abs(glass.distance - 0.5) < 0.02, name);
+    assert.ok(straight > 0.5 + 0.3, `${name} ${straight}`);
+    assert.ok(down > 0.3 && seat, `${name} ${down}`);
+  }
+  // Bez řidičů (E146) okno zakrývá celá stěna kabiny se sklem.
+  for (const [name, { straight }] of Object.entries(look(false))) assert.ok(Math.abs(straight - 0.5) < 0.02, name);
 });
 
 test('řidiči se vypnou s ?ridici=0 a s ?profese=0 i bez modelu postav', () => {

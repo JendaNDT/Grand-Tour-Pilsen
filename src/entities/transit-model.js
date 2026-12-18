@@ -169,11 +169,12 @@ const LEAF_STYLE = { 'tram-predni': 'tram', 'tram-stredni': 'tram', 'tram-zadni'
  * a cabGlass jsou null, když článek nic takového nemá.
  *
  * Bez řidičů (cabs = false, E146) se stanoviště nekreslí a sklo kabiny patří do karoserie: zvenku
- * s vnějším sklem, uvnitř (interior = true, vždy plná úroveň) s interiérem včetně okna ve stěně kabiny
- * tramvaje; průhledná jsou jen okna interiéru.
+ * s vnějším sklem, uvnitř (interior = true, vždy plná úroveň) s interiérem včetně celé stěny kabiny
+ * tramvaje a Tatry s oknem (díl kabina interiéru); průhledná jsou jen okna interiéru.
  *
  * S řidiči (E147) v plné úrovni: zvenku karoserie se stanovištěm a vnitřkem kabiny a sklo kabiny zvlášť
- * (cabGlass, průhledné). Uvnitř karoserie se stanovištěm a okno ve stěně kabiny mezi průhlednými okny;
+ * (cabGlass, průhledné). Uvnitř karoserie se stanovištěm, stěna kabiny s otvorem okna (díl stanoviste
+ * interiéru) a okno ve stěně kabiny mezi průhlednými okny, takže je při svezení vidět řidič;
  * vnější sklo kabiny je zevnitř vidět jen rubem, a proto se nekreslí. Lehká úroveň je stejná jako bez řidičů.
  */
 export function composeTransit(model, name, level, interior = false, cabs = false) {
@@ -208,11 +209,11 @@ export function composeTransit(model, name, level, interior = false, cabs = fals
       withCab
         ? [
             [outside, [PART.karoserie, ...LOOSE, PART.stanoviste]],
-            [inside, [PART.interier]],
+            [inside, [PART.interier, PART.stanoviste]],
           ]
         : [
             [outside, [PART.karoserie, CAB_GLASS, ...LOOSE]],
-            [inside, [PART.interier, CAB_GLASS]],
+            [inside, [PART.interier, CAB_GLASS, PART.kabina]],
           ],
     ),
     lamps: gather([

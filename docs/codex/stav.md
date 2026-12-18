@@ -39,6 +39,13 @@
    Bez profesí (i po chybě stahování) se řidiči i průhledné sklo vypnou. V autobusu a trolejbusu
    hráč dojde k přepážce, na místo řidiče ne (`canStand`, `DRIVER_PARTITION`).
 
+5. **Snímky pro autora (rozpracováno).** Mac (`mereni/e147-snimky.mjs`, sestavení dc387fd): řidiči sedí ve
+   všech čtyřech typech vozů, drží volant, bez chyb v konzoli. Snímky odhalily chybu kroku 1: stěna
+   kabiny tramvaje a Tatry v interiéru neměla otvor okna (sklo leželo na plných dveřích), takže při
+   svezení řidič vidět nebyl. Oprava v `mhd.py`: stěna s dveřmi je v interiéru dvakrát, celá (díl
+   `kabina`, bez řidičů, stejné trojúhelníky jako E146) a s otvorem okna (díl `stanoviste`, s řidiči,
+   +28 trojúhelníků). `mhd.glb` 1 415 728 B (E146 + 50 840 B). Snímky znovu po přepnutí Macu.
+
 ## Odchylky (do protokolu)
 
 - Tatra: čelní sklo bylo nálepkou přes plné čelo, proto je v plné úrovni čelo vyříznuté. Vnějšek
@@ -60,12 +67,13 @@
   o 90° by se při sedáku 50 cm nad podlahou špička boty zabořila do podlahy.
 - `tests/test_mhd.py`: body nohou 0,15–0,45 m před sedákem (dřív 0,3–0,65) a opěradlo autobusu
   nejvýš 0,35 m za přepážkou (dřív 0,25), protože se sedačka posunula dopředu.
-- Okno ve stěně kabiny tramvaje a Tatry je v Cycles tmavé, protože kabina dostává světlo jen čelním
-  sklem. Ve hře ověřit v kroku 5.
+- Okno ve stěně kabiny: `tests/transit-model.test.js` dřív žádal za oknem neprůhlednou plochu (plné
+  dveře), nově paprsek oknem prochází otvorem a zasáhne sedačku řidiče; bez řidičů okno zakrývá stěna.
+  Test bez řidičů povoluje v interiéru díl `kabina` (celá stěna, dřív v dílu interiér).
 
 ## Zbývá
 
-5. Snímky pro autora a **zastavit**.
+5. Dokončit snímky a **zastavit**.
 6. Pošťák. 7. Přepínače a náhrady. 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
 
 ## Poslední testy (kroky 1–4)
@@ -87,3 +95,6 @@
   předvolbě, směna bez řidiče, řidič jen v prvním článku čelem vpřed na sedačce, ohlédnutí a návrat,
   bez profesí a s `?ridici=0` nikdo, zásoba postav, předehřátí, přepážka v autobusu a trolejbusu),
   lint, format:check a build bez chyb.
+- Oprava okna ve stěně kabiny (krok 5): `tests/test_mhd.py` 22/22 (nový test: stěna celá bez řidičů,
+  s otvorem velikosti okna s řidiči), celé `npm run test:python` 395 OK (16 přeskočeno), `npm test`
+  1 159/1 159, lint, format:check a build bez chyb.
