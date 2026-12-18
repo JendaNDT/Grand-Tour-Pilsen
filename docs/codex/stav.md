@@ -95,6 +95,13 @@
   není, podání ukazuje natažená ruka 5 cm před zdí ve výšce 1,06–1,25 m.
 - Kde dům u chodníku není, pošťák jde dál a další dům hledá až za 30–60 m.
 
+## Rozpracováno
+
+8. **Zkoušky v prohlížeči** napsané, čekají na první běh na Macu: `transit-drivers.spec.js` (řidič ve
+   4 typech vozů v 5–58 m L1/L2 na prvním článku čelem vpřed, ve 100 m není, zblízka vidět podle rozdílu
+   snímků s ním a bez něj; při svezení L0 a vidět, chůze k místu řidiče; telefon nízká) a `post.spec.js`
+   (středa 10:00 doručí u domu čelem ke zdi se zápěstím u zdi, sobota a 13:00 nikdo, telefon nízká).
+
 ## Zbývá
 
 8. Zkoušky v prohlížeči. 9. Rozpočty a měření. 10. Uzavření.
