@@ -10,8 +10,8 @@ nejvýš jeden se opírá, před autem uskočí a do 10 s se vrátí (`roadworks
 `?prace=0|vzdy`, `?svetla-prace=0`, `initRoadworks` v `roadworks-setup.js`. Mac (Apple M4) u místa se
 třemi dělníky: p95 práce vysoká −4 %, střední +3 %, GPU stejné, studený start +0,4 / +1,4 %; rozpočtové
 zkoušky se stejnými čísly jako E145. Node 1 134/1 134, prohlížeč na Macu `@zaklad` 19/19 (otisk
-simulace se vzorem E145), dotčené zkoušky 45 z 46 (zkouška telefonu četla stav při výměně míst dělníků,
-opravena v `002a75b`).
+simulace se vzorem E145), dotčené zkoušky 45 z 46; neprošlá zkouška telefonu četla stav při výměně míst
+dělníků, po opravě (`002a75b`) `roadworks.spec.js` 6/6 a trojí opakování 6/6.
 [Protokol](../E146.md)
 
 # E145 · Policisté a modely profesí z Rocketboxu
