@@ -3,12 +3,13 @@
 Auta mají společnou mez přilnavosti kola pro brzdění a zatáčení, správnou tuhost stabilizátorů (dřív asi
 60× tužší), zatížení kol, ABS, stabilizaci, valivý odpor a nerovnosti šesti povrchů pod každým kolem zvlášť
 a odpor vzduchu (`src/physics/tires.js`, `vehicle.js`, `src/game/wheel-ground.js`). Karoserie se v zatáčce
-nakloní o 2,6–3,6° (dřív 0,3–0,5°), ruční brzda vyvolá smyk, pneumatiky v něm kouří. Slunce je proti obloze
-asi 4 : 1 (dřív 1,4 : 1). Koruny tvoří překryté větvičky s okrajem z malovaného listí (`leaf-pattern.js`)
-se stejným počtem trojúhelníků, atlas vzdálených stromů je přestavěný (645 kB). Trojúhelník trávy se zblízka
+nakloní o 2,6–3,6° (dřív 0,3–0,5°), ruční brzda vyvolá smyk, pneumatiky v něm kouří. Vysoké slunce je proti
+obloze asi 4 : 1, nízké 2,5 : 1 (dřív 1,4 : 1). Koruny tvoří překryté větvičky s okrajem z malovaného listí (`leaf-pattern.js`)
+se stejným počtem trojúhelníků, atlas vzdálených stromů je přestavěný (630 kB). Trojúhelník trávy se zblízka
 rozdělí na pět stébel, zeleň má tlumenější barvy, asfalt kresbu kameniva, vlny na řece jsou prohnuté
 a sloupy lamp už nejsou černé (barva se násobila dvakrát). `?stromy=puvodni` a `?trava=puvodni` vrátí
-dřívější vzhled. <!--SOUHRN-->
+dřívější vzhled. Node 1 161 z 1 161, dotčené prohlížečové zkoušky prošly bez grafické karty. Výkon na skutečné
+kartě změřený není.
 [Protokol](../E148.md)
 
 # E146 · Pracovní místa s dělníky
