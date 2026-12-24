@@ -17,7 +17,7 @@ test('původní vzhled zachovává dřívější hodnoty světla', () => {
 
 test('nový vzhled: za jasného dne slunce převládá a stíny jsou plné', () => {
   const light = daylight(noon);
-  assert.ok(light.sun / light.hemi > 1.3, 'slunce má být víc než 1,3× silnější než obloha');
+  assert.ok(light.sun / light.hemi > 3.5, 'slunce má být víc než 3,5× silnější než obloha (E148)');
   assert.equal(light.environment, daylight(noon, 'puvodni').environment, 'voda a auta odrážejí oblohu jako dřív');
   assert.ok(light.facadeEnvironment < light.environment / 10, 'fasády odrážejí oblohu jen nepatrně');
   assert.ok(light.groundRadiance.scale > 0, 'zem pod obzorem má vlastní jas');
@@ -42,6 +42,8 @@ test('nový vzhled: zatažená obloha ubere slunce a přidá světlo oblohy', ()
   const cloudy = daylight({ ...noon, overcast: 0.59 });
   assert.ok(cloudy.sun < clear.sun * 0.35);
   assert.ok(cloudy.hemi > clear.hemi * 1.15);
+  // Zatažený den není výrazně tmavší než dřív: obloha převezme díl slunce.
+  assert.ok(cloudy.hemi > 2.5 && cloudy.hemi < 2.9);
 });
 
 test('omítky: tmavé se zesvětlí víc než světlé a nikdy neztmavnou', () => {

@@ -28,13 +28,13 @@ const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
  */
 export const PATH_SURFACE = Object.freeze([
   '#8a7a5e', // 0 neznámo
-  '#5f6165', // 1 asfalt
+  '#66645f', // 1 asfalt
   '#a19e97', // 2 beton
   '#a39f95', // 3 dlažba
   '#8f8a80', // 4 kostky
   '#ab9f84', // 5 štěrk a mlat
   '#86745a', // 6 hlína
-  '#8ea35e', // 7 tráva
+  '#7d924e', // 7 tráva
   '#cdbb8e', // 8 písek
   '#7d6248', // 9 dřevo
   '#9a978f', // 10 jiný zpevněný

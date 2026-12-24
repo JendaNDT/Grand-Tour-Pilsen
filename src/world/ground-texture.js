@@ -12,23 +12,23 @@ import { GREEN_COVER_LAND } from './ground-cover.js';
 
 export const LAND_HEX = {
   [LC.FARMLAND]: '#b5b47a',
-  [LC.MEADOW]: '#9bb36a',
-  [LC.GRASS]: '#8fb25e',
+  [LC.MEADOW]: '#869d54',
+  [LC.GRASS]: '#78974a',
   [LC.RESIDENTIAL]: '#a9a89d',
   [LC.COMMERCIAL]: '#a9a6a3',
   [LC.INDUSTRIAL]: '#9b9995',
   [LC.RAILWAY]: '#857f76',
-  [LC.ALLOTMENTS]: '#8faa6a',
-  [LC.CEMETERY]: '#7f9f6a',
+  [LC.ALLOTMENTS]: '#7c9555',
+  [LC.CEMETERY]: '#6f8c57',
   [LC.FOREST]: '#4e7a46',
-  [LC.SCRUB]: '#6f9353',
-  [LC.PARK]: '#86b560',
-  [LC.PITCH]: '#6fae62',
-  [LC.PARKING]: '#62656a',
+  [LC.SCRUB]: '#628045',
+  [LC.PARK]: '#70964a',
+  [LC.PITCH]: '#5f964f',
+  [LC.PARKING]: '#686765',
   [LC.PLAZA]: '#b7b0a2',
   [LC.SAND]: '#d9c998',
   [LC.CONSTRUCTION]: '#a59a84',
-  [LC.GARDEN]: '#83ad62',
+  [LC.GARDEN]: '#71964e',
   [LC.PLAYGROUND]: '#c9b98a',
 };
 
@@ -58,7 +58,7 @@ export const ORTHOPHOTO_LAND = new Set([LC.FARMLAND, LC.MEADOW, LC.GRASS, LC.SCR
 
 const FIELD_COLORS = ['#b7ae78', '#aba774', '#b8aa81', '#9fa975', '#bdb47e', '#a69d79', '#adb383', '#aeb078'];
 
-const MEADOW_COLORS = ['#9bad74', '#8da16c', '#9dab77', '#9ca465', '#a5b581'];
+const MEADOW_COLORS = ['#87995b', '#7a8f55', '#8a985f', '#8b924f', '#909f67'];
 
 const FOREST_COLORS = ['#56744e', '#507050', '#5a784d', '#4a684b', '#55764e'];
 
@@ -68,7 +68,7 @@ export function buildDensity(world) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d');
-  g.fillStyle = '#9aa873';
+  g.fillStyle = '#88975e';
   g.fillRect(0, 0, S, S);
   const kx = S / (world.maxX - world.minX),
     kz = S / (world.maxZ - world.minZ);
@@ -249,7 +249,7 @@ export function drawGround(mgr, ci, S, tile, bitmap) {
         else if (cls === LC.MEADOW) color = pick(MEADOW_COLORS, hash(i, 20));
         else if (cls === LC.FOREST) color = pick(FOREST_COLORS, hash(i, 20));
         else if (cls === LC.PLAZA && context === 2) color = '#b9ae9c';
-        else if (cls === LC.RESIDENTIAL && context < 2) color = context ? '#a6aa92' : '#a2ae85';
+        else if (cls === LC.RESIDENTIAL && context < 2) color = context ? '#a19f8a' : '#949d74';
         g.fillStyle = color;
         g.fill('evenodd');
         if (field && !overlay && hash(i, 24) > 0.15) drawFieldRows(g, field, cx0, cz0);
@@ -483,7 +483,7 @@ export function drawGround(mgr, ci, S, tile, bitmap) {
 }
 
 /** Barva trávníku v zástavbě podle okolí (2 měřené čtvrti, 1 hustá zástavba, 0 krajina). */
-export const LAWN_HEX = Object.freeze(['#80a95a', '#7ca558', '#77a055']);
+export const LAWN_HEX = Object.freeze(['#6f9449', '#6c9148', '#688d46']);
 /** Zesílení krytí z masky zeleně: okraj trávníku v ortofotu bývá smíšený s dlažbou nebo stínem. */
 export const LAWN_GAIN = 1.6;
 

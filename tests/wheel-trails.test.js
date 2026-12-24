@@ -27,3 +27,18 @@ test('prach vzniká na suché polní cestě a v trávě, odstřik na mokré rovi
   world.isWater = () => true;
   assert.equal(wheelTrail(world, 6, 0, 2, 0), null);
 });
+
+test('kolo ve smyku kouří jen na suché pevné vozovce (E148)', () => {
+  const world = {
+    r: { cls: [RC.PRIMARY], w: [6] },
+    heightAt: () => 2,
+    isSoft: () => false,
+    isWater: () => false,
+    nearestRoad: () => ({ road: 0, dist: 0 }),
+  };
+  assert.equal(wheelTrail(world, -6, 0, 2, 0, {}, true), 'tireSmoke');
+  assert.equal(wheelTrail(world, -6, 0, 2, 0, {}, false), null, 'bez smyku se nekouří');
+  assert.equal(wheelTrail(world, -6, 0, 2, 1, {}, true), null, 'na mokru guma nekouří');
+  world.r.cls[0] = RC.TRACK;
+  assert.equal(wheelTrail(world, -6, 0, 2, 0, {}, true), 'dust', 'na polní cestě se práší');
+});

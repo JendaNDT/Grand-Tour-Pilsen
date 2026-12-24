@@ -24,7 +24,8 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { PARAMS } from '../config.js';
+import { PARAMS, QUALITY } from '../config.js';
+import { LEAF_EDGE, LEAF_SIZE, leafPattern } from './leaf-pattern.js';
 import { SEASON_TINT, TREE_FRAME, TREE_PIVOT, TREE_TYPES, treeModel, treeSeason } from './tree-models.js';
 import { snowColor, snowDepth } from './weather-surfaces.js';
 import { env, makeSurfaceMaterial } from './materials.js';
@@ -37,6 +38,8 @@ const foliageFx = uniform(1).setGroup(renderGroup);
 const foliage = attribute('foliage', 'float');
 const winterOpacity = foliage.oneMinus();
 let currentDay, assets;
+/** Koruny z malovaného listí (E148); ?stromy=puvodni má plné trsy. */
+const LEAFY = foliageEffectsAllowed();
 
 /** Určuje, zda je z adresy hry vyžádán původní vzhled stromů bez prosvítání a chvění listoví. */
 export function foliageEffectsAllowed(params = PARAMS) {
@@ -102,7 +105,28 @@ function wind(point, height, leaf, shell) {
 
 const foliageSurface = struct({ albedo: 'vec3', normal: 'vec3' });
 
-function foliageNodes(leaf, shell, tint, backlightGain, seasonal) {
+let leafMap;
+/** Textura malovaného listí; kreslí se jednou při prvním stromu. */
+function leafTexture() {
+  if (leafMap) return leafMap;
+  leafMap = new THREE.DataTexture(leafPattern(), LEAF_SIZE, LEAF_SIZE);
+  leafMap.wrapS = leafMap.wrapT = THREE.RepeatWrapping;
+  leafMap.magFilter = THREE.LinearFilter;
+  leafMap.minFilter = THREE.LinearMipmapLinearFilter;
+  leafMap.generateMipmaps = true;
+  leafMap.anisotropy = 4;
+  leafMap.needsUpdate = true;
+  return leafMap;
+}
+
+/** Zda bod koruny zůstane (leafKept v leaf-pattern.js): u okraje větviček jen vrchní listy. */
+function leafCoverage(leaves) {
+  const corner = attribute('leafPattern', 'vec4').zw;
+  const edge = corner.x.min(corner.y, corner.x.add(corner.y).oneMinus()).mul(-3).add(1);
+  return leaves.g.greaterThan(smoothstep(LEAF_EDGE[0], LEAF_EDGE[1], edge));
+}
+
+function foliageNodes(leaf, shell, tint, backlightGain, seasonal, leaves) {
   const sample = Fn(() => {
     const base = seasonal ? vertexColor().rgb.mul(mix(vec3(1), tint, leaf)) : vertexColor().rgb;
     const dist = env.cam.sub(positionWorld).length();
@@ -110,24 +134,17 @@ function foliageNodes(leaf, shell, tint, backlightGain, seasonal) {
     const nearBark = smoothstep(18, 52, dist).oneMinus().mul(leaf.oneMinus(), foliageFx).toVar();
     const albedo = base.toVar();
     const normal = normalWorldGeometry.toVar();
-    // Listí a kůra mají různý dosah detailu. Za jeho hranicí už šum povrch nezmění.
-    If(nearLeaf.greaterThan(0), () => {
-      const coarse = valueNoise(positionWorld.xz.mul(0.95).add(positionWorld.y.mul(0.62)))
-        .sub(0.5)
-        .toVar();
-      const fine = valueNoise(positionWorld.xz.mul(2.45).sub(positionWorld.y.mul(1.35)))
-        .sub(0.5)
-        .toVar();
-      const leafMix = coarse.mul(0.68).add(fine.mul(0.32)).toVar();
-      const leafGain = leafMix.mul(0.34, nearLeaf).add(1);
-      const leafWarmth = vec3(
-        leafMix.mul(0.14, nearLeaf).add(1),
-        leafMix.mul(0.06, nearLeaf).add(1),
-        leafMix.mul(-0.14, nearLeaf).add(1),
-      );
-      albedo.assign(albedo.mul(leafGain, leafWarmth));
-      normal.addAssign(vec3(coarse, fine.mul(0.75), coarse.sub(fine)).mul(nearLeaf, 0.36));
-    });
+    if (leaves) {
+      // Malované listy (E148): mezery jsou tmavé, vrchní listy světlejší a každý natočený trochu jinak.
+      const shade = leaves.r,
+        height = leaves.g,
+        hue = leaves.b;
+      const light = shade.mul(1.02).add(0.5).mul(height.mul(0.42).add(0.62));
+      const tone = vec3(hue.mul(0.2).add(0.92), hue.mul(0.05).add(0.98), hue.mul(-0.24).add(1.08)).mul(light);
+      albedo.mulAssign(mix(vec3(1), tone, leaf));
+      const tilt = vec3(hue.sub(0.5), shade.sub(0.5).mul(0.6), hue.mul(3.7).fract().sub(0.5));
+      normal.addAssign(tilt.mul(leaf, nearLeaf, 0.62));
+    }
     If(nearBark.greaterThan(0), () => {
       const bark = valueNoise(vec2(positionWorld.x.add(positionWorld.z).mul(8.5), positionWorld.y.mul(1.5)))
         .sub(0.5)
@@ -163,13 +180,27 @@ function resources() {
   if (assets) return assets;
   const shell = attribute('crownShell', 'float');
   const position = positionLocal.add(wind(positionLocal, positionGeometry.y, foliage, shell));
+  // Nízká předvolba má plné trsy bez průhledných okrajů, které slabé grafice zdržují kreslení.
+  const leafy = LEAFY && QUALITY.treeDetail;
+  const leaves = leafy ? texture(leafTexture(), attribute('leafPattern', 'vec4').xy) : null;
+  const crown = leafy
+    ? {
+        maskNode: foliage.lessThan(0.5).or(leafCoverage(leaves)),
+        // Stín koruny propouští sluneční skvrny mezi listy.
+        maskShadowNode: foliage.lessThan(0.5).or(leafCoverage(leaves).and(leaves.g.greaterThan(0.3))),
+      }
+    : {};
   const green = makeSurfaceMaterial(SURFACE.grass, {
     positionNode: position,
-    ...foliageNodes(foliage, shell, seasonTint, 0.28, false),
+    ...foliageNodes(foliage, shell, seasonTint, 0.28, false, leaves),
+    ...crown,
   });
   const deciduous = makeSurfaceMaterial(SURFACE.grass, {
     positionNode: position,
-    ...foliageNodes(foliage, shell, seasonTint, 0.44, true),
+    ...foliageNodes(foliage, shell, seasonTint, 0.44, true, leaves),
+    ...crown,
+    // Větvičkami je vidět na druhou stranu koruny.
+    ...(leafy ? { side: THREE.DoubleSide } : {}),
   });
   applyLeafSeason(deciduous);
   const atlas = new THREE.Texture();
@@ -238,7 +269,7 @@ function resources() {
     alphaTest: 0.4,
     side: THREE.DoubleSide,
   });
-  assets = { ready: false, geometries: TREE_TYPES.map((_, i) => treeModel(i)), green, deciduous, far };
+  assets = { ready: false, geometries: TREE_TYPES.map((_, i) => treeModel(i, leafy)), green, deciduous, far };
   return assets;
 }
 
