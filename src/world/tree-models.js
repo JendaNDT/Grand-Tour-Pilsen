@@ -298,7 +298,7 @@ export function treeModel(type, leafy = true) {
       ];
     };
     const [ar, ag, ab] = shadeColor(hApex, 1.04, false);
-    const [ur, ug, ubl] = shadeColor(Math.max(0, hApex - 0.25), leafy ? 0.8 : 0.52, true);
+    const [ur, ug, ubl] = shadeColor(Math.max(0, hApex - 0.25), leafy ? 1.25 : 0.52, true);
     for (let i = 0; i < sides; i++) {
       const a = rim[i],
         b = rim[(i + 1) % sides];
@@ -329,9 +329,10 @@ export function treeModel(type, leafy = true) {
       pushVertex(b.x, b.y, b.z, b.nTop.x, b.nTop.y, b.nTop.z, cb[0], cb[1], cb[2], 1, b.rimShell, ub, reach);
       pushVertex(a.x, a.y, a.z, a.nTop.x, a.nTop.y, a.nTop.z, ca[0], ca[1], ca[2], 1, a.rimShell, ua, reach);
       if (closeUnder) {
-        // Stinný podhled svěšených větví při pohledu zespodu.
-        const ca = shadeColor(a.h, leafy ? 0.84 : 0.58, true);
-        const cb = shadeColor(b.h, leafy ? 0.84 : 0.58, true);
+        // Stinný podhled svěšených větví při pohledu zespodu. Jehličí světlo zčásti propouští, proto je
+        // olistěný podhled světlejší než plný; samotné světlo oblohy by ho nechalo skoro černý.
+        const ca = shadeColor(a.h, leafy ? 1.35 : 0.58, true);
+        const cb = shadeColor(b.h, leafy ? 1.35 : 0.58, true);
         pushVertex(under[0], under[1], under[2], 0, -1, 0, ur, ug, ubl, 1, 0.18, (ua + ub) / 2, 0, 1 / 3, 1 / 3);
         pushVertex(
           a.x,

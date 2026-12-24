@@ -197,8 +197,6 @@ function crownResources(leafy) {
     positionNode: position,
     ...foliageNodes(foliage, shell, seasonTint, 0.44, true, leaves),
     ...crown,
-    // Větvičkami je vidět na druhou stranu koruny.
-    ...(leafy ? { side: THREE.DoubleSide } : {}),
   });
   applyLeafSeason(deciduous);
   return { leafy, geometries: TREE_TYPES.map((_, i) => treeModel(i, leafy)), green, deciduous };

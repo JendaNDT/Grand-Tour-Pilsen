@@ -4037,9 +4037,9 @@
       "sha256": "a740f616127d9e587f51a4c76a6beaea8b7bc6ab01a851245781a54ea1367c25"
     },
     "models/vegetation/stromy.png": {
-      "bytes": 643960,
-      "fingerprint": "02ac9e34",
-      "sha256": "b9fac311df6dd4c493ac46aa03e331cc222d06535911e159b381fbbd780801c4"
+      "bytes": 630384,
+      "fingerprint": "55f9457d",
+      "sha256": "9b373f6c042f9e443f82c8eb494f577692abd573f7d45adc58f53c7af019d616"
     },
     "textures/facades/barva.webp": {
       "bytes": 2241236,

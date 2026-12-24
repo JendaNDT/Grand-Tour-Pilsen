@@ -48,8 +48,7 @@ function bake(geo, type, season, ix, iy) {
       b = points[i + 1],
       d = points[i + 2],
       area = edge(a, b, d.x, d.y);
-    // Olistěné větvičky opadavých stromů jsou vidět z obou stran, ostatní plochy jen zvenku.
-    if (leaf ? Math.abs(area) < 1e-5 : area < 1e-5) continue;
+    if (area < 1e-5) continue;
     const tint = leaf ? SEASON_TINT[season] : SEASON_TINT[1];
     const r0 = color.getX(i),
       g0 = color.getY(i),
