@@ -176,12 +176,10 @@ function foliageNodes(leaf, shell, tint, backlightGain, seasonal, leaves) {
   };
 }
 
-function resources() {
-  if (assets) return assets;
+/** Modely a materiály blízkých stromů; leafy = koruny z malovaných větviček. */
+function crownResources(leafy) {
   const shell = attribute('crownShell', 'float');
   const position = positionLocal.add(wind(positionLocal, positionGeometry.y, foliage, shell));
-  // Nízká předvolba má plné trsy bez průhledných okrajů, které slabé grafice zdržují kreslení.
-  const leafy = LEAFY && QUALITY.treeDetail;
   const leaves = leafy ? texture(leafTexture(), attribute('leafPattern', 'vec4').xy) : null;
   const crown = leafy
     ? {
@@ -203,6 +201,18 @@ function resources() {
     ...(leafy ? { side: THREE.DoubleSide } : {}),
   });
   applyLeafSeason(deciduous);
+  return { leafy, geometries: TREE_TYPES.map((_, i) => treeModel(i, leafy)), green, deciduous };
+}
+
+function resources() {
+  // Nízká předvolba má plné trsy bez průhledných okrajů, které slabé grafice zdržují kreslení.
+  const leafy = LEAFY && QUALITY.treeDetail;
+  if (assets?.leafy === leafy) return assets;
+  if (assets) {
+    // Přepnutí předvolby za běhu: dlaždice se starými stromy už jsou zrušené (applyQuality v chunks.js).
+    for (const old of [...assets.geometries, assets.green, assets.deciduous]) old.dispose();
+    return Object.assign(assets, crownResources(leafy));
+  }
   const atlas = new THREE.Texture();
   graphicAsset('models/vegetation/stromy.png')
     .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY' }))
@@ -269,7 +279,7 @@ function resources() {
     alphaTest: 0.4,
     side: THREE.DoubleSide,
   });
-  assets = { ready: false, geometries: TREE_TYPES.map((_, i) => treeModel(i, leafy)), green, deciduous, far };
+  assets = { ready: false, far, ...crownResources(leafy) };
   return assets;
 }
 

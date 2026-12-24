@@ -283,7 +283,9 @@ export function treeModel(type, leafy = true) {
         z = Math.sin(a) * r;
       const h = clamp01((y - 1.5) / 7.3);
       const nTop = new Vector3(x, height * 0.42, z).normalize();
-      const nUnder = new Vector3(x * 0.35, -1, z * 0.35).normalize();
+      // Podhled olistěných větví míří víc do stran, aby na něj dopadlo světlo oblohy a nezčernal.
+      const side = leafy ? 1 : 0.35;
+      const nUnder = new Vector3(x * side, -1, z * side).normalize();
       const rimShell = clamp01((tip ? 0.88 : 0.56) * (0.65 + 0.35 * h));
       rim.push({ x, y, z, h, tip, nTop, nUnder, rimShell });
     }
