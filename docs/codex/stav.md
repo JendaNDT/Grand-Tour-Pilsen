@@ -2,7 +2,7 @@
 
 - Hotovo: krok 1 (zadání), kroky 2–4 (pneumatiky, podvozek, odpor povrchu, kouř od pneumatik), kroky 5–8
   (světlo, koruny, tráva a zeleň, asfalt, vlny na řece, sloupy lamp).
-- Rozpracováno: krok 9 (prohlížečové zkoušky, snímky, protokol).
-- Poslední testy: Node po kroku 8 1 158 z 1 159; zkouška rychlosti póz chodců neprošla jen při současném
-  vykreslování na stejném procesoru (0,547 ms místo 0,5 ms), opakuje se samostatně.
+- Rozpracováno: krok 9. Hotové jsou snímky a kostra protokolu, dobíhají prohlížečové zkoušky.
+- Poslední testy: Node 1 160 z 1 160, Python 370 zkoušek bez chyby (52 přeskočených), lint, formát
+  a sestavení bez chyb.
 - Otevřené otázky: výkon na skutečné grafické kartě (toto prostředí ji nemá).

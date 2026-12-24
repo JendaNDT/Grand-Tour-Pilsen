@@ -1,3 +1,16 @@
+# E148 · Živější jízda a přirozenější obraz
+
+Auta mají společnou mez přilnavosti kola pro brzdění a zatáčení, správnou tuhost stabilizátorů (dřív asi
+60× tužší), zatížení kol, ABS, stabilizaci, valivý odpor a nerovnosti šesti povrchů pod každým kolem zvlášť
+a odpor vzduchu (`src/physics/tires.js`, `vehicle.js`, `src/game/wheel-ground.js`). Karoserie se v zatáčce
+nakloní o 2,6–3,6° (dřív 0,3–0,5°), ruční brzda vyvolá smyk, pneumatiky v něm kouří. Slunce je proti obloze
+asi 4 : 1 (dřív 1,4 : 1). Koruny tvoří překryté větvičky s okrajem z malovaného listí (`leaf-pattern.js`)
+se stejným počtem trojúhelníků, atlas vzdálených stromů je přestavěný (645 kB). Trojúhelník trávy se zblízka
+rozdělí na pět stébel, zeleň má tlumenější barvy, asfalt kresbu kameniva, vlny na řece jsou prohnuté
+a sloupy lamp už nejsou černé (barva se násobila dvakrát). `?stromy=puvodni` a `?trava=puvodni` vrátí
+dřívější vzhled. <!--SOUHRN-->
+[Protokol](../E148.md)
+
 # E146 · Pracovní místa s dělníky
 
 Ve městě je 12 pracovních míst (8 u silnic, 4 u kolejí, aspoň dvě v každém obvodu, nejméně 500 m od náměstí)
