@@ -58,7 +58,8 @@ function runScenario(particles) {
     if (second === 15 || second === 55) pressAction();
     if (second > 10 && second <= 50) {
       const steer = second <= 25 ? -0.04 : second <= 35 ? 0.02 : 0;
-      window.__setInput(steer, second === 50 ? 0 : 0.24);
+      // Posledních deset sekund auto dojíždí bez plynu; vystoupit jde až pod 18 km/h (E148).
+      window.__setInput(steer, second >= 45 ? 0 : 0.24);
     }
     if (second >= 55) window.__setInput(0, 0);
     window.__step(dt, 300);

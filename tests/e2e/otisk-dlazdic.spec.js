@@ -35,12 +35,18 @@ for (const quality of ['low', 'high']) {
           ([x, z]) => {
             const { chunks, world } = window.__game;
             chunks.update(x, z, 620, 100, world.groundY(x, z));
+            const halfTile = (world.maxX - world.minX) / world.cols / 2;
+            // Chodníky a přesné výšky louží lamp se dopočítávají po částech podle rychlosti stroje (E148).
+            const finished = (ch) =>
+              Math.hypot(Math.max(0, Math.abs(ch.cx - x) - halfTile), Math.max(0, Math.abs(ch.cz - z) - halfTile)) >
+                300 ||
+              (!ch.sidewalkPending && !ch.lamps?.poolsPending);
             return (
               !chunks.pending &&
               !chunks.heritage.fetching &&
               !world.structures?.loading &&
               !chunks.orthophoto?.requests &&
-              [...chunks.chunks.values()].every((ch) => !ch.cityData)
+              [...chunks.chunks.values()].every((ch) => !ch.cityData && finished(ch))
             );
           },
           [x, z],
