@@ -3,12 +3,37 @@ import { WHEEL_LOSS, crashHealthLoss, dentCar, enginePower, steeringPull } from 
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { clamp } from '../util/math.js';
 import { BodyPose, STEP_SECONDS } from './step.js';
+import {
+  GROUND,
+  PEAK_FRICTION,
+  airDrag,
+  driveReserve,
+  groundBump,
+  loadGrip,
+  rollingDrag,
+  stabilityTurn,
+  tireGrip,
+  tractionShare,
+} from './tires.js';
 import { layers } from './world.js';
 
 // Zesílení provozní brzdy platí pouze při brzdění pedálem.
 const ARCADE_SERVICE_BRAKE_BOOST = 1.6;
-const REALISTIC_BRAKE_GRIP = 1.1;
+const REALISTIC_BRAKE_GRIP = 0.9;
+const ARCADE_BRAKE_GRIP = 1.14;
+// Moment motoru navíc v arkádě.
+const ARCADE_TORQUE = 1.24;
 const BASE_GRIP = 8.5;
+// Jak silně se dělí přilnavost kola mezi brzdění a zatáčení (gripShare). Arkáda odpouští víc.
+const REALISTIC_COMBINED_GRIP = 1;
+const ARCADE_COMBINED_GRIP = 0.45;
+// Stabilizátory náprav v N/m na kilogram auta: přední je tužší, auto proto spíš tlačí předkem.
+const ANTI_ROLL = Object.freeze([3.6, 2.4]);
+// Při brzdění řidič vyšlápne spojku. Motor na volnoběhu by jinak tlačil kola proti brzdám (E148).
+const CLUTCH = 12;
+const ENGINE_INERTIA = 0.28;
+const CLUTCH_BRAKING = 0.7;
+const DRAG_AREA = Object.freeze({ sport: 0.62, van: 1.35, suv: 0.95, pickup: 1.1 });
 
 export const SUSPENSION = Object.freeze({ rest: 0.28, min: 0.1, max: 0.38 });
 
@@ -34,11 +59,18 @@ export function vehicleSpec(type, upgrades = {}) {
     wheelbase: type.len * 0.64,
     track: type.wid * 0.84,
     gears: [3.95, 2.45, 1.75, 1.32, 1].map((v) => v * lastGear),
-    torque: (mass * (sport ? 0.38 : 0.153) * type.accel) / (sport ? 10.5 : 6.2),
-    brake: mass * (upgrades.brakes ? 1.18 : 1),
+    torque: (mass * (sport ? 0.37 : 0.142) * type.accel) / (sport ? 10.5 : 6.2),
+    // Větší kolo potřebuje na stejnou brzdnou sílu větší moment.
+    brake: mass * (upgrades.brakes ? 1.18 : 1) * Math.max(1, radius / 0.33),
     grip: (1 + grip * (grip < 0 ? 0.012 : 0.045)) * (upgrades.tires ? 1.08 : 1),
     frequency: 1.65 - (type.ride ?? 0) * 2,
     height: type.h * 0.43,
+    // Setrvačnost kola s pneumatikou, brzdou a poloosou v kg·m².
+    wheelInertia: 1.4 * type.mass * (radius / 0.31),
+    // Těžiště je u aut s motorem vpředu blíž k přední nápravě.
+    nose: type.len * 0.64 * (sport ? -0.01 : driven[0] === 0 ? 0.04 : 0.05),
+    antiRoll: ANTI_ROLL.map((k) => k * mass * (sport ? 1.5 : 1)),
+    dragArea: DRAG_AREA[type.id] ?? 0.7,
   };
 }
 
@@ -55,6 +87,7 @@ function buildConstraint(physics, body, spec) {
     );
     w.mRadius = spec.radius;
     w.mWidth = 0.21;
+    w.mInertia = spec.wheelInertia;
     w.mSuspensionMinLength = SUSPENSION.min;
     w.mSuspensionMaxLength = SUSPENSION.max;
     w.mSuspensionSpring.mFrequency = spec.frequency;
@@ -68,13 +101,14 @@ function buildConstraint(physics, body, spec) {
     const bar = new Jolt.VehicleAntiRollBar();
     bar.mLeftWheel = first;
     bar.mRightWheel = first + 1;
-    bar.mStiffness = spec.mass * spec.frequency;
+    // Jolt sílu stabilizátoru nenásobí délkou kroku, tuhost v N/m se proto zadává na jeden krok (E148).
+    bar.mStiffness = spec.antiRoll[first / 2] * STEP_SECONDS;
     settings.mAntiRollBars.push_back(bar);
     Jolt.destroy(bar);
   }
   const drive = new Jolt.WheeledVehicleControllerSettings();
   drive.mEngine.mAngularDamping = 0.035;
-  drive.mEngine.mInertia = 0.28;
+  drive.mEngine.mInertia = ENGINE_INERTIA;
   drive.mTransmission.mSwitchTime = 0.22;
   drive.mTransmission.mClutchReleaseTime = 0.17;
   drive.mEngine.mMaxTorque = spec.torque;
@@ -91,7 +125,7 @@ function buildConstraint(physics, body, spec) {
   for (const gear of spec.gears) drive.mTransmission.mGearRatios.push_back(gear);
   drive.mTransmission.mShiftUpRPM = spec.rpm * 0.91;
   drive.mTransmission.mShiftDownRPM = spec.rpm * 0.34;
-  drive.mTransmission.mClutchStrength = 12;
+  drive.mTransmission.mClutchStrength = CLUTCH;
   drive.mDifferentials.clear();
   for (const first of spec.driven) {
     const diff = new Jolt.VehicleDifferentialSettings();
@@ -125,7 +159,7 @@ export class PlayerVehicle {
     const offset = new Jolt.Vec3(0, curbClearance, 0);
     const box = new Jolt.BoxShapeSettings(half);
     const chassis = curbClearance ? new Jolt.RotatedTranslatedShapeSettings(offset, this.quat, box) : box;
-    offset.Set(0, -car.type.h * 0.18, 0);
+    offset.Set(0, -car.type.h * 0.18, s.nose);
     const shape = new Jolt.OffsetCenterOfMassShapeSettings(offset, chassis);
     const result = shape.Create();
     const settings = new Jolt.BodyCreationSettings(
@@ -161,10 +195,7 @@ export class PlayerVehicle {
     this.callbacks = new Jolt.VehicleConstraintCallbacksJS();
     this.lostWheels = 0;
     this.callbacks.GetCombinedFriction = (index, direction, tireFriction) =>
-      tireFriction *
-      this.friction *
-      (this.lostWheels & (1 << index) ? WHEEL_LOSS.friction : 1) *
-      (direction === Jolt.ETireFrictionDirection_Longitudinal ? this.brakeGrip : 1);
+      this.wheelFriction(index, direction === Jolt.ETireFrictionDirection_Longitudinal, tireFriction);
     this.hubTorque = new Jolt.Vec3(0, 0, 0);
     this.hubArm = new Vector3();
     this.hubRotation = new Quaternion();
@@ -182,10 +213,149 @@ export class PlayerVehicle {
     this.impactNormal = new Vector3();
     this.worldPoint = new Vector3();
     this.worldPush = new Vector3();
-    this.surface = 1;
     this.surfaceTimer = 0;
+    // Přilnavost a povrch pod každým kolem zvlášť; v každém kroku se přečte jedno kolo.
+    this.wheelSurface = new Float32Array(this.wheels.length).fill(1);
+    this.wheelGround = Array.from(this.wheels, () => GROUND.asfalt);
+    this.wheelBump = new Float32Array(this.wheels.length);
+    this.wheelTurn = 0;
+    this.restLoad = (s.mass * 9.81 * STEP_SECONDS) / this.wheels.length;
+    this.combinedGrip = 0;
+    this.antiLock = false;
+    this.clutchPressed = false;
+    this.traction = 1;
+    this.assist = 1;
+    this.share = new Float32Array(2);
     this.teleport();
     this.syncWheels();
+  }
+
+  /**
+   * Přilnavost kola: povrch, výbava a poškození; za volantem hráče i společná mez pro brzdění a zatáčení
+   * a zatížení kola. Jolt se ptá v každém kroku nejdřív na podélný, potom na boční směr.
+   */
+  wheelFriction(index, longitudinal, tireFriction) {
+    let scale = this.friction * this.wheelSurface[index];
+    if (this.lostWheels & (1 << index)) scale *= WHEEL_LOSS.friction;
+    if (!this.combinedGrip) return tireFriction * scale * (longitudinal ? this.brakeGrip : 1);
+    const wheel = this.wheels[index];
+    const load = wheel.GetSuspensionLambda();
+    scale *= loadGrip(load / this.restLoad);
+    if (!longitudinal) return tireFriction * scale * this.share[1];
+    const used = load ? Math.abs(wheel.GetLongitudinalLambda()) / (PEAK_FRICTION * scale * this.brakeGrip * load) : 0;
+    const speed = Math.abs(this.car.speed);
+    const slip = this.antiLock ? 0 : wheel.mLongitudinalSlip;
+    tireGrip(tireFriction, slip, wheel.mLateralSlip, used, speed, this.combinedGrip, this.share);
+    return scale * this.brakeGrip * this.share[0];
+  }
+
+  // Síla v newtonech, kterou kolo teď přenese dopředu nebo dozadu, když zároveň zatáčí.
+  wheelHold(index) {
+    const wheel = this.wheels[index];
+    const load = wheel.GetSuspensionLambda();
+    const grip = PEAK_FRICTION * this.friction * this.wheelSurface[index] * loadGrip(load / this.restLoad);
+    return (load / STEP_SECONDS) * grip * driveReserve(wheel.mLateralSlip);
+  }
+
+  /**
+   * ABS: každé kolo dostane jen takový brzdný moment, jaký pneumatika při svém zatížení přenese, takže se
+   * dál točí a auto jde při brzdění řídit. Zablokuje ho jen ruční brzda nebo úplné dobrzdění.
+   */
+  limitBrakes(active) {
+    if (!active && !this.antiLock) return;
+    this.antiLock = active;
+    for (let i = 0; i < this.wheels.length; i++) {
+      const wheel = this.wheels[i];
+      let torque = this.brakeTorque(i);
+      if (active) {
+        const hold = this.wheelHold(i) * this.brakeGrip * this.spec.radius * 0.95;
+        // Moment, který by kolo zastavil v jediném kroku fyziky; Jolt pak brzdí jen zbytkem nad ním.
+        const stop = (Math.abs(wheel.GetAngularVelocity()) * this.spec.wheelInertia) / STEP_SECONDS;
+        const rolling =
+          (Math.abs(this.car.speed) / this.spec.radius) * this.spec.wheelInertia > hold * STEP_SECONDS * 1.2;
+        // Zablokované kolo brzda na okamžik pustí, aby se znovu roztočilo.
+        const limit = hold < stop ? hold : rolling ? 0 : stop + hold;
+        torque = Math.min(torque + stop, limit);
+      }
+      wheel.GetSettings().mMaxBrakeTorque = torque;
+    }
+  }
+
+  brakeTorque(index) {
+    return this.spec.brake * (index < 2 ? 1.4 : 0.94) * (this.arcade ? 1.35 * ARCADE_SERVICE_BRAKE_BOOST : 1);
+  }
+
+  /**
+   * Prokluz a stabilizace jako v dnešních autech. Ruční brzda je vypne a po jejím puštění se zvolna
+   * vracejí, takže jde auto schválně uvést do smyku.
+   */
+  assistDriver(dt, handbrake, arcade) {
+    const { car, spec } = this;
+    this.assist = handbrake ? 0 : Math.min(1, this.assist + dt / (arcade ? 1.1 : 1.6));
+    let hold = 0,
+      slip = 0;
+    for (const first of spec.driven)
+      for (let i = first; i < first + 2; i++) {
+        hold += this.wheelHold(i);
+        if (this.wheels[i].HasContact()) slip = Math.max(slip, this.wheels[i].mLongitudinalSlip);
+      }
+    const ratio = (Math.abs(this.controller.GetTransmission().GetCurrentRatio()) * spec.finalRatio) / spec.radius;
+    const need = this.controller.GetEngine().GetTorque(1) * ratio;
+    // Část síly motoru spotřebuje roztočení jeho setrvačníku, hlavně na nízký převod.
+    const flywheel = 1 + (ENGINE_INERTIA * ratio * ratio) / spec.mass;
+    this.traction = 1 + (tractionShare(need, hold * 0.97 * flywheel, car.speed > 1.5 ? slip : 0) - 1) * this.assist;
+    if (car.speed < 5 || this.contactCount() < 3) return;
+    const sin = Math.sin(car.yaw),
+      cos = Math.cos(car.yaw);
+    const slide = Math.atan2(car.vx * cos - car.vz * sin, car.vx * sin + car.vz * cos);
+    const rate = this.body.GetAngularVelocity().GetY();
+    const turn = stabilityTurn(slide, rate, arcade ? 0.07 : 0.09, arcade ? 5 : 1.8) * this.assist;
+    if (!turn) return;
+    this.hubTorque.Set(0, (turn * spec.mass * (car.type.len ** 2 + car.type.wid ** 2)) / 12, 0);
+    this.body.AddTorque(this.hubTorque);
+  }
+
+  // Místo kola na zemi z polohy auta; stačí pro dotaz na povrch.
+  readGround(index, surface, ground) {
+    const { car, spec } = this;
+    const side = ((index % 2 ? -1 : 1) * spec.track) / 2,
+      ahead = ((index < 2 ? 1 : -1) * spec.wheelbase) / 2;
+    const sin = Math.sin(car.yaw),
+      cos = Math.cos(car.yaw);
+    const x = car.x + cos * side + sin * ahead,
+      z = car.z - sin * side + cos * ahead;
+    this.wheelSurface[index] = surface(x, z);
+    this.wheelGround[index] = GROUND[ground?.(x, z) ?? 'asfalt'];
+  }
+
+  // Nerovnost zvedne zem pod kolem: závěs se o ni stlačí stejně, jako by kolo najelo na hrbol.
+  followBumps() {
+    const { car, spec } = this;
+    const sin = Math.sin(car.yaw),
+      cos = Math.cos(car.yaw);
+    for (let i = 0; i < this.wheels.length; i++) {
+      const { bump } = this.wheelGround[i];
+      if (!bump && !this.wheelBump[i]) continue;
+      const side = ((i % 2 ? -1 : 1) * spec.track) / 2,
+        ahead = ((i < 2 ? 1 : -1) * spec.wheelbase) / 2;
+      const height = bump
+        ? groundBump(car.x + cos * side + sin * ahead, car.z - sin * side + cos * ahead, this.wheelGround[i])
+        : 0;
+      this.wheelBump[i] = height;
+      this.wheels[i].GetSettings().mPosition.SetY(spec.radius + SUSPENSION.rest - spec.height - height);
+    }
+  }
+
+  // Odpor vzduchu a valivý odpor kol; sníh, tráva a hlína auto znatelně brzdí.
+  resistMotion() {
+    const { car, spec } = this;
+    const speed = Math.hypot(car.vx, car.vy, car.vz);
+    if (speed < 0.05) return;
+    let roll = 0;
+    for (let i = 0; i < this.wheels.length; i++) if (this.wheels[i].HasContact()) roll += this.wheelGround[i].roll / 4;
+    const force = (spec.mass * (airDrag(speed, spec.dragArea, spec.mass) + rollingDrag(speed, roll))) / speed;
+    this.velocity.Set(-car.vx * force, -car.vy * force, -car.vz * force);
+    this.body.AddForce(this.velocity);
   }
 
   // Čtení kol probíhá v každém kroku fyziky, proto se obejde bez dočasných polí.
@@ -352,24 +522,21 @@ export class PlayerVehicle {
     if (this.arcade === enabled) return;
     this.arcade = enabled;
     this.brakeGrip = 1;
-    this.controller.GetEngine().mMaxTorque = this.spec.torque * (enabled ? 1.35 : 1);
-    for (let i = 0; i < this.wheels.length; i++) {
-      this.wheels[i].GetSettings().mMaxBrakeTorque =
-        this.spec.brake * (i < 2 ? 1.4 : 0.94) * (enabled ? 1.35 * ARCADE_SERVICE_BRAKE_BOOST : 1);
-    }
-    this.friction = this.surface * this.spec.grip;
-    this.surfaceTimer = 0;
+    this.controller.GetEngine().mMaxTorque = this.spec.torque * (enabled ? ARCADE_TORQUE : 1);
+    for (let i = 0; i < this.wheels.length; i++) this.wheels[i].GetSettings().mMaxBrakeTorque = this.brakeTorque(i);
+    this.friction = this.spec.grip;
   }
 
-  drive(dt, throttle, steer, handbrake, arcade, surface) {
+  /** surface(x, z) vrací přilnavost, nepovinné ground(x, z) klíč povrchu z GROUND. */
+  drive(dt, throttle, steer, handbrake, arcade, surface, ground = null) {
     const { car, spec } = this;
     this.setArcade(arcade);
-    this.surfaceTimer -= dt;
-    if (this.surfaceTimer <= 0) {
-      this.surfaceTimer = 0.25;
-      this.surface = surface(car.x, car.z);
-    }
-    this.friction = this.surface * (arcade ? 1.38 : 1) * spec.grip;
+    if (this.combinedGrip) this.readGround((this.wheelTurn = (this.wheelTurn + 1) % 4), surface, ground);
+    else for (let i = 0; i < this.wheels.length; i++) this.readGround(i, surface, ground);
+    this.combinedGrip = arcade ? ARCADE_COMBINED_GRIP : REALISTIC_COMBINED_GRIP;
+    this.friction = (arcade ? 1.38 : 1) * spec.grip;
+    this.followBumps();
+    this.resistMotion();
     const speed = car.speed;
     const braking = throttle * speed < 0 && Math.abs(speed) > (arcade ? 0.12 : 0.65);
     const slope = Math.abs(Math.sin(car.pitch));
@@ -379,15 +546,11 @@ export class PlayerVehicle {
       Math.abs(speed) < (this.holdingSlope ? 0.4 : 0.23) &&
       Math.hypot(car.vx, car.vy, car.vz) < 0.4 &&
       this.contactCount() >= 2;
-    this.brakeGrip = braking ? (arcade ? 1.65 : REALISTIC_BRAKE_GRIP) : 1;
+    this.brakeGrip = braking ? (arcade ? ARCADE_BRAKE_GRIP : REALISTIC_BRAKE_GRIP) : 1;
+    this.limitBrakes(braking && !handbrake && Math.abs(speed) > 3);
+    this.assistDriver(dt, handbrake, arcade);
+    this.pressClutch(braking);
     car.brakeLights = braking || handbrake || this.holdingSlope;
-    let slip = 0;
-    for (let i = 0; i < this.wheels.length; i++) {
-      const wheel = this.wheels[i];
-      if (wheel.HasContact()) slip = Math.max(slip, Math.abs(wheel.mLongitudinalSlip));
-    }
-    const abs = arcade && Math.abs(speed) > 3 && slip > 0.18;
-    const traction = arcade && Math.abs(speed) > 1 && slip > 0.22 ? 0.83 : 1;
     const steeringRange = arcade ? 60 : 32;
     const limit = Math.min(1, 0.13 + steeringRange / (steeringRange + speed * speed));
     const steeringRate = arcade ? (steer ? 12 : 16) : 8;
@@ -396,9 +559,9 @@ export class PlayerVehicle {
     car.steer +=
       (Math.max(-1, Math.min(1, steer + steeringPull(car))) * limit - car.steer) * Math.min(1, dt * steeringRate);
     const realisticThrottle = !arcade && car.type.id === 'hatch' ? 0.92 : 1;
-    const driveInput = braking ? 0 : throttle * traction * enginePower(car) * realisticThrottle;
+    const driveInput = braking ? 0 : throttle * this.traction * enginePower(car) * realisticThrottle;
     car.engineLoad = Math.min(1, Math.abs(driveInput));
-    const brake = this.holdingSlope ? 1 : braking ? (abs ? 0.8 : 1) : coastBrake;
+    const brake = this.holdingSlope ? 1 : braking ? 1 : coastBrake;
     this.controller.SetDriverInput(driveInput, car.steer, brake, handbrake ? 1 : 0);
     if (throttle || handbrake || steer) this.physics.bodies.ActivateBody(this.body.GetID());
     if (arcade && !handbrake && Math.abs(steer) < 1 && Math.abs(speed) > 4) {
@@ -409,8 +572,26 @@ export class PlayerVehicle {
     }
   }
 
+  pressClutch(pressed) {
+    if (this.clutchPressed === pressed) return;
+    this.clutchPressed = pressed;
+    this.controller.GetTransmission().mClutchStrength = pressed ? CLUTCH_BRAKING : CLUTCH;
+  }
+
+  // Auto, ze kterého hráč vystoupil, jede dál jednodušším modelem provozu.
+  leaveToTraffic() {
+    this.combinedGrip = 0;
+    this.limitBrakes(false);
+    this.pressClutch(false);
+    this.wheelSurface.fill(1);
+    this.wheelGround.fill(GROUND.asfalt);
+    this.followBumps();
+    this.surfaceTimer = 0;
+  }
+
   driveAI(input, dt, surface) {
     this.surfaceTimer -= dt;
+    if (this.combinedGrip) this.leaveToTraffic();
     if (this.surfaceTimer <= 0) {
       this.surfaceTimer = 0.25;
       this.friction = surface(this.car.x, this.car.z) * this.spec.grip;
@@ -449,22 +630,27 @@ export class PlayerVehicle {
     this.previousWheelOffset.set(this.wheelOffset);
     for (let i = 0; i < this.wheels.length; i++) {
       const wheel = this.wheels[i];
-      this.wheelOffset[i] = SUSPENSION.rest - wheel.GetSuspensionLength();
+      this.wheelOffset[i] = SUSPENSION.rest - wheel.GetSuspensionLength() - this.wheelBump[i];
       const angle = wheel.GetRotationAngle();
       this.wheelSpin[i] = wheelStepSpin(angle, this.wheelAngle[i], this.wheelRate[i] * STEP_SECONDS);
       this.wheelAngle[i] = angle;
       this.wheelRate[i] = wheel.GetAngularVelocity();
     }
     let skid = 0,
+      slide = 0,
       touching = false;
     for (let i = 0; i < this.wheels.length; i++) {
       const wheel = this.wheels[i];
       if (!wheel.HasContact()) continue;
       touching = true;
       skid = Math.max(skid, Math.abs(wheel.mLateralSlip));
+      // Zablokované nebo protáčející se kolo píská a pálí gumu, i když auto jede rovně.
+      if (this.combinedGrip && !this.antiLock)
+        slide = Math.max(slide, Math.abs(car.speed) * Math.hypot(wheel.mLongitudinalSlip, wheel.mLateralSlip));
     }
     car.air = !touching;
-    car.skid = Math.min(1, skid);
+    car.tireSlide = Math.max(0, Math.min(1, (slide - 3.5) / 7));
+    car.skid = Math.min(1, Math.max(skid, car.tireSlide * 0.8));
     car.rpm = this.controller.GetEngine().GetCurrentRPM();
     car.gear = this.controller.GetTransmission().GetCurrentGear();
   }
