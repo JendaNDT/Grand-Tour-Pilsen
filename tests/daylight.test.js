@@ -17,7 +17,7 @@ test('původní vzhled zachovává dřívější hodnoty světla', () => {
 
 test('nový vzhled: za jasného dne slunce převládá a stíny jsou plné', () => {
   const light = daylight(noon);
-  assert.ok(light.sun / light.hemi > 1.3, 'slunce má být víc než 1,3× silnější než obloha');
+  assert.ok(light.sun / light.hemi > 3.5, 'slunce má být víc než 3,5× silnější než obloha (E148)');
   assert.equal(light.environment, daylight(noon, 'puvodni').environment, 'voda a auta odrážejí oblohu jako dřív');
   assert.ok(light.facadeEnvironment < light.environment / 10, 'fasády odrážejí oblohu jen nepatrně');
   assert.ok(light.groundRadiance.scale > 0, 'zem pod obzorem má vlastní jas');
@@ -37,11 +37,28 @@ test('nový vzhled: noc se nemění', () => {
   assert.equal(light.hemiSky.at(-1)[0], old.hemiSky.at(-1)[0]);
 });
 
+test('nový vzhled: nízké slunce nechá stínům víc světla oblohy, vysoké ne (E148)', () => {
+  // 17. listopadu v 10:00 je slunce v Plzni 17° nad obzorem (sin = 0,295), 17. června v 10:00 45° (0,71).
+  const november = daylight({ ...noon, elevation: 0.295 });
+  const june = daylight({ ...noon, elevation: 0.71 });
+  assert.ok(november.hemi > 1.9 && november.hemi < 2.1);
+  assert.ok(november.sun / november.hemi > 2, 'stíny zůstávají zřetelné');
+  assert.ok(june.hemi < 1.2 && june.sun / june.hemi > 4);
+  let previous = november.hemi;
+  for (let elevation = 0.3; elevation <= 0.8; elevation += 0.05) {
+    const { hemi } = daylight({ ...noon, elevation });
+    assert.ok(hemi <= previous + 1e-9 && previous - hemi < 0.2, 'během dne se světlo mění plynule');
+    previous = hemi;
+  }
+});
+
 test('nový vzhled: zatažená obloha ubere slunce a přidá světlo oblohy', () => {
   const clear = daylight(noon);
   const cloudy = daylight({ ...noon, overcast: 0.59 });
   assert.ok(cloudy.sun < clear.sun * 0.35);
   assert.ok(cloudy.hemi > clear.hemi * 1.15);
+  // Zatažený den není výrazně tmavší než dřív: obloha převezme díl slunce.
+  assert.ok(cloudy.hemi > 2.5 && cloudy.hemi < 2.9);
 });
 
 test('omítky: tmavé se zesvětlí víc než světlé a nikdy neztmavnou', () => {

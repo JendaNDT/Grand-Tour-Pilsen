@@ -13,7 +13,7 @@ import { TrafficBodies } from '../src/physics/traffic-bodies.js';
 const Jolt = await loadJolt();
 const asphalt = () => 1;
 
-function track(type, angle = 0, surface = asphalt) {
+function track(type, angle = 0, surface = asphalt, ground = null) {
   const physics = new PhysicsWorld(Jolt);
   const addBox = (x, y, z, halfSizes, tilt = 0) => {
     const half = new Jolt.Vec3(...halfSizes),
@@ -46,7 +46,7 @@ function track(type, angle = 0, surface = asphalt) {
   };
   const vehicle = new PlayerVehicle(physics, car);
   const tick = (throttle = 0, steer = 0, brake = false, arcade = true) => {
-    vehicle.drive(1 / 60, throttle, steer, brake, arcade, surface);
+    vehicle.drive(1 / 60, throttle, steer, brake, arcade, surface, ground);
     physics.engine.Step(1 / 60, 1);
     vehicle.read();
   };
@@ -1041,7 +1041,8 @@ test('čtení kol v kroku fyziky nevytváří pomocná pole a drží původní h
       const list = [...wheels];
       const touching = Array.prototype.filter.call(list, (wheel) => wheel.HasContact());
       const lateral = Array.prototype.map.call(list, (w) => (w.HasContact() ? Math.abs(w.mLateralSlip) : 0));
-      const skid = Math.min(1, Math.max(...lateral));
+      // Od E148 píská i zablokované nebo protáčející se kolo (tireSlide), nejen kolo v bočním smyku.
+      const skid = Math.min(1, Math.max(...lateral, car.tireSlide * 0.8));
       assert.equal(car.skid, skid, 'smyk v kroku ' + i);
       assert.equal(car.air, touching.length === 0, 'vzduch v kroku ' + i);
       assert.equal(vehicle.contactCount(), touching.length, 'dotyky v kroku ' + i);
@@ -1051,5 +1052,147 @@ test('čtení kol v kroku fyziky nevytváří pomocná pole a drží původní h
     for (const name of watched) assert.equal(calls[name], 0, name);
   } finally {
     close();
+  }
+});
+
+const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function reach(drive, kmh, arcade) {
+  for (let i = 0; i < 2400 && drive.car.speed * 3.6 < kmh; i++) drive.tick(1, 0, false, arcade);
+  assert.ok(drive.car.speed * 3.6 >= kmh);
+}
+
+test('karoserie se v zatáčce viditelně nakloní ven, sporťák méně než běžné auto', (t) => {
+  const lean = (type) => {
+    const drive = track(type);
+    try {
+      reach(drive, 70, false);
+      let roll = 0;
+      for (let i = 0; i < 180; i++) {
+        drive.tick(0.3, 1, false, false);
+        roll = Math.max(roll, Math.abs(drive.car.roll));
+      }
+      return (roll * 180) / Math.PI;
+    } finally {
+      drive.close();
+    }
+  };
+  const hatch = lean('hatch'),
+    sport = lean('sport'),
+    van = lean('van');
+  t.diagnostic(`Náklon hatch ${hatch.toFixed(1)}°, sporťák ${sport.toFixed(1)}°, dodávka ${van.toFixed(1)}°.`);
+  for (const roll of [hatch, van]) assert.ok(roll > 1.8 && roll < 5, 'náklon ' + roll);
+  assert.ok(sport < hatch * 0.85);
+});
+
+for (const arcade of [true, false]) {
+  test((arcade ? 'arkáda' : 'realistický režim') + ': ruční brzda v zatáčce uvede auto do smyku', (t) => {
+    const drive = track('hatch');
+    try {
+      const { car, tick } = drive;
+      reach(drive, 60, arcade);
+      for (let i = 0; i < 20; i++) tick(0, 1, false, arcade);
+      let slide = 0,
+        skid = 0;
+      for (let i = 0; i < 45; i++) {
+        tick(0, 1, true, arcade);
+        slide = Math.max(slide, Math.abs(wrapAngle(Math.atan2(car.vx, car.vz) - car.yaw)));
+        skid = Math.max(skid, car.tireSlide);
+      }
+      t.diagnostic(`Úhel smyku ${((slide * 180) / Math.PI).toFixed(0)}°.`);
+      assert.ok(slide > (arcade ? 0.25 : 0.6), 'úhel smyku ' + slide);
+      assert.ok(skid > 0.5, 'pneumatiky kouří ' + skid);
+      if (!arcade) return;
+      // po puštění brzdy arkáda auto sama srovná a jede dál
+      for (let i = 0; i < 90; i++) tick(0.6, 0, false, true);
+      const rest = Math.abs(wrapAngle(Math.atan2(car.vx, car.vz) - car.yaw));
+      assert.ok(rest < 0.1 && car.speed > 4 && car.tireSlide === 0, 'srovnání ' + rest);
+    } finally {
+      drive.close();
+    }
+  });
+}
+
+test('s ABS se kola při plném brzdění točí a auto dál zatáčí', () => {
+  for (const type of ['hatch', 'suv', 'van', 'sport']) {
+    const drive = track(type);
+    try {
+      const { car, vehicle, tick } = drive;
+      reach(drive, 80, false);
+      const yaw = car.yaw;
+      let locked = 0;
+      for (let i = 0; i < 60; i++) {
+        tick(-1, 0.4, false, false);
+        if (i > 5) for (const wheel of vehicle.wheels) if (Math.abs(wheel.mLongitudinalSlip) > 0.5) locked++;
+      }
+      assert.ok(Math.abs(car.yaw - yaw) > 0.15, type + ' zatočení ' + (car.yaw - yaw));
+      assert.ok(locked < 12, type + ' zablokovaná kola ' + locked);
+    } finally {
+      drive.close();
+    }
+  }
+});
+
+test('tráva auto bez plynu brzdí a houpe, asfalt ne', () => {
+  const coast = (ground) => {
+    const drive = track(
+      'hatch',
+      0,
+      () => (ground === 'trava' ? 0.5 : 1),
+      () => ground,
+    );
+    try {
+      const { car, tick } = drive;
+      reach(drive, 50, false);
+      let shake = 0;
+      for (let i = 0; i < 300; i++) {
+        tick(0, 0, false, false);
+        shake = Math.max(shake, Math.abs(car.roll));
+      }
+      return { kmh: car.speed * 3.6, shake: (shake * 180) / Math.PI };
+    } finally {
+      drive.close();
+    }
+  };
+  const road = coast('asfalt'),
+    grass = coast('trava');
+  assert.ok(road.kmh > 40 && road.kmh < 48, 'asfalt ' + road.kmh);
+  assert.ok(grass.kmh < road.kmh - 6, 'tráva ' + grass.kmh);
+  assert.ok(road.shake < 0.05 && grass.shake > 0.2 && grass.shake < 3, 'houpání ' + grass.shake);
+});
+
+test('kola jedné strany na kluzkém povrchu stáčejí brzdící auto k druhé straně', () => {
+  let axis = Infinity;
+  const drive = track('hatch', 0, (x) => (x > axis ? 0.35 : 1));
+  try {
+    const { car, tick } = drive;
+    reach(drive, 60, false);
+    axis = car.x;
+    const yaw = car.yaw;
+    for (let i = 0; i < 60; i++) tick(-1, 0, false, false);
+    // levá kola (x > 0) kloužou, pravá brzdí naplno
+    assert.ok(car.yaw < yaw - 0.02, 'stočení ' + (car.yaw - yaw));
+  } finally {
+    drive.close();
+  }
+});
+
+test('auto po hráči přejde na model provozu a povrch ho dál nehoupe', () => {
+  const drive = track(
+    'hatch',
+    0,
+    () => 0.5,
+    () => 'trava',
+  );
+  try {
+    const { vehicle, tick } = drive;
+    for (let i = 0; i < 60; i++) tick(1, 0, false, true);
+    assert.ok(vehicle.combinedGrip > 0 && vehicle.wheelGround.every((ground) => ground.bump > 0));
+    vehicle.driveAI({ throttle: 0, steer: 0, brake: 1 }, 1 / 60, asphalt);
+    assert.equal(vehicle.combinedGrip, 0);
+    assert.ok(vehicle.wheelBump.every((bump) => bump === 0));
+    assert.equal(vehicle.controller.GetTransmission().mClutchStrength, 12);
+  } finally {
+    drive.close();
   }
 });

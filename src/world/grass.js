@@ -12,6 +12,7 @@ import {
   smoothstep,
   step,
   transformNormalToView,
+  varying,
   vec3,
 } from 'three/tsl';
 import { CHUNK, COLL_CELL, LC } from '../config.js';
@@ -92,6 +93,49 @@ export function bladePositions(shape) {
     out.push(c * (foot + lean), top, s * (foot + lean));
   }
   return out;
+}
+
+/**
+ * Trs z mnoha stébel (E148): zblízka se každý trojúhelník rozšíří a shader z něj vykrojí
+ * BLADES_PER_TUFT tenkých stébel, takže porost zhoustne bez jediného trojúhelníku navíc.
+ * Dál od kamery (TUFT_FADE, metry) se trojúhelník zúží zpátky na jedno stéblo, aby výkroj nezrnil.
+ */
+export const BLADES_PER_TUFT = 5;
+export const TUFT_WIDTH = 3.6;
+export const TUFT_SCATTER = 0.3;
+export const TUFT_FADE = Object.freeze([11, 24]);
+
+/**
+ * Pro každý vrchol trojice: strana trsu (paty −1 a 1, špička 0), posun při rozšíření a výška ve
+ * stéble (paty 0, špička 1). Paty se rozestoupí do stran a celý trojúhelník se navíc posune až
+ * o TUFT_SCATTER metrů od středu, takže trs pokryje kus země a netvoří prstýnek.
+ */
+export function tuftSpread(positions) {
+  const out = [];
+  for (let i = 0; i < positions.length; i += 9) {
+    const dx = ((positions[i + 3] - positions[i]) / 2) * (TUFT_WIDTH - 1),
+      dz = ((positions[i + 5] - positions[i + 2]) / 2) * (TUFT_WIDTH - 1),
+      angle = Math.PI * 2 * hash(i + positions.length, 35),
+      radius = TUFT_SCATTER * Math.sqrt(hash(i + positions.length, 36)),
+      sx = Math.cos(angle) * radius,
+      sz = Math.sin(angle) * radius;
+    out.push(-1, sx - dx, sz - dz, 0, 1, sx + dx, sz + dz, 0, 0, sx, sz, 1);
+  }
+  return out;
+}
+
+/**
+ * Zda bod rozšířeného trojúhelníku patří některému stéblu. side −1 až 1 napříč, rise 0–1 k špičce,
+ * seed 0–1 podle trsu, detail 1 zblízka a 0 v dálce, kde výkroj zmizí. Stéblo se ke špičce zužuje
+ * a každé je jinak vysoké. Stejný výpočet dělá shader.
+ */
+export function tuftBlade(side, rise, seed, detail = 1) {
+  const cell = (side * 0.5 + 0.5) * BLADES_PER_TUFT,
+    index = Math.min(BLADES_PER_TUFT - 1, Math.floor(cell)),
+    centre = Math.abs(((index + 0.5) / BLADES_PER_TUFT) * 2 - 1),
+    chance = Math.abs(Math.sin((index + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1,
+    height = (1 - centre) * (0.62 + 0.38 * chance) + 0.12;
+  return Math.abs(cell - index - 0.5) * 2 <= 1.06 - rise / height + (1 - detail) * 10;
 }
 
 /**
@@ -457,7 +501,8 @@ export class Grass {
     } else {
       const look = attribute('grassLook', 'vec4'),
         slope = attribute('grassSlope', 'vec2'),
-        blade = attribute('grassBlade', 'float');
+        blade = attribute('grassBlade', 'float'),
+        spread = attribute('grassSpread', 'vec4');
       // Kód trsu: 4 · prstenec + tvar + 0,98 · pořadí ředění.
       const inner = step(3.5, look.w),
         rank = look.w.fract();
@@ -468,12 +513,28 @@ export class Grass {
       const fade = smoothstep(end.sub(1), end, distance).oneMinus();
       // Pata má barvu země pod trsem, ve stínu stébel tmavší; špička je světlejší a žlutější.
       const base = look.xyz;
-      const color = mix(base.mul(0.55), base.mul(vec3(0.93, 1.07, 0.84)), blade.min(1));
+      const detail = varying(smoothstep(TUFT_FADE[0], TUFT_FADE[1], distance).oneMinus());
+      // Vykrojení stébel jako tuftBlade(); každé má navíc trochu jiný odstín.
+      const cell = spread.x.mul(0.5).add(0.5).mul(BLADES_PER_TUFT),
+        index = cell.floor().clamp(0, BLADES_PER_TUFT - 1),
+        centre = index.add(0.5).div(BLADES_PER_TUFT).mul(2).sub(1).abs(),
+        chance = index.add(1).mul(12.9898).add(varying(rank).mul(78.233)).sin().mul(43758.5453).abs().fract(),
+        height = centre.oneMinus().mul(chance.mul(0.38).add(0.62)).add(0.12);
+      const cut = cell
+        .sub(index)
+        .sub(0.5)
+        .abs()
+        .mul(2)
+        .lessThanEqual(float(1.06).sub(spread.w.div(height)).add(detail.oneMinus().mul(10)));
+      const shade = mix(float(1), chance.mul(0.34).add(0.83), detail);
+      const color = mix(base.mul(0.72), base.mul(vec3(1.32, 1.42, 0.98)), blade.min(1)).mul(shade);
+      const swell = vec3(spread.y.mul(cs).add(spread.z.mul(sn)), 0, spread.z.mul(cs).sub(spread.y.mul(sn))).mul(detail);
       // Normála trsu je normála terénu: trs nesvítí jinak než zem kolem.
       const normal = vec3(slope.x, slope.x.pow2().add(slope.y.pow2()).oneMinus().max(0).sqrt(), slope.y);
       material = makeSurfaceMaterial(SURFACE.grass, {
         side: THREE.DoubleSide,
-        positionNode: root.xyz.add(pos.add(vec3(wave, 0, wave.mul(0.27))).mul(root.w, fade)),
+        positionNode: root.xyz.add(pos.add(swell, vec3(wave, 0, wave.mul(0.27))).mul(root.w, fade)),
+        maskNode: cut,
         colorNode: mix(color, snow, snowDepth.mul(tip)),
         normalNode: transformNormalToView(normal),
       });
@@ -481,7 +542,14 @@ export class Grass {
     this.mesh = new THREE.Group();
     this.material = material;
     this.batches = (original ? [1] : [0, 1, 2]).map(
-      (shape) => new GrassBatch(material, bladePositions(shape), GRASS_SHAPES[shape].height, original),
+      (shape) =>
+        new GrassBatch(
+          material,
+          bladePositions(shape),
+          GRASS_SHAPES[shape].height,
+          original,
+          tuftSpread(bladePositions(shape)),
+        ),
     );
     for (const batch of this.batches) this.mesh.add(batch.mesh);
     manager.scene.add(this.mesh);

@@ -54,10 +54,15 @@ export function daylight({ elevation, day, dusk, overcast }, look = 'novy') {
   }
   // Při zatažení slábne slunce a světlo oblohy přebírá jeho podíl, aby den nezešedl.
   const cloudy = Math.min(1, Math.max(0, overcast / 0.59));
+  // Nízké slunce prosvítá silnější vrstvou vzduchu, větší díl světla proto dává obloha. Jinak by na podzim
+  // a k večeru, kdy je většina ulic ve stínu, město zčernalo (E148).
+  const low = (1 - smooth(elevation, 0.3, 0.7)) * (1 - cloudy);
   return {
-    sun: 3.1 * (1 - overcast * 1.2) * rise,
+    // E148: za jasného dne svítí vysoké slunce asi čtyřikrát silněji než obloha. Dřívější poměr
+    // 1,4 stíny skoro smazal a dlažba i zeleň vypadaly vybledle.
+    sun: 5 * (1 - overcast * 1.2) * rise,
     sunColor: [0xffeed2, [0xff9a52, dusk]],
-    hemi: 0.95 + day * (1.25 + 0.6 * cloudy),
+    hemi: 0.95 + day * (0.22 + 0.85 * low + 1.45 * cloudy),
     // Teplé světlo oblohy jako dřív: dlažba a omítky si ve stínu drží svou barvu.
     hemiSky: [0xffe9d5, [0xe6e8ea, cloudy], [0x6f83c0, 1 - day]],
     hemiGround: [0xb2a48a, [0x343a52, 1 - day]],

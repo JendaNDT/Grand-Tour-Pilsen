@@ -10,12 +10,20 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { clamp01 } from '../util/math.js';
+import { hash } from './hash.js';
+import { LEAF_TILE } from './leaf-pattern.js';
 
 export const TREE_TYPES = ['listnaty', 'jehlicnaty', 'ker', 'ovocny'];
 export const TREE_PIVOT = 4;
 export const TREE_FRAME = 10;
 // Podíl celokorunové normály (zbytek drží plastičnost jednotlivých trsů).
 export const CROWN_SOFTNESS = 0.52;
+// Olistěná koruna (E148): každá ploška trsu je samostatná větvička, o tolik větší než původní ploška
+// a nejvýš o tolik (sklon) pootočená. Větve jehličnanu jsou delší o to, co ubere roztřepený okraj.
+const SPRIG_GROWTH = 1.6;
+const SPRIG_TILT = 0.42;
+const SPRIG_SOFTNESS = 0.64;
+const TIER_GROWTH = 1.2;
 
 const COLORS = [0x639441, 0x366640, 0x5a853a, 0x759640];
 const BARK_BROAD = new Color(0x5b4837);
@@ -115,24 +123,30 @@ export function foliageBacklight(viewDotNegSun, sunElevation, night, shell) {
   return facing * sunUp * clamp01(shell);
 }
 
-export function treeModel(type) {
+/** Model stromu; leafy = koruna z malovaného listí s roztřepeným okrajem (E148), jinak plné trsy. */
+export function treeModel(type, leafy = true) {
   const pos = [],
     nor = [],
     rgb = [],
     leaf = [],
-    shell = [];
+    shell = [],
+    pattern = [];
+  const tierGrowth = leafy ? TIER_GROWTH : 1;
   const tint = new Color(COLORS[type]);
   const bark = type === 1 ? BARK_CONIFER : BARK_BROAD;
   const normal = new Vector3(),
     radial = new Vector3(),
     tuftNormal = new Vector3();
 
-  function pushVertex(x, y, z, nx, ny, nz, r, g, b, isLeaf, shellWeight) {
+  // u, v = místo ve vzoru listí; a, b = podíl prvního a druhého rohu plošky, z nich plyne vzdálenost
+  // k okraji větvičky (leafEdge v leaf-pattern.js).
+  function pushVertex(x, y, z, nx, ny, nz, r, g, b, isLeaf, shellWeight, u = 0, v = 0, a = 0, b2 = 0) {
     pos.push(x, y, z);
     nor.push(nx, ny, nz);
     rgb.push(r, g, b);
     leaf.push(isLeaf);
     shell.push(shellWeight);
+    pattern.push(u, v, a, b2);
   }
 
   function addWood(geo) {
@@ -178,30 +192,78 @@ export function treeModel(type) {
     const base = new IcosahedronGeometry(1, 0);
     const g = base.index ? base.toNonIndexed() : base;
     const p = g.attributes.position;
-    for (let j = 0; j < p.count; j++) {
-      const ux = p.getX(j),
-        uy = p.getY(j),
-        uz = p.getZ(j);
-      // Deterministické organické členění z jednotkového směru → sdílené vrcholy přesně sedí.
-      const lobe = 1 + 0.13 * Math.sin(ux * 3.1 + uy * 2.5 + seed) + 0.08 * Math.cos(uz * 3.7 - uy * 2.1 + seed * 1.7);
-      const x = cx + ux * rx * lobe,
-        y = cy + uy * ry * lobe,
-        z = cz + uz * rz * lobe;
-      tuftNormal.set(ux / rx, uy / ry, uz / rz).normalize();
-      radial.set(x - ox, y - oy, z - oz);
-      const dist = radial.length();
-      if (dist > 1e-4) radial.divideScalar(dist);
-      else radial.copy(tuftNormal);
-      normal.copy(tuftNormal).lerp(radial, CROWN_SOFTNESS).normalize();
-      const heightRatio = clamp01((y - yMin) / (yMax - yMin));
-      const shellWeight = clamp01(0.26 + 0.54 * (dist / crown.radius) + 0.22 * uy);
-      const wave = 1 + 0.045 * Math.sin(x * 2.4 + z * 1.9 + y * 1.6);
-      const shade = (0.58 + 0.48 * heightRatio) * (0.76 + 0.3 * shellWeight) * wave;
-      // Teplejší sluneční světla nahoře, chladnější stín ve spodku koruny.
-      const r = tint.r * shade * shift[0] * (0.94 + 0.12 * heightRatio);
-      const gCol = tint.g * shade * shift[1] * (0.98 + 0.04 * heightRatio);
-      const b = tint.b * shade * shift[2] * (1.08 - 0.14 * heightRatio);
-      pushVertex(x, y, z, normal.x, normal.y, normal.z, r, gCol, b, 1, shellWeight);
+    const corner = [new Vector3(), new Vector3(), new Vector3()],
+      middle = new Vector3(),
+      outward = new Vector3(),
+      along = new Vector3(),
+      across = new Vector3();
+    for (let j = 0; j < p.count; j += 3) {
+      for (let c = 0; c < 3; c++) {
+        const ux = p.getX(j + c),
+          uy = p.getY(j + c),
+          uz = p.getZ(j + c);
+        // Deterministické organické členění z jednotkového směru → sdílené vrcholy přesně sedí.
+        const lobe =
+          1 + 0.13 * Math.sin(ux * 3.1 + uy * 2.5 + seed) + 0.08 * Math.cos(uz * 3.7 - uy * 2.1 + seed * 1.7);
+        corner[c].set(cx + ux * rx * lobe, cy + uy * ry * lobe, cz + uz * rz * lobe);
+      }
+      if (leafy) {
+        // Plošku zvětšíme kolem středu a pootočíme: z hladkého trsu je věnec překrytých větviček,
+        // které přečnívají přes obrys. Jejich okraj roztřepí vzor listí.
+        const id = j / 3 + seed * 100;
+        middle.copy(corner[0]).add(corner[1]).add(corner[2]).divideScalar(3);
+        outward.set(middle.x - cx, middle.y - cy, middle.z - cz).normalize();
+        along.copy(corner[0]).sub(middle).normalize();
+        across.copy(outward).cross(along).normalize();
+        const tiltA = (hash(id, 511) - 0.5) * 2 * SPRIG_TILT,
+          tiltB = (hash(id, 512) - 0.5) * 2 * SPRIG_TILT;
+        for (const point of corner) {
+          point.sub(middle).multiplyScalar(SPRIG_GROWTH);
+          const lift = point.dot(along) * tiltA + point.dot(across) * tiltB;
+          point.addScaledVector(outward, lift).add(middle);
+        }
+      }
+      for (let c = 0; c < 3; c++) {
+        const { x, y, z } = corner[c];
+        // Normály určuje celý trs, ne natočení větvičky, takže koruna svítí měkce jako jeden objem.
+        tuftNormal.set((x - cx) / (rx * rx), (y - cy) / (ry * ry), (z - cz) / (rz * rz)).normalize();
+        radial.set(x - ox, y - oy, z - oz);
+        const dist = radial.length();
+        if (dist > 1e-4) radial.divideScalar(dist);
+        else radial.copy(tuftNormal);
+        normal
+          .copy(tuftNormal)
+          .lerp(radial, leafy ? SPRIG_SOFTNESS : CROWN_SOFTNESS)
+          .normalize();
+        const heightRatio = clamp01((y - yMin) / (yMax - yMin));
+        const shellWeight = clamp01(0.26 + 0.54 * (dist / crown.radius) + 0.22 * ((y - cy) / ry));
+        const wave = 1 + 0.045 * Math.sin(x * 2.4 + z * 1.9 + y * 1.6);
+        const shade = (0.58 + 0.48 * heightRatio) * (0.76 + 0.3 * shellWeight) * wave;
+        // Teplejší sluneční světla nahoře, chladnější stín ve spodku koruny.
+        const r = tint.r * shade * shift[0] * (0.94 + 0.12 * heightRatio);
+        const gCol = tint.g * shade * shift[1] * (0.98 + 0.04 * heightRatio);
+        const b = tint.b * shade * shift[2] * (1.08 - 0.14 * heightRatio);
+        middle.copy(corner[c]).sub(corner[0]);
+        const u = middle.dot(along) / LEAF_TILE + hash(j / 3 + seed * 100, 513),
+          v = middle.dot(across) / LEAF_TILE + hash(j / 3 + seed * 100, 514);
+        pushVertex(
+          x,
+          y,
+          z,
+          normal.x,
+          normal.y,
+          normal.z,
+          r,
+          gCol,
+          b,
+          1,
+          shellWeight,
+          u,
+          v,
+          c === 0 ? 1 : 0,
+          c === 1 ? 1 : 0,
+        );
+      }
     }
     if (g !== base) g.dispose();
     base.dispose();
@@ -215,13 +277,15 @@ export function treeModel(type) {
     for (let i = 0; i < sides; i++) {
       const a = phase + (i / sides) * Math.PI * 2;
       const tip = i % 2 === 0;
-      const r = radius * (tip ? 1.14 : 0.78);
+      const r = radius * tierGrowth * (tip ? 1.1 : 0.86);
       const y = yBase - (tip ? droop : -droop * 0.22);
       const x = Math.cos(a) * r,
         z = Math.sin(a) * r;
       const h = clamp01((y - 1.5) / 7.3);
       const nTop = new Vector3(x, height * 0.42, z).normalize();
-      const nUnder = new Vector3(x * 0.35, -1, z * 0.35).normalize();
+      // Podhled olistěných větví míří víc do stran, aby na něj dopadlo světlo oblohy a nezčernal.
+      const side = leafy ? 1 : 0.35;
+      const nUnder = new Vector3(x * side, -1, z * side).normalize();
       const rimShell = clamp01((tip ? 0.88 : 0.56) * (0.65 + 0.35 * h));
       rim.push({ x, y, z, h, tip, nTop, nUnder, rimShell });
     }
@@ -234,22 +298,57 @@ export function treeModel(type) {
       ];
     };
     const [ar, ag, ab] = shadeColor(hApex, 1.04, false);
-    const [ur, ug, ub] = shadeColor(Math.max(0, hApex - 0.25), 0.52, true);
+    const [ur, ug, ubl] = shadeColor(Math.max(0, hApex - 0.25), leafy ? 1.25 : 0.52, true);
     for (let i = 0; i < sides; i++) {
       const a = rim[i],
         b = rim[(i + 1) % sides];
       const ca = shadeColor(a.h, a.tip ? 1.02 : 0.82, false);
       const cb = shadeColor(b.h, b.tip ? 1.02 : 0.82, false);
+      // Jehličí jsou úzké tahy od kmene ven: vzor je napříč větví stlačený, podél ní natažený.
+      const ua = (i * 0.62 + phase) * 2.6,
+        ub = ua + 0.62 * 2.6,
+        reach = Math.hypot(radius, height) / (LEAF_TILE * 0.95);
       // Horní plocha patra větví (CCW směrem ven a nahoru).
-      pushVertex(apex[0], apex[1], apex[2], 0, 1, 0, ar, ag, ab, 1, clamp01(0.62 + 0.35 * hApex));
-      pushVertex(b.x, b.y, b.z, b.nTop.x, b.nTop.y, b.nTop.z, cb[0], cb[1], cb[2], 1, b.rimShell);
-      pushVertex(a.x, a.y, a.z, a.nTop.x, a.nTop.y, a.nTop.z, ca[0], ca[1], ca[2], 1, a.rimShell);
+      pushVertex(
+        apex[0],
+        apex[1],
+        apex[2],
+        0,
+        1,
+        0,
+        ar,
+        ag,
+        ab,
+        1,
+        clamp01(0.62 + 0.35 * hApex),
+        (ua + ub) / 2,
+        0,
+        1 / 3,
+        1 / 3,
+      );
+      pushVertex(b.x, b.y, b.z, b.nTop.x, b.nTop.y, b.nTop.z, cb[0], cb[1], cb[2], 1, b.rimShell, ub, reach);
+      pushVertex(a.x, a.y, a.z, a.nTop.x, a.nTop.y, a.nTop.z, ca[0], ca[1], ca[2], 1, a.rimShell, ua, reach);
       if (closeUnder) {
-        // Stinný podhled svěšených větví při pohledu zespodu.
-        const ua = shadeColor(a.h, 0.58, true);
-        const ubCol = shadeColor(b.h, 0.58, true);
-        pushVertex(under[0], under[1], under[2], 0, -1, 0, ur, ug, ub, 1, 0.18);
-        pushVertex(a.x, a.y, a.z, a.nUnder.x, a.nUnder.y, a.nUnder.z, ua[0], ua[1], ua[2], 1, a.rimShell * 0.45);
+        // Stinný podhled svěšených větví při pohledu zespodu. Jehličí světlo zčásti propouští, proto je
+        // olistěný podhled světlejší než plný; samotné světlo oblohy by ho nechalo skoro černý.
+        const ca = shadeColor(a.h, leafy ? 1.35 : 0.58, true);
+        const cb = shadeColor(b.h, leafy ? 1.35 : 0.58, true);
+        pushVertex(under[0], under[1], under[2], 0, -1, 0, ur, ug, ubl, 1, 0.18, (ua + ub) / 2, 0, 1 / 3, 1 / 3);
+        pushVertex(
+          a.x,
+          a.y,
+          a.z,
+          a.nUnder.x,
+          a.nUnder.y,
+          a.nUnder.z,
+          ca[0],
+          ca[1],
+          ca[2],
+          1,
+          a.rimShell * 0.45,
+          ua,
+          reach,
+        );
         pushVertex(
           b.x,
           b.y,
@@ -257,11 +356,13 @@ export function treeModel(type) {
           b.nUnder.x,
           b.nUnder.y,
           b.nUnder.z,
-          ubCol[0],
-          ubCol[1],
-          ubCol[2],
+          cb[0],
+          cb[1],
+          cb[2],
           1,
           b.rimShell * 0.45,
+          ub,
+          reach,
         );
       }
     }
@@ -294,6 +395,7 @@ export function treeModel(type) {
   geo.setAttribute('color', new Float32BufferAttribute(rgb, 3));
   geo.setAttribute('foliage', new Float32BufferAttribute(leaf, 1));
   geo.setAttribute('crownShell', new Float32BufferAttribute(shell, 1));
+  geo.setAttribute('leafPattern', new Float32BufferAttribute(pattern, 4));
   return geo;
 }
 

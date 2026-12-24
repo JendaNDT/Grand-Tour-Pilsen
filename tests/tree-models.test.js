@@ -7,6 +7,7 @@ import {
   setFoliageEffects,
   treeInstanceTint,
 } from '../src/world/vegetation.js';
+import { leafEdge } from '../src/world/leaf-pattern.js';
 import { readFileSync } from 'node:fs';
 
 test('olistění z OSM má přednost a chybějící druh odpovídá ploše', () => {
@@ -62,7 +63,13 @@ test('koruny mají oblé normály mířící od středu, kmen zůstává beze zm
     if (outwardDot > 0) outward++;
   }
   assert.ok(outward / leaves > 0.8, 'většina normál koruny míří ven');
-  // sousední plochy sdílejí vrchol se stejnou normálou → stínování bez hran
+  model.dispose();
+});
+
+test('hladké trsy (?stromy=puvodni a nízká předvolba) sdílejí ve společném vrcholu normálu', () => {
+  // Olistěná koruna (E148) má každou plošku samostatnou, společné vrcholy proto zůstaly jen hladkým trsům.
+  const model = treeModel(0, false);
+  const { position, normal, foliage } = model.attributes;
   const byPoint = new Map();
   let shared = 0,
     smooth = 0;
@@ -77,6 +84,61 @@ test('koruny mají oblé normály mířící od středu, kmen zůstává beze zm
     } else byPoint.set(key, n);
   }
   assert.ok(shared > 0 && smooth / shared > 0.9, 'sdílené vrcholy mají téměř stejnou normálu');
+  model.dispose();
+});
+
+test('olistěné koruny mají stejně trojúhelníků jako hladké a svítí měkce jako jeden objem (E148)', () => {
+  for (const type of [0, 2, 3]) {
+    const leafy = treeModel(type),
+      plain = treeModel(type, false);
+    assert.equal(leafy.attributes.position.count, plain.attributes.position.count);
+    const { position, normal, foliage, leafPattern } = leafy.attributes;
+    const points = [];
+    for (let k = 0; k < position.count; k++) {
+      if (!foliage.getX(k)) {
+        assert.deepEqual([leafPattern.getX(k), leafPattern.getY(k)], [0, 0], 'dřevo vzor listí nemá');
+        continue;
+      }
+      // Rohy plošky mají podíly (1, 0), (0, 1) a (0, 0): všechny leží na okraji větvičky.
+      assert.equal(leafEdge(leafPattern.getZ(k), leafPattern.getW(k)), 1);
+      points.push([
+        position.getX(k),
+        position.getY(k),
+        position.getZ(k),
+        normal.getX(k),
+        normal.getY(k),
+        normal.getZ(k),
+      ]);
+    }
+    // Hrany mezi sousedními větvičkami nesmí prozradit skoky ve stínování.
+    let near = 0,
+      soft = 0;
+    for (let a = 0; a < points.length; a++)
+      for (let b = a + 1; b < points.length; b++) {
+        const [p, q] = [points[a], points[b]];
+        if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.35) continue;
+        near++;
+        if (p[3] * q[3] + p[4] * q[4] + p[5] * q[5] > 0.7) soft++;
+      }
+    assert.ok(near > 50 && soft / near > 0.85, `typ ${type}: ${soft}/${near}`);
+    // Větvičky přečnívají přes původní obrys, koruna ale nenaroste o víc než třetinu.
+    leafy.computeBoundingBox();
+    plain.computeBoundingBox();
+    const width = (geo) => geo.boundingBox.max.x - geo.boundingBox.min.x;
+    assert.ok(width(leafy) > width(plain) * 1.05 && width(leafy) < width(plain) * 1.35);
+    leafy.dispose();
+    plain.dispose();
+  }
+});
+
+test('větev jehličnanu se třepí na konci, u kmene zůstává plná (E148)', () => {
+  const model = treeModel(1);
+  const { foliage, leafPattern } = model.attributes;
+  for (let k = 0; k < foliage.count; k += 3) {
+    if (!foliage.getX(k)) continue;
+    const edges = [0, 1, 2].map((i) => leafEdge(leafPattern.getZ(k + i), leafPattern.getW(k + i)));
+    assert.ok(Math.abs(edges[0]) < 1e-6 && edges[1] === 1 && edges[2] === 1, String(edges));
+  }
   model.dispose();
 });
 

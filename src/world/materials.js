@@ -128,6 +128,12 @@ const decalColor = Fn(() => {
   return materialColor.mul(vec4(vec3(gain), 1));
 })();
 
+// Asfalt s fotografickou kresbou (E148) nemá půlmetrové světlé a tmavé skvrny; zůstane jen pozvolná změna.
+const roadDecalColor = Fn(() => {
+  const { mid, big } = groundNoise(positionWorld.xz);
+  return materialColor.mul(vec4(vec3(mid.mul(0.05).add(big.mul(0.09), 1)), 1));
+})();
+
 /** Ploché povrchy na zemi (silnice, plochy) se kreslí v pevném pořadí bez zápisu hloubky. */
 export function makeDecalMaterial(opts = {}, surface = SURFACE.asphalt) {
   return makeSurfaceMaterial(surface, {
@@ -141,7 +147,8 @@ export function makeDecalMaterial(opts = {}, surface = SURFACE.asphalt) {
 
 export function makeAsphaltMaterial(detail, paving = false) {
   const material = makeDecalMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
-  if (detail) Object.assign(material, asphaltNodes(decalColor, env.wetPaving, env.cam, paving));
+  if (detail)
+    Object.assign(material, asphaltNodes(paving ? roadDecalColor : decalColor, env.wetPaving, env.cam, paving));
   else material.colorNode = vec4(snowColor(decalColor.rgb), 1);
   return material;
 }
@@ -263,8 +270,9 @@ function getTerrainNodes(paving, detail, portalCount, terrainDetail, waterDetail
         const flow = field.rg.mul(255).sub(128).div(127).toVar();
         const drift = flow.mul(env.time).toVar();
         const point = positionWorld.xz;
-        const broad = point.sub(drift.mul(0.72)).dot(vec2(0.64, 1.48)).sin();
-        const fine = point.sub(drift.mul(0.44)).dot(vec2(-2.31, 1.16)).sin();
+        const sway = valueNoise(point.sub(drift).mul(0.31)).mul(5.6).toVar();
+        const broad = point.sub(drift.mul(0.72)).dot(vec2(0.64, 1.48)).add(sway).sin();
+        const fine = point.sub(drift.mul(0.44)).dot(vec2(-2.31, 1.16)).sub(sway).sin();
         const fade = smoothstep(65, 360, env.cam.xz.sub(point).length()).oneMinus();
         const strength = flow.length().min(1).mul(0.12).add(0.018).mul(fade);
         return vec3(

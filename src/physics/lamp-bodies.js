@@ -2,7 +2,7 @@ import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three/webgpu';
 import { layers } from './world.js';
 
 const box = new BoxGeometry(1, 1, 1);
-const metal = new MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.64, metalness: 0.38 });
+const metal = new MeshStandardMaterial({ color: 0x666c70, roughness: 0.64, metalness: 0.38 });
 const housing = new MeshStandardMaterial({ color: 0xa5a39a, roughness: 0.6 });
 
 export class LampBodies {
