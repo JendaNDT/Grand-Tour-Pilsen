@@ -1,35 +1,47 @@
 {
+  "../../../../../../home/user/Grand-Tour-Pilsen/node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js": {
+    "file": "assets/jolt-physics.wasm-compat-DBYoPq2M.js",
+    "name": "jolt-physics.wasm-compat",
+    "src": "../../../../../../home/user/Grand-Tour-Pilsen/node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ],
+    "dynamicImports": [
+      "__vite-browser-external"
+    ]
+  },
   "__vite-browser-external": {
-    "file": "assets/__vite-browser-external-Db4E2puW.js",
+    "file": "assets/__vite-browser-external-hy0L7L9C.js",
     "name": "__vite-browser-external",
     "src": "__vite-browser-external",
     "isDynamicEntry": true,
     "imports": [
-      "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js"
+      "../../../../../../home/user/Grand-Tour-Pilsen/node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js"
     ]
   },
-  "_three-pXxwOAsA.js": {
-    "file": "assets/three-pXxwOAsA.js",
+  "_three-BdLKMKwT.js": {
+    "file": "assets/three-BdLKMKwT.js",
     "name": "three"
   },
-  "_transit-sound-BemXboW5.js": {
-    "file": "assets/transit-sound-BemXboW5.js",
+  "_transit-sound-COFW8Ftp.js": {
+    "file": "assets/transit-sound-COFW8Ftp.js",
     "name": "transit-sound"
   },
   "index.html": {
-    "file": "assets/main-D-RSgeg4.js",
+    "file": "assets/main-USojz0sV.js",
     "name": "main",
     "src": "index.html",
     "isEntry": true,
     "imports": [
-      "_transit-sound-BemXboW5.js",
-      "_three-pXxwOAsA.js"
+      "_transit-sound-COFW8Ftp.js",
+      "_three-BdLKMKwT.js"
     ],
     "dynamicImports": [
-      "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js"
+      "../../../../../../home/user/Grand-Tour-Pilsen/node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js"
     ],
     "css": [
-      "assets/main-BtVqQZU9.css"
+      "assets/main-CEfA_Rwc.css"
     ],
     "assets": [
       "assets/modern-theatre-0mzrbqn0.svg",
@@ -46,18 +58,6 @@
       "assets/128-128-CF1HrQ9-.svg",
       "assets/town-hall-CWNSurIY.svg",
       "assets/synagogue-front-DNvtos0h.svg"
-    ]
-  },
-  "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js": {
-    "file": "assets/jolt-physics.wasm-compat-KSVw32fQ.js",
-    "name": "jolt-physics.wasm-compat",
-    "src": "node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "index.html"
-    ],
-    "dynamicImports": [
-      "__vite-browser-external"
     ]
   },
   "src/world/bory.svg": {
@@ -121,12 +121,12 @@
     "src": "src/world/town-hall.svg"
   },
   "zvuky.html": {
-    "file": "assets/zvuky-BrN_77XM.js",
+    "file": "assets/zvuky-Bkr0aGE7.js",
     "name": "zvuky",
     "src": "zvuky.html",
     "isEntry": true,
     "imports": [
-      "_transit-sound-BemXboW5.js"
+      "_transit-sound-COFW8Ftp.js"
     ]
   }
 }
