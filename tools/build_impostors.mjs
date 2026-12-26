@@ -4,8 +4,12 @@ import { dirname } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { Vector3, Color } from 'three/webgpu';
 import { TREE_FRAME, TREE_PIVOT, TREE_TYPES, SEASON_TINT, treeModel } from '../src/world/tree-models.js';
+import { leafEdge, leafKept, leafTone, sampleLeaf } from '../src/world/leaf-pattern.js';
 
+// Pohled se kreslí ve čtyřnásobném rozlišení a zprůměruje, aby okraj z listů neblikal.
 const tile = 64,
+  fine = 4,
+  frame = tile * fine,
   grid = 5,
   width = grid * tile * TREE_TYPES.length,
   height = grid * tile * 4;
@@ -21,21 +25,24 @@ function bake(geo, type, season, ix, iy) {
   const dir = new Vector3(x, 1 - Math.abs(x) - Math.abs(z), z).normalize();
   const right = dir.y > 0.999 ? new Vector3(1, 0, 0) : up.clone().cross(dir).normalize();
   const top = dir.clone().cross(right);
-  const depth = new Float32Array(tile * tile).fill(-Infinity);
-  const { position, normal, color, foliage } = geo.attributes;
+  const depth = new Float32Array(frame * frame).fill(-Infinity),
+    drawn = new Float32Array(frame * frame * 4);
+  const { position, normal, color, foliage, leafPattern } = geo.attributes;
+  const leafSample = [0, 0, 0];
   const bounds = new Vector3(),
     points = [];
   for (let k = 0; k < position.count; k++) {
     bounds.fromBufferAttribute(position, k);
     bounds.y -= TREE_PIVOT;
     points.push({
-      x: tile * (0.5 + right.dot(bounds) / TREE_FRAME),
-      y: tile * (0.5 + top.dot(bounds) / TREE_FRAME),
+      x: frame * (0.5 + right.dot(bounds) / TREE_FRAME),
+      y: frame * (0.5 + top.dot(bounds) / TREE_FRAME),
       d: dir.dot(bounds),
     });
   }
   for (let i = 0; i < points.length; i += 3) {
-    const leaf = foliage.getX(i) === 1 && type !== 1;
+    const green = foliage.getX(i) === 1,
+      leaf = green && type !== 1;
     if (leaf && season === 3) continue;
     const a = points[i],
       b = points[i + 1],
@@ -52,6 +59,8 @@ function bake(geo, type, season, ix, iy) {
     const r2 = color.getX(i + 2),
       g2 = color.getY(i + 2),
       b2 = color.getZ(i + 2);
+    const mixed = (attribute, get, w, h, u) =>
+      w * attribute[get](i) + h * attribute[get](i + 1) + u * attribute[get](i + 2);
     const nx0 = normal.getX(i),
       ny0 = normal.getY(i);
     const nx1 = normal.getX(i + 1),
@@ -60,12 +69,12 @@ function bake(geo, type, season, ix, iy) {
       ny2 = normal.getY(i + 2);
     for (
       let row = Math.max(0, Math.floor(Math.min(a.y, b.y, d.y)));
-      row < Math.min(tile, Math.ceil(Math.max(a.y, b.y, d.y)));
+      row < Math.min(frame, Math.ceil(Math.max(a.y, b.y, d.y)));
       row++
     ) {
       for (
         let col = Math.max(0, Math.floor(Math.min(a.x, b.x, d.x)));
-        col < Math.min(tile, Math.ceil(Math.max(a.x, b.x, d.x)));
+        col < Math.min(frame, Math.ceil(Math.max(a.x, b.x, d.x)));
         col++
       ) {
         const w = edge(b, d, col + 0.5, row + 0.5) / area,
@@ -73,26 +82,51 @@ function bake(geo, type, season, ix, iy) {
           u = 1 - w - h;
         if (w < 0 || h < 0 || u < 0) continue;
         const distance = w * a.d + h * b.d + u * d.d,
-          k = row * tile + col;
+          k = row * frame + col;
         if (distance < depth[k]) continue;
-        depth[k] = distance;
         const ny = w * ny0 + h * ny1 + u * ny2;
         const nx = w * nx0 + h * nx1 + u * nx2;
+        let tone = [1, 1, 1];
+        if (green) {
+          // Stejný okraj a kresba listů jako u blízkých stromů (foliageNodes ve vegetation.js).
+          const rim = leafEdge(mixed(leafPattern, 'getZ', w, h, u), mixed(leafPattern, 'getW', w, h, u));
+          sampleLeaf(mixed(leafPattern, 'getX', w, h, u), mixed(leafPattern, 'getY', w, h, u), leafSample);
+          if (!leafKept(leafSample[1], rim)) continue;
+          tone = leafTone(...leafSample);
+        }
+        depth[k] = distance;
         const shade = 0.72 + 0.3 * Math.max(0, ny * 0.8 + nx * 0.35);
-        c.setRGB(
-          (w * r0 + h * r1 + u * r2) * shade * tint[0],
-          (w * g0 + h * g1 + u * g2) * shade * tint[1],
-          (w * b0 + h * b1 + u * b2) * shade * tint[2],
-        ).convertLinearToSRGB();
-        const atlasRow = height - 1 - ((season * grid + iy) * tile + row);
-        const offset = atlasRow * (width * 4 + 1) + 1 + 4 * ((type * grid + ix) * tile + col);
-        pixels[offset] = Math.round(255 * Math.min(1, c.r));
-        pixels[offset + 1] = Math.round(255 * Math.min(1, c.g));
-        pixels[offset + 2] = Math.round(255 * Math.min(1, c.b));
-        pixels[offset + 3] = 255;
+        drawn[k * 4] = (w * r0 + h * r1 + u * r2) * shade * tint[0] * tone[0];
+        drawn[k * 4 + 1] = (w * g0 + h * g1 + u * g2) * shade * tint[1] * tone[1];
+        drawn[k * 4 + 2] = (w * b0 + h * b1 + u * b2) * shade * tint[2] * tone[2];
+        drawn[k * 4 + 3] = 1;
       }
     }
   }
+  store(drawn, type * grid + ix, season * grid + iy);
+}
+
+// Zmenší pohled do políčka atlasu. Prázdné body dostanou průměrnou barvu stromu, aby při zmenšování
+// v dálce neztmavl okraj koruny.
+function store(drawn, column, line) {
+  const mean = [0, 0, 0, 0];
+  for (let k = 0; k < drawn.length; k++) mean[k % 4] += drawn[k];
+  for (let row = 0; row < tile; row++)
+    for (let col = 0; col < tile; col++) {
+      const sum = [0, 0, 0, 0];
+      for (let j = 0; j < fine; j++)
+        for (let i = 0; i < fine; i++) {
+          const k = ((row * fine + j) * frame + col * fine + i) * 4;
+          for (let n = 0; n < 4; n++) sum[n] += drawn[k + n];
+        }
+      const [r, g, b, count] = sum[3] ? sum : mean;
+      c.setRGB(r / count, g / count, b / count).convertLinearToSRGB();
+      const offset = (height - 1 - (line * tile + row)) * (width * 4 + 1) + 1 + 4 * (column * tile + col);
+      pixels[offset] = Math.round(255 * Math.min(1, c.r));
+      pixels[offset + 1] = Math.round(255 * Math.min(1, c.g));
+      pixels[offset + 2] = Math.round(255 * Math.min(1, c.b));
+      pixels[offset + 3] = Math.round((255 * sum[3]) / (fine * fine));
+    }
 }
 for (let type = 0; type < TREE_TYPES.length; type++) {
   const geo = treeModel(type);

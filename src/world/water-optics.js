@@ -58,16 +58,20 @@ export function waterOptics(point, field, env) {
   const flow = field.rg.mul(255).sub(128).div(127);
   const normal = Fn(() => {
     const p = point.sub(flow.mul(env.time)).toVar();
-    const sway = valueNoise(p.mul(0.19)).mul(1.8).toVar();
+    // Silné prohnutí hřebenů (E148): slabé nechávalo přes celou řeku rovnoběžné pruhy jako na plechu.
+    const sway = valueNoise(p.mul(0.23))
+      .mul(5.2)
+      .add(valueNoise(p.mul(0.71).add(vec2(3.7, 9.1))).mul(3.1))
+      .toVar();
     const broad = p.dot(vec2(0.58, 1.73)).add(sway, env.time.mul(0.62)).sin();
     const fine = p.dot(vec2(-2.2, 1.32)).sub(sway, env.time.mul(0.9)).sin();
     const cross = p.dot(vec2(3.12, 1.85)).add(sway, env.time.mul(1.52)).sin();
     const fade = smoothstep(38, 215, env.cam.xz.sub(point).length()).oneMinus();
     const strength = mix(0.024, 0.072, river).mul(fade);
     return vec3(
-      broad.mul(0.52).add(fine.mul(0.25), cross.mul(0.18)).mul(strength),
+      broad.mul(0.34).add(fine.mul(0.28), cross.mul(0.24)).mul(strength),
       1,
-      broad.mul(0.65).sub(fine.mul(0.25)).add(cross.mul(0.3)).mul(strength),
+      broad.mul(0.42).sub(fine.mul(0.28)).add(cross.mul(0.34)).mul(strength),
     ).normalize();
   })();
 

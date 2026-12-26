@@ -30,7 +30,15 @@ export function stepSimulation(game, dt) {
     h.spinRotor(dt);
     h.physical.drive(dt, input.moveY, input.moveX, input.lift, game.heliAssist);
   }
-  game.driver?.drive(dt, input.moveY, input.moveX, input.handbrake, game.steering === 'arcade', game.tireSurface);
+  game.driver?.drive(
+    dt,
+    input.moveY,
+    input.moveX,
+    input.handbrake,
+    game.steering === 'arcade',
+    game.tireSurface,
+    game.wheelGround,
+  );
   if (allowed(game, 'walk')) {
     const heading = game.camInfo?.heading ?? game.camYaw;
     const fx = Math.sin(heading),

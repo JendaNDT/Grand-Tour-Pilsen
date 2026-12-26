@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlaneGeometry } from 'three/webgpu';
+import { applyQualityProfile, QUALITY } from '../src/config.js';
 import {
   NEAR_BAND,
   NEAR_TREE,
@@ -102,4 +103,26 @@ test('vzdálené stromy převezmou čtyři vrcholy a dvě plošky a dlaždice je
   assert.deepEqual(released, ['první']);
   second.dispose();
   assert.deepEqual(released, ['první', 'druhá']);
+});
+
+test('nízká předvolba má plné koruny a přepnutí kvality za běhu stromy vymění (E148)', () => {
+  const previous = QUALITY.name;
+  try {
+    applyQualityProfile('high');
+    const leafy = vegetationBatch(trees).meshes[0];
+    assert.ok(leafy.material.maskNode && leafy.material.maskShadowNode, 'okraj větviček je průhledný i ve stínu');
+    assert.equal(vegetationBatch(trees).meshes[0].geometry, leafy.geometry, 'model je pro všechny dlaždice jeden');
+    let released = 0;
+    leafy.geometry.addEventListener('dispose', () => released++);
+    leafy.material.addEventListener('dispose', () => released++);
+    applyQualityProfile('low');
+    const plain = vegetationBatch(trees).meshes[0];
+    assert.equal(released, 2, 'staré modely se uvolní');
+    assert.equal(plain.material.maskNode, null);
+    assert.equal(plain.geometry.attributes.position.count, leafy.geometry.attributes.position.count);
+    applyQualityProfile('medium');
+    assert.ok(vegetationBatch(trees).meshes[0].material.maskNode);
+  } finally {
+    applyQualityProfile(previous);
+  }
 });

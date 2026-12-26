@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 
 // Každý tvar má souvislou řadu živých trsů. Buňka si pamatuje jejich místa i po přesunu.
 export class GrassBatch {
-  constructor(material, positions, height, original) {
+  constructor(material, positions, height, original, spread = null) {
     this.positions = positions;
+    this.spread = spread;
     this.height = height;
     this.stride = original ? 4 : 10;
     this.owners = [];
@@ -26,6 +27,7 @@ export class GrassBatch {
     if (this.stride === 10) {
       const tips = this.positions.filter((_, i) => i % 3 === 1).map((y) => y / this.height);
       geometry.setAttribute('grassBlade', new THREE.Float32BufferAttribute(tips, 1));
+      geometry.setAttribute('grassSpread', new THREE.Float32BufferAttribute(this.spread, 4));
       geometry.setAttribute('grassLook', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
       geometry.setAttribute('grassSlope', new THREE.InterleavedBufferAttribute(buffer, 2, 8));
     }

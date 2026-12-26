@@ -26,7 +26,7 @@ import { CURB_HEIGHT } from './sidewalks.js';
 import { lin } from './tile-buildings.js';
 
 // ---------------------------------------------------------------- lampy ----
-const LAMP_POLE = lin(0x3a3f45),
+const LAMP_POLE = lin(0x666c70),
   LAMP_HEAD = lin(SURFACE.lamp.emissive);
 
 const LAMP_HEAD_BASE_RADIUS = 0.14;
@@ -102,10 +102,15 @@ function getLampMaterial() {
   // házelo subpixelové HDR záblesky do bloomu). Stožár se stíní podle slunce a oblohy, hlava svítí čistě.
   const sunLift = normalWorld.dot(env.sunDir).clamp(0, 1).mul(env.night.oneMinus());
   const skyShade = normalWorld.y.mul(0.25).add(0.75);
-  const poleColor = color.mul(skyShade.mul(mix(0.65, 0.14, env.night)).add(sunLift.mul(0.85)));
-  const headColor = color.mul(env.night.mul(1.15).add(0.45)).mul(mix(1, headEnergy, env.night));
+  // Podíly oblohy a slunce odpovídají dennímu světlu v daylight.js (E148).
+  const poleColor = color.mul(skyShade.mul(mix(0.45, 0.05, env.night)).add(sunLift.mul(1.3)));
+  const headColor = color
+    .mul(color)
+    .mul(env.night.mul(1.15).add(0.45))
+    .mul(mix(1, headEnergy, env.night));
+  // Bez vertexColors: barvu vrcholů bere colorNode sám. S ním ji three.js násobilo podruhé
+  // a sloupy byly ve dne i v noci černé (E148).
   lampMaterial = new THREE.MeshBasicNodeMaterial({
-    vertexColors: true,
     colorNode: vec4(mix(poleColor, headColor, isHead), 1),
     positionNode,
   });

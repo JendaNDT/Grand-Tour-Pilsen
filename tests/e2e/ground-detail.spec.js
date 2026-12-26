@@ -50,6 +50,8 @@ function renderRegions(page, { focus, camera, target, regions, setup }) {
         Object.assign(g.weather, { snow: 0, wet: 0 });
       }
       g.updateWeather();
+      // Měří se jen povrch: členitý stín olistěné koruny (E148) by se počítal jako jeho kresba.
+      if (setup === 'clear') for (const { shadow } of [g.env.sun, ...(g.env.csm?.lights ?? [])]) shadow.intensity = 0;
       window.__view(...camera, ...target);
       const renderer = g.renderer,
         { width, height } = renderer.domElement;

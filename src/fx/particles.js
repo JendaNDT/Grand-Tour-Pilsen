@@ -33,6 +33,8 @@ const effects = {
   dust: { color: 0xbaaa91, drift: 0.6, gravity: 0.2, size: 0.3, time: 0.9, spread: 1.4, soft: 0.7 },
   spray: { color: 0xc2dce2, drift: 0.16, gravity: -7, size: 0.075, time: 0.68, spread: 1.7 },
   smoke: { color: 0x5d6063, gravity: 0.5, size: 0.27, time: 1.55, spread: 0.55, soft: 0.65 },
+  // Pneumatika ve smyku (E148): světlý obláček, který naroste a rozplyne se.
+  tireSmoke: { color: 0xd3d5d6, drift: 0.5, gravity: 0.5, size: 0.62, time: 1.3, spread: 0.45, puff: 1, soft: 0.34 },
   // Vrak (E141): plameny svítí (barva nad 1 ve světlém rozsahu), stoupají a mění barvu od žluté k červené.
   // Obláčky (soft = krytí) jsou průsvitné a kulaté; viditelná je asi 0,7 velikosti, proto jsou větší.
   fire: {
@@ -173,7 +175,8 @@ export class Particles {
     for (let k = 0; k < cars.length && left > 0; k++) {
       const car = cars[(this.firstCar + k) % cars.length];
       const speed = Math.abs(car.speed);
-      if (car.air || speed < 2.5 || (car.x - focus.x) ** 2 + (car.z - focus.z) ** 2 > 75 ** 2) continue;
+      const slide = car.tireSlide ?? 0;
+      if (car.air || (speed < 2.5 && !slide) || (car.x - focus.x) ** 2 + (car.z - focus.z) ** 2 > 75 ** 2) continue;
       const dx = Math.sin(car.yaw),
         dz = Math.cos(car.yaw);
       const rear = car.type.len * 0.32;
@@ -181,9 +184,10 @@ export class Particles {
         const lateral = car.type.wid * 0.41 * sign;
         const x = car.x - dx * rear + dz * lateral,
           z = car.z - dz * rear - dx * lateral;
-        const kind = this.wheelSurface(x, z, car.y);
+        const kind = this.wheelSurface(x, z, car.y, slide > 0);
         if (!kind || left <= 0) continue;
-        const count = Math.min(left, 3, Math.max(1, Math.round(speed * elapsed)));
+        const pace = kind === 'tireSmoke' ? slide * 26 : Math.max(speed, slide * 12);
+        const count = Math.min(left, 3, Math.max(1, Math.round(pace * elapsed)));
         this.emit(kind, x, car.y + 0.09, z, count);
         left -= count;
       }

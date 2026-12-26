@@ -242,9 +242,9 @@ test('tři tvary trsu, barva paty podle země a sklon terénu (E111)', async () 
   assert.ok(tallest(0) * MAX_SCALE <= 0.18 + 1e-9);
   assert.ok(tallest(2) * MAX_SCALE <= 0.45 + 1e-9 && tallest(2) * MAX_SCALE > 0.4);
   assert.ok(GRASS_SHAPES.every((shape, k) => Math.abs(tallest(k) - shape.height) < 1e-9));
-  // Barva paty: louka bez ortofota má odstín plochy na zemi (#9bb36a), ortofoto ji posune.
+  // Barva paty: louka bez ortofota má odstín plochy na zemi (#869d54, tmavší a méně žlutá od E148), ortofoto ji posune.
   const meadow = clumpColor(LC.MEADOW, null, 0.5);
-  const ground = [0x9b, 0xb3, 0x6a].map((v) => (v / 255) ** 2.2);
+  const ground = [0x86, 0x9d, 0x54].map((v) => (v / 255) ** 2.2);
   meadow.forEach((v, k) => assert.ok(Math.abs(v - ground[k]) < 0.01, `složka ${k}`));
   const darker = clumpColor(LC.MEADOW, [60, 80, 40], 0.5);
   assert.ok(darker[1] < meadow[1]);
@@ -320,4 +320,42 @@ test('E146 – ve výkopu a hromadě hlíny pracovních míst tráva neroste, ji
   }
   assert.ok(removed > 20, `odstraněno ${removed} trsů`);
   assert.ok(kept > removed, `zůstalo ${kept} trsů`);
+});
+
+test('trs zblízka zhoustne na víc stébel bez dalších trojúhelníků (E148)', async () => {
+  const { BLADES_PER_TUFT, TUFT_SCATTER, TUFT_WIDTH, bladePositions, tuftBlade, tuftSpread } =
+    await import('../src/world/grass.js');
+  for (const shape of [0, 1, 2]) {
+    const positions = bladePositions(shape),
+      spread = tuftSpread(positions);
+    assert.equal(spread.length / 4, positions.length / 3, 'každý vrchol má svůj údaj');
+    for (let t = 0; t < positions.length / 9; t++) {
+      const foot = (corner, axis) => positions[t * 9 + corner * 3 + axis],
+        move = (corner, axis) => spread[t * 12 + corner * 4 + 1 + axis];
+      const width = Math.hypot(foot(1, 0) - foot(0, 0), foot(1, 2) - foot(0, 2));
+      const wide = Math.hypot(
+        foot(1, 0) + move(1, 0) - foot(0, 0) - move(0, 0),
+        foot(1, 2) + move(1, 1) - foot(0, 2) - move(0, 1),
+      );
+      assert.ok(Math.abs(wide / width - TUFT_WIDTH) < 1e-9);
+      // Špička zůstane uprostřed mezi patami a trs se rozestoupí nejvýš o TUFT_SCATTER.
+      assert.ok(Math.abs(move(2, 0) - (move(0, 0) + move(1, 0)) / 2) < 1e-9);
+      assert.ok(Math.hypot(move(2, 0), move(2, 1)) <= TUFT_SCATTER);
+    }
+  }
+  // Napříč trsem u země je střídavě BLADES_PER_TUFT stébel a mezery mezi nimi.
+  const crossings = (rise) => {
+    let count = 0,
+      inside = false;
+    for (let side = -1; side <= 1; side += 0.002) {
+      const now = tuftBlade(side, rise, 0.37);
+      if (now && !inside) count++;
+      inside = now;
+    }
+    return count;
+  };
+  assert.ok(crossings(0.1) >= BLADES_PER_TUFT - 1 && crossings(0.1) <= BLADES_PER_TUFT);
+  assert.ok(crossings(0.6) < crossings(0.1), 'krajní stébla jsou kratší');
+  // V dálce výkroj mizí a trojúhelník je znovu jedno plné stéblo.
+  for (let side = -1; side <= 1; side += 0.05) assert.equal(tuftBlade(side, 0.95, 0.37, 0), true);
 });

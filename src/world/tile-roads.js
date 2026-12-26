@@ -16,9 +16,9 @@ import { lin, DecalBuf, RoadBuf } from './tile-buildings.js';
 
 // -------------------------------------------------------------- silnice ----
 const COL = {
-  asphalt: lin(0x4b4e54),
-  asphaltMinor: lin(0x55585d),
-  service: lin(0x5e6164),
+  asphalt: lin(0x555453),
+  asphaltMinor: lin(0x5e5d5b),
+  service: lin(0x656462),
   sidewalk: lin(0x9a9da1),
   pedestrian: lin(0xb3ab9c),
   footway: lin(0xa39f95),
@@ -30,7 +30,7 @@ const COL = {
   markYellow: lin(0xd8b740),
   ballast: lin(0x6a6259),
   rail: lin(0xa6acb2),
-  tramBed: lin(0x43464b),
+  tramBed: lin(0x4b4a49),
   bridge: lin(0x62656a),
   concrete: lin(0x9b9a94),
   railing: lin(0x8d949b),
@@ -39,9 +39,9 @@ const COL = {
 
 // tytéž barvy pro kreslení do textury země
 export const HEX = {
-  asphalt: '#4b4e54',
-  asphaltMinor: '#55585d',
-  service: '#5e6164',
+  asphalt: '#555453',
+  asphaltMinor: '#5e5d5b',
+  service: '#656462',
   sidewalk: '#9a9da1',
   pedestrian: '#b3ab9c',
   footway: '#a39f95',

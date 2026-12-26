@@ -6,6 +6,7 @@ import { MapExploration } from './map-exploration.js';
 import { HELI_SITES } from './map-targets.js';
 import { attachContactEvents, attachDamageEvents } from './contact-events.js';
 import { wheelTrail } from '../fx/wheel-trails.js';
+import { wheelGround } from './wheel-ground.js';
 import { NightLights } from '../world/night-lights.js';
 import { Particles } from '../fx/particles.js';
 import { SkidMarks, skidMarksAllowed } from '../fx/skid-marks.js';
@@ -86,6 +87,8 @@ export function initPhysics(game, physics) {
     if (w.onRoad(x, z)) return (w.r.cls[w._tmpRoad.road] >= RC.TRACK ? 0.6 : 1) * grip;
     return (w.isSoft(x, z) ? 0.5 : 0.6) * grip;
   };
+  const wheelRoad = {};
+  game.wheelGround = (x, z) => wheelGround(game.world, x, z, wheelRoad);
   attachContactEvents(game, physics);
 }
 
@@ -136,7 +139,8 @@ export function initScene(game, renderer, physics) {
 export function initWorld(game, data, renderer, physics) {
   game.world = new World(data);
   const trailRoad = {};
-  game.particles.wheelSurface = (x, z, y) => wheelTrail(game.world, x, z, y, env.wetPaving.value, trailRoad);
+  game.particles.wheelSurface = (x, z, y, sliding) =>
+    wheelTrail(game.world, x, z, y, env.wetPaving.value, trailRoad, sliding);
   if (game.world.tunnels.length) {
     game.tunnelLight = new THREE.PointLight(0xffe0b0, 35, 22);
     game.tunnelLight.visible = false;

@@ -78,6 +78,7 @@ export function asphaltNodes(color, wet, camera, paving = false) {
           .mul(coarse),
       )
       .toVar();
+    const relief = vec2(0).toVar();
     const pores = valueNoise(p.mod(32).mul(32).add(vec2(4.3, 8.7)))
       .sub(0.5)
       .mul(fine)
@@ -86,6 +87,15 @@ export function asphaltNodes(color, wet, camera, paving = false) {
           .sub(0.5)
           .mul(coarse),
       );
+    if (paving) {
+      // Skutečná kresba kameniva z fotografie asfaltu (E148). Druhé, pootočené a větší čtení rozbije
+      // opakování; do dálky ho zjemní mipmapy, takže za jízdy nebliká.
+      const turned = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8)));
+      const close = pavingSample(PAVING_LAYER.asfalt, p),
+        wide = pavingSample(PAVING_LAYER.asfalt, turned.mul(0.31));
+      stone.assign(close.tint.g.mul(2).sub(1).mul(1.7).add(wide.tint.g.mul(2).sub(1).mul(0.75)));
+      relief.assign(close.normal.mul(0.55));
+    }
     const slots = smoothstep(0.32, 0.56, uv.x.mul(13).fract()).mul(smoothstep(...SLOT_FADE, px).oneMinus());
     const dry = float(1).add(stone.mul(0.32), track.mul(-0.16), patch.mul(-0.21));
     const gain = vec3(
@@ -106,7 +116,9 @@ export function asphaltNodes(color, wet, camera, paving = false) {
       });
     }
     const bump = near.mul(float(1).sub(track.mul(0.44)), float(1).sub(wet.mul(0.55)));
-    const normal = vec3(stone.mul(bump, 0.26), 1, pores.mul(bump, 0.26)).normalize();
+    const normal = (
+      paving ? vec3(relief.x.mul(bump), 1, relief.y.mul(bump)) : vec3(stone.mul(bump, 0.26), 1, pores.mul(bump, 0.26))
+    ).normalize();
     return sampleType(gain.mul(float(1).sub(pool.mul(0.16))), roughness, normal, track.mul(-0.85).add(1));
   })();
   return {
